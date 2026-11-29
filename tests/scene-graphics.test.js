@@ -47,3 +47,17 @@ test("graphic plan validator rejects repeated or malformed entries", () => {
   ], 2), false);
   assert.equal(validateSceneGraphicPlan([], 1), false);
 });
+
+
+test("model-selected graphic type is used only when the scene supports it", () => {
+  const plan = getSceneGraphicPlan([
+    { dialogue: "अपनी श्वास को सहज रखें", graphic_type: "breath-flow", graphic_direction: "A gentle inhale-exhale flow diagram" },
+    { dialogue: "अपने विचारों को देखें", graphic_type: "none", graphic_direction: "No overlay needed" },
+    { dialogue: "मन को शांत करें", graphic_type: "om-symbol", graphic_direction: "Show Om" }
+  ], "आत्म-जागरूकता", "model-plan");
+
+  assert.equal(plan[0].category, "breath-flow");
+  assert.equal(plan[0].direction, "A gentle inhale-exhale flow diagram");
+  assert.equal(plan[1].category, "none");
+  assert.equal(plan[2].category, "none");
+});
