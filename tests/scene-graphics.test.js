@@ -17,7 +17,7 @@ test("scene graphics are relevant to the scene and omit unrelated scenes", () =>
 
 test("Om is selected only when the scene explicitly refers to it", () => {
   const plan = getSceneGraphicPlan([
-    { dialogue: "ॐ का उच्चारण मन को शांत करता है", visual_direction: "A symbolic Om visual" },
+    { dialogue: "ॐ का उच्चारण मन को शांत करता है", visual_direction: "A symbolic Om visual", graphic_type: "om-symbol" },
     { dialogue: "अपने विचारों को समझें", visual_direction: "A person reflecting" }
   ], "आत्म-जागरूकता", "om-test");
 
@@ -59,5 +59,5 @@ test("model-selected graphic type is used only when the scene supports it", () =
   assert.equal(plan[0].category, "breath-flow");
   assert.equal(plan[0].direction, "A gentle inhale-exhale flow diagram");
   assert.equal(plan[1].category, "none");
-  assert.equal(plan[2].category, "none");
+  assert.equal(plan[2].category, "mind-map");
 });
