@@ -349,9 +349,27 @@ export async function renderServerVideo({
       currentLabel = "withlogo";
     }
 
-    filters.push("[" + currentLabel + "]subtitles=" + filterSubtitleFile +
-      ":fontsdir=." +
-      ":force_style='FontName=Noto Sans Devanagari,FontSize=48,PrimaryColour=&H00F5F1E9,OutlineColour=&H9908171E,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=350'[vout]");
+    // Render each Hindi caption as a timed FFmpeg drawtext layer. This uses
+    // the same verified Devanagari font as the intro and avoids libass font
+    // discovery differences that can make the SRT sidecar invisible in MP4.
+    let captionInputLabel = currentLabel;
+    plan.subtitleCues.forEach((cue, index) => {
+      const captionText = wrapText(cue.text, 24, 2);
+      if (!captionText) return;
+      const captionPath = writeTextFile(
+        path.join(workDir, "caption-" + index + ".txt"),
+        captionText
+      );
+      const nextLabel = "caption" + index;
+      filters.push("[" + captionInputLabel + "]drawtext=fontfile=" + filterFontFile +
+        ":textfile=" + captionPath +
+        ":expansion=none:fontcolor=0xF5F1E9:fontsize=46:line_spacing=8" +
+        ":box=1:boxcolor=0x081726@0.78:boxborderw=18" +
+        ":x=(w-text_w)/2:y=h-490" +
+        ":enable='between(t," + Number(cue.start).toFixed(3) + "," + Number(cue.end).toFixed(3) + ")'[" + nextLabel + "]");
+      captionInputLabel = nextLabel;
+    });
+    filters.push("[" + captionInputLabel + "]null[vout]");
 
     args.push(
       "-filter_complex", filters.join(";"),
