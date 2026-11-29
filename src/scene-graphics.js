@@ -36,7 +36,9 @@ export function getSceneGraphicPlan(scenes, topic = "", seed = "antardrishti") {
       .join(" ")
       .toLocaleLowerCase("hi");
     const matches = GRAPHIC_CATEGORIES.filter(category =>
-      category.terms.some(term => text.includes(term.toLocaleLowerCase("hi")))
+      category.terms.some(term => term === "om"
+        ? /(^|[^a-z])om([^a-z]|$)/i.test(text)
+        : text.includes(term.toLocaleLowerCase("hi")))
     );
     if (!matches.length) return { sceneIndex, category: "none", label: "", motif: "none" };
 
