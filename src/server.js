@@ -2353,6 +2353,8 @@ const renderWorkerInterval = setInterval(() => {
 }, 2000);
 renderWorkerInterval.unref?.();
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log("Antardrishti Studio running on port " + PORT + " (local network enabled)");
+const HOST = process.env.HOST || "127.0.0.1";
+
+app.listen(PORT, HOST, () => {
+  console.log("Antardrishti Studio running at http://" + HOST + ":" + PORT);
 });
