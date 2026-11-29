@@ -40,13 +40,27 @@ export function getSceneGraphicPlan(scenes, topic = "", seed = "antardrishti") {
         ? /(^|[^a-z])om([^a-z]|$)/i.test(text)
         : text.includes(term.toLocaleLowerCase("hi")))
     );
-    if (!matches.length) return { sceneIndex, category: "none", label: "", motif: "none" };
-
-    const fresh = matches.filter(category => !used.has(category.id));
-    if (!fresh.length) return { sceneIndex, category: "none", label: "", motif: "none" };
+    const requestedType = String(scene?.graphic_type || "").trim();
+    if (requestedType === "none") {
+      return { sceneIndex, category: "none", label: "", motif: "none", direction: "" };
+    }
+    const requested = GRAPHIC_CATEGORIES.find(category => category.id === requestedType);
+    const preferred = requested && matches.some(category => category.id === requested.id)
+      ? requested
+      : null;
+    const choices = preferred ? [preferred] : matches.filter(category => !used.has(category.id));
+    if (!choices.length) return { sceneIndex, category: "none", label: "", motif: "none", direction: "" };
+    const fresh = choices.filter(category => !used.has(category.id));
+    if (!fresh.length) return { sceneIndex, category: "none", label: "", motif: "none", direction: "" };
     const category = fresh[seededIndex(hashText(String(seed) + ":" + sceneIndex), fresh.length)];
     used.add(category.id);
-    return { sceneIndex, category: category.id, label: category.label, motif: category.motif };
+    return {
+      sceneIndex,
+      category: category.id,
+      label: category.label,
+      motif: category.motif,
+      direction: String(scene?.graphic_direction || "").slice(0, 240)
+    };
   });
 }
 
