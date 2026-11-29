@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { getVideoVisualPlan } from "./visual-plan.js";
 import { buildRenderedVideoFileName } from "./rendered-video.js";
+import { getSceneGraphicPlan } from "./scene-graphics.js";
 
 const WIDTH = 1080;
 const HEIGHT = 1920;
@@ -84,6 +85,7 @@ export function buildServerRenderPlan(job, outputDir) {
   const totalWeight = scenes.reduce((sum, scene) => sum + Math.max(1, Number(scene.duration_sec || 5)), 0);
   const visualPlan = getVideoVisualPlan(targetDuration, scenes.length);
   const savedImages = Array.isArray(job.sceneImages) ? job.sceneImages : [];
+  const sceneGraphics = getSceneGraphicPlan(scenes, job.topic || job.scriptData.title || "", job.id);
   const slides = [{ type: "intro", duration: introDuration, title: job.scriptData.title || job.topic, body: job.scriptData.hook || "" }];
   const subtitleCues = [];
   let timelineCursor = introDuration;
@@ -114,6 +116,7 @@ export function buildServerRenderPlan(job, outputDir) {
         shotIndex,
         duration,
         imagePath,
+        graphic: sceneGraphics[sceneIndex] || { category: "none", motif: "none", label: "" },
         captions: shotCaptions.length ? shotCaptions : [captions.at(-1) || ""].filter(Boolean)
       });
       const activeCaptions = shotCaptions.length ? shotCaptions : [captions.at(-1) || ""].filter(Boolean);
@@ -259,7 +262,43 @@ export async function renderServerVideo({
           plan.width + ":" + plan.height + ",zoompan=z='min(zoom+0.0005,1.08)':d=1:s=" +
           plan.width + "x" + plan.height + ":fps=" + plan.fps + ",";
       }
-      chain += "drawbox=c=black@0.38:t=fill,trim=duration=" + slide.duration.toFixed(3) +
+      chain += "drawbox=c=black@0.38:t=fill";
+      if (slide.type === "scene" && slide.graphic && slide.graphic.category !== "none") {
+        const graphicTextPath = writeTextFile(
+          path.join(workDir, "scene-graphic-" + slide.sceneIndex + "-" + slide.shotIndex + ".txt"),
+          slide.graphic.label
+        );
+        chain += ",drawbox=x=720:y=480:w=292:h=190:color=0x081726@0.78:t=fill";
+        chain += ",drawbox=x=720:y=480:w=292:h=5:color=0xE0BD7B@0.95:t=fill";
+        chain += ",drawbox=x=758:y=555:w=210:h=3:color=0xD5DFEB@0.75:t=fill";
+        if (slide.graphic.motif === "flow") {
+          chain += ",drawbox=x=758:y=585:w=150:h=3:color=0xE0BD7B@0.9:t=fill";
+          chain += ",drawbox=x=758:y=610:w=190:h=3:color=0xD5DFEB@0.8:t=fill";
+        } else if (slide.graphic.motif === "nodes") {
+          chain += ",drawbox=x=758:y=585:w=42:h=42:color=0xE0BD7B@0.9:t=3";
+          chain += ",drawbox=x=845:y=585:w=42:h=42:color=0xD5DFEB@0.9:t=3";
+          chain += ",drawbox=x=932:y=585:w=36:h=42:color=0xE0BD7B@0.9:t=3";
+          chain += ",drawbox=x=800:y=605:w=45:h=3:color=0xD5DFEB@0.9:t=fill";
+          chain += ",drawbox=x=887:y=605:w=45:h=3:color=0xD5DFEB@0.9:t=fill";
+        } else if (slide.graphic.motif === "balance") {
+          chain += ",drawbox=x=862:y=580:w=3:h=55:color=0xE0BD7B@0.9:t=fill";
+          chain += ",drawbox=x=790:y=580:w=145:h=3:color=0xD5DFEB@0.9:t=fill";
+          chain += ",drawbox=x=790:y=630:w=145:h=3:color=0xD5DFEB@0.9:t=fill";
+        } else if (slide.graphic.motif === "cycle") {
+          chain += ",drawbox=x=785:y=580:w=145:h=3:color=0xD5DFEB@0.9:t=fill";
+          chain += ",drawbox=x=785:y=580:w=3:h=55:color=0xD5DFEB@0.9:t=fill";
+          chain += ",drawbox=x=785:y=632:w=145:h=3:color=0xE0BD7B@0.9:t=fill";
+          chain += ",drawbox=x=927:y=580:w=3:h=55:color=0xD5DFEB@0.9:t=fill";
+        } else {
+          chain += ",drawbox=x=790:y=580:w=145:h=3:color=0xD5DFEB@0.9:t=fill";
+          chain += ",drawbox=x=790:y=580:w=3:h=55:color=0xD5DFEB@0.9:t=fill";
+          chain += ",drawbox=x=932:y=580:w=3:h=55:color=0xE0BD7B@0.9:t=fill";
+          chain += ",drawbox=x=790:y=632:w=145:h=3:color=0xD5DFEB@0.9:t=fill";
+        }
+        chain += ",drawtext=fontfile=" + filterFontFile + ":textfile=" + graphicTextPath +
+          ":expansion=none:fontcolor=0xF4F0E8:fontsize=42:x=758:y=500:shadowcolor=black@0.5:shadowx=1:shadowy=1";
+      }
+      chain += ",trim=duration=" + slide.duration.toFixed(3) +
         ",setpts=PTS-STARTPTS[v" + index + "]";
       filters.push(chain);
       slideLabels.push("[v" + index + "]");
