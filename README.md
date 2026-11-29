@@ -308,3 +308,8 @@ Production mode fails closed when the admin password or session secret is missin
 ## Security
 
 Keep API keys in a local `.env` file or deployment secrets. Never commit credentials.
+
+
+## Windows laptop and private Android access
+
+See [Windows laptop + Android access setup](docs/windows-laptop-mobile-access.md) for local FFmpeg rendering and private Tailscale access. The laptop runs the Node.js app and renderer; no Oracle VM is required.

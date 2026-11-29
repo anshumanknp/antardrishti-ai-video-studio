@@ -1511,7 +1511,7 @@ app.get("/api/rendering/mode", (_req, res) => {
 
 app.post("/api/jobs/:id/render", (req, res) => {
   if (!isServerRenderingAvailable()) {
-    return res.status(503).json({ error: "Server-side rendering अभी उपलब्ध नहीं है। Oracle पर FFmpeg और Noto Sans Devanagari install करें।" });
+    return res.status(503).json({ error: "Server-side rendering अभी उपलब्ध नहीं है। इस computer पर FFmpeg और Noto Sans Devanagari install करें।" });
   }
   const { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });

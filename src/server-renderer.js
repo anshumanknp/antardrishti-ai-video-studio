@@ -212,7 +212,7 @@ export async function renderServerVideo({
 }) {
   const plan = buildServerRenderPlan(job, outputDir);
   if (!fs.existsSync(fontFile)) {
-    throw new Error("Hindi font नहीं मिली। Oracle पर fonts-noto-core install करें या ANTARDRISHTI_FONT_FILE सेट करें।");
+    throw new Error("Hindi font नहीं मिली। इस computer पर Noto Sans Devanagari font install करें या ANTARDRISHTI_FONT_FILE सेट करें।");
   }
 
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "antardrishti-render-" + randomUUID() + "-"));
