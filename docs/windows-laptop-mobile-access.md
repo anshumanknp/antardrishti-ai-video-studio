@@ -15,6 +15,7 @@ PORT=3460
 HOST=127.0.0.1
 FFMPEG_PATH=C:/ffmpeg/bin/ffmpeg.exe
 ANTARDRISHTI_FONT_FILE=C:/Windows/Fonts/NotoSansDevanagari-Regular.ttf
+ANTARDRISHTI_BRAND_FONT_FILE=C:/Windows/Fonts/arial.ttf
 NODE_ENV=production
 ADMIN_AUTH_REQUIRED=true
 ADMIN_PASSWORD=use-a-unique-password-at-least-12-characters
@@ -26,6 +27,8 @@ Generate the session secret in PowerShell:
 ```powershell
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
+
+The Hindi subtitle and tagline use Noto Sans Devanagari. The Latin `ANTARDRISHTI` brand header uses a separate Arial font so its English letters do not render as empty boxes. If Arial is installed in the standard Windows Fonts folder, no extra setting is needed; otherwise set `ANTARDRISHTI_BRAND_FONT_FILE` to a Latin-capable font file.
 
 Keep the real `.env` file private. Never commit it or send its values in chat.
 
