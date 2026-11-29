@@ -41,8 +41,8 @@ export function getSceneGraphicPlan(scenes, topic = "", seed = "antardrishti") {
     if (!matches.length) return { sceneIndex, category: "none", label: "", motif: "none" };
 
     const fresh = matches.filter(category => !used.has(category.id));
-    const choices = fresh.length ? fresh : matches;
-    const category = choices[seededIndex(hashText(String(seed) + ":" + sceneIndex), choices.length)];
+    if (!fresh.length) return { sceneIndex, category: "none", label: "", motif: "none" };
+    const category = fresh[seededIndex(hashText(String(seed) + ":" + sceneIndex), fresh.length)];
     used.add(category.id);
     return { sceneIndex, category: category.id, label: category.label, motif: category.motif };
   });
