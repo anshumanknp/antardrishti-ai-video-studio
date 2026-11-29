@@ -211,11 +211,16 @@ export async function renderServerVideo({
   brandLogoPath = null,
   ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg",
   fontFile = process.env.ANTARDRISHTI_FONT_FILE || "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+  brandFontFile = process.env.ANTARDRISHTI_BRAND_FONT_FILE ||
+    (process.platform === "win32" ? "C:/Windows/Fonts/arial.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
   onProgress
 }) {
   const plan = buildServerRenderPlan(job, outputDir);
   if (!fs.existsSync(fontFile)) {
     throw new Error("Hindi font नहीं मिली। इस computer पर Noto Sans Devanagari font install करें या ANTARDRISHTI_FONT_FILE सेट करें।");
+  }
+  if (!fs.existsSync(brandFontFile)) {
+    throw new Error("Brand font नहीं मिली। Arial/DejaVu Sans install करें या ANTARDRISHTI_BRAND_FONT_FILE सेट करें।");
   }
 
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "antardrishti-render-" + randomUUID() + "-"));
@@ -232,8 +237,11 @@ export async function renderServerVideo({
     // Keep every path embedded in FFmpeg's filter graph relative. Windows drive
     // letters and nested filter escaping are fragile; FFmpeg runs from workDir.
     const localFontFile = "NotoSansDevanagari-Regular.ttf";
+    const localBrandFontFile = "AntardrishtiBrand.ttf";
     fs.copyFileSync(fontFile, path.join(workDir, localFontFile));
+    fs.copyFileSync(brandFontFile, path.join(workDir, localBrandFontFile));
     const filterFontFile = escapeFilterValue(localFontFile);
+    const filterBrandFontFile = escapeFilterValue(localBrandFontFile);
     const filterSubtitleFile = escapeFilterValue(path.basename(srtTempPath));
 
     const args = ["-hide_banner", "-y", "-loglevel", "error"];
@@ -307,7 +315,7 @@ export async function renderServerVideo({
 
     let currentLabel = "base";
     let headerPath = writeTextFile(path.join(workDir, "header.txt"), "ANTARDRISHTI");
-    filters.push("[" + currentLabel + "]drawtext=fontfile=" + filterFontFile +
+    filters.push("[" + currentLabel + "]drawtext=fontfile=" + filterBrandFontFile +
       ":textfile=" + headerPath + ":expansion=none:fontcolor=0xE0BD7B:fontsize=34:x=76:y=250:shadowcolor=black@0.65:shadowx=2:shadowy=2[header]");
     currentLabel = "header";
 
