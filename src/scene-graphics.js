@@ -31,7 +31,7 @@ export function getSceneGraphicPlan(scenes, topic = "", seed = "antardrishti") {
   if (!Array.isArray(scenes)) return [];
   const used = new Set();
   return scenes.map((scene, sceneIndex) => {
-    const text = [topic, scene?.title, scene?.dialogue, scene?.subtitle, scene?.visual_direction]
+    const text = [scene?.title, scene?.dialogue, scene?.subtitle, scene?.visual_direction]
       .filter(value => typeof value === "string")
       .join(" ")
       .toLocaleLowerCase("hi");
