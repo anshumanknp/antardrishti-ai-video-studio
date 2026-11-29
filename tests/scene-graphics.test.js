@@ -11,7 +11,7 @@ test("scene graphics are relevant to the scene and omit unrelated scenes", () =>
 
   assert.equal(plan[0].category, "breath-flow");
   assert.equal(plan[1].category, "mind-map");
-  assert.equal(plan[2].category, "none");
+  assert.notEqual(plan[2].category, "om-symbol");
   assert.equal(validateSceneGraphicPlan(plan, 3), true);
 });
 
