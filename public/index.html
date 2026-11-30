@@ -2852,7 +2852,7 @@
       <div class="stats" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:0">
         <article class="stat-card"><div class="stat-top">Tracked Reels</div><div class="stat-value">${summary.reelCount || 0}</div><div class="stat-foot">${summary.organicCount || 0} organic · ${summary.paidCount || 0} paid</div></article>
         <article class="stat-card"><div class="stat-top">Total views</div><div class="stat-value">${totals.views || 0}</div><div class="stat-foot">All recorded traffic</div></article>
-        <article class="stat-card"><div class="stat-top">Organic avg watch</div><div class="stat-value">${avg.organicWatchSeconds ?? "—"}s</div><div class="stat-foot">Paid avg: ${avg.paidWatchSeconds ?? "—"}s</div></article>
+        <article class="stat-card"><div class="stat-top">Organic Hook rate</div><div class="stat-value">${avg.organicHookRate ?? "—"}%</div><div class="stat-foot">Avg watch: ${avg.organicWatchSeconds ?? "—"}s · Paid: ${avg.paidWatchSeconds ?? "—"}s</div></article>
         <article class="stat-card"><div class="stat-top">WhatsApp enquiries</div><div class="stat-value">${totals.whatsappEnquiries || 0}</div><div class="stat-foot">Saves ${totals.saves || 0} · Shares ${totals.shares || 0}</div></article>
       </div>`;
     document.getElementById("performanceRecommendations").innerHTML =
@@ -2868,6 +2868,7 @@
 
   document.getElementById("performanceForm").addEventListener("submit", async event => {
     event.preventDefault();
+    const formElement = event.currentTarget;
     const button = document.getElementById("savePerformanceBtn");
     const note = document.getElementById("performanceMessage");
     button.disabled = true;
@@ -2884,7 +2885,7 @@
       const response = await fetch("/api/reel-performance", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Save failed.");
-      event.currentTarget.reset();
+      formElement.reset();
       note.textContent = "Insights saved.";
       await loadPerformance();
     } catch (error) { note.textContent = error.message || "Save failed."; }
