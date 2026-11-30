@@ -1660,6 +1660,15 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
               type: "array",
               description: subtitleSegmentRange + " short Devanagari Hindi captions, in spoken order, each ideally 3 to 7 words. Together they should cover the scene dialogue, not add new claims.",
               items: { type: "string" }
+            },
+            graphic_type: {
+              type: "string",
+              enum: ["om-symbol", "breath-flow", "mind-map", "awareness", "meditation", "balance", "cycle", "connection", "energy", "none"],
+              description: "Choose one graphic category only when it directly explains this scene. Use none when no graphic adds value. Never select Om unless the scene explicitly discusses Om, pranava or its mantra."
+            },
+            graphic_direction: {
+              type: "string",
+              description: "One short English production instruction describing a scene-specific diagram, icon, symbolic overlay or infographic. Do not include audience-facing text or ask the image model to render words."
             }
           },
           required: ["duration_sec", "dialogue", "visual_direction", "shot_type", "camera_movement", "transition", "audio_cue", "subtitle", "subtitle_segments"]
@@ -1699,7 +1708,11 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
     "- When a person or real-world setting is relevant, use natural-looking Indian people and an authentic contemporary Indian environment. Avoid generic Western stock-photo styling and stereotypes.",
     "- Do not force people into a scene. If the direction says abstract, symbolic, graphic or object-only, keep it that way.",
     "- Use scene-specific shot types and camera moves that match the subject. A wide shot must establish the setting; a close-up must frame the subject closely.",
-    "- Do not ask the image model to draw captions or lettering; the editor overlays Hindi text.",
+    "- For every scene, choose graphic_type and graphic_direction as a separate overlay that complements the AI scene image. The graphic may be a simple diagram, icon, symbolic mark, process flow or compact infographic.",
+    "- Choose graphic_type from the schema. Make the choice scene-specific and directly relevant to that scene's dialogue and visual_direction. Use different categories across scenes where relevant; do not repeat a category in the same video.",
+    "- Use none when a graphic would be decorative, forced or unrelated. Do not invent graphics just to fill every scene.",
+    "- Use om-symbol only when the scene explicitly discusses Om/ॐ, pranava or Om mantra. Never add Om just because the overall topic is spiritual.",
+    "- Keep graphic_direction concise and executable. Do not ask the image model to draw captions or lettering; the editor overlays Hindi text.",
     "- Use the Devanagari voiceover as exact narration text. Do not include scene headings inside voiceover.",
     "",
     "SAFETY AND ACCURACY",

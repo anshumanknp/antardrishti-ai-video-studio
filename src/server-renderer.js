@@ -5,6 +5,8 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { getVideoVisualPlan } from "./visual-plan.js";
 import { buildRenderedVideoFileName } from "./rendered-video.js";
+import { getSceneGraphicPlan } from "./scene-graphics.js";
+import { createBackgroundMusicWav, getBackgroundMusicProfile } from "./background-music.js";
 
 const WIDTH = 1080;
 const HEIGHT = 1920;
@@ -84,6 +86,7 @@ export function buildServerRenderPlan(job, outputDir) {
   const totalWeight = scenes.reduce((sum, scene) => sum + Math.max(1, Number(scene.duration_sec || 5)), 0);
   const visualPlan = getVideoVisualPlan(targetDuration, scenes.length);
   const savedImages = Array.isArray(job.sceneImages) ? job.sceneImages : [];
+  const sceneGraphics = getSceneGraphicPlan(scenes, job.topic || job.scriptData.title || "", job.id);
   const slides = [{ type: "intro", duration: introDuration, title: job.scriptData.title || job.topic, body: job.scriptData.hook || "" }];
   const subtitleCues = [];
   let timelineCursor = introDuration;
@@ -114,15 +117,20 @@ export function buildServerRenderPlan(job, outputDir) {
         shotIndex,
         duration,
         imagePath,
+        graphic: sceneGraphics[sceneIndex] || { category: "none", motif: "none", label: "" },
         captions: shotCaptions.length ? shotCaptions : [captions.at(-1) || ""].filter(Boolean)
       });
       const activeCaptions = shotCaptions.length ? shotCaptions : [captions.at(-1) || ""].filter(Boolean);
-      const segmentDuration = duration / Math.max(1, activeCaptions.length);
+      const captionWeights = activeCaptions.map(caption => Math.max(1, String(caption || "").replace(/\\s/g, "").length));
+      const totalCaptionWeight = captionWeights.reduce((sum, weight) => sum + weight, 0) || 1;
+      let captionCursor = timelineCursor;
       activeCaptions.forEach((caption, captionIndex) => {
         if (!caption) return;
-        const start = timelineCursor + captionIndex * segmentDuration;
-        const end = timelineCursor + (captionIndex + 1) * segmentDuration;
+        const cueDuration = duration * captionWeights[captionIndex] / totalCaptionWeight;
+        const start = captionCursor;
+        const end = captionIndex === activeCaptions.length - 1 ? timelineCursor + duration : captionCursor + cueDuration;
         subtitleCues.push({ start, end, text: caption });
+        captionCursor = end;
       });
       timelineCursor += duration;
     }
@@ -208,11 +216,16 @@ export async function renderServerVideo({
   brandLogoPath = null,
   ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg",
   fontFile = process.env.ANTARDRISHTI_FONT_FILE || "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+  brandFontFile = process.env.ANTARDRISHTI_BRAND_FONT_FILE ||
+    (process.platform === "win32" ? "C:/Windows/Fonts/arial.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
   onProgress
 }) {
   const plan = buildServerRenderPlan(job, outputDir);
   if (!fs.existsSync(fontFile)) {
     throw new Error("Hindi font नहीं मिली। इस computer पर Noto Sans Devanagari font install करें या ANTARDRISHTI_FONT_FILE सेट करें।");
+  }
+  if (!fs.existsSync(brandFontFile)) {
+    throw new Error("Brand font नहीं मिली। Arial/DejaVu Sans install करें या ANTARDRISHTI_BRAND_FONT_FILE सेट करें।");
   }
 
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "antardrishti-render-" + randomUUID() + "-"));
@@ -229,8 +242,11 @@ export async function renderServerVideo({
     // Keep every path embedded in FFmpeg's filter graph relative. Windows drive
     // letters and nested filter escaping are fragile; FFmpeg runs from workDir.
     const localFontFile = "NotoSansDevanagari-Regular.ttf";
+    const localBrandFontFile = "AntardrishtiBrand.ttf";
     fs.copyFileSync(fontFile, path.join(workDir, localFontFile));
+    fs.copyFileSync(brandFontFile, path.join(workDir, localBrandFontFile));
     const filterFontFile = escapeFilterValue(localFontFile);
+    const filterBrandFontFile = escapeFilterValue(localBrandFontFile);
     const filterSubtitleFile = escapeFilterValue(path.basename(srtTempPath));
 
     const args = ["-hide_banner", "-y", "-loglevel", "error"];
@@ -249,6 +265,11 @@ export async function renderServerVideo({
     const hasVoice = Boolean(plan.voicePath);
     const audioIndex = plan.slides.length + (hasLogo ? 1 : 0);
     if (hasVoice) args.push("-i", plan.voicePath);
+    const musicProfile = getBackgroundMusicProfile(job.scriptData?.title || "", job.topic || "", job.scriptData?.scenes || []);
+    const musicPath = path.join(workDir, "theme-background-music.wav");
+    fs.writeFileSync(musicPath, createBackgroundMusicWav(plan.totalDuration, musicProfile));
+    const musicIndex = audioIndex + (hasVoice ? 1 : 0);
+    args.push("-i", musicPath);
 
     const filters = [];
     const slideLabels = [];
@@ -259,7 +280,18 @@ export async function renderServerVideo({
           plan.width + ":" + plan.height + ",zoompan=z='min(zoom+0.0005,1.08)':d=1:s=" +
           plan.width + "x" + plan.height + ":fps=" + plan.fps + ",";
       }
-      chain += "drawbox=c=black@0.38:t=fill,trim=duration=" + slide.duration.toFixed(3) +
+      chain += "drawbox=c=black@0.38:t=fill";
+      if (slide.type === "scene" && slide.graphic && slide.graphic.category !== "none") {
+        const graphicTextPath = writeTextFile(
+          path.join(workDir, "scene-graphic-" + slide.sceneIndex + "-" + slide.shotIndex + ".txt"),
+          slide.graphic.label
+        );
+        chain += ",drawbox=x=720:y=480:w=292:h=104:color=0x081726@0.82:t=fill";
+        chain += ",drawbox=x=720:y=480:w=6:h=104:color=0xE0BD7B@0.98:t=fill";
+        chain += ",drawtext=fontfile=" + filterFontFile + ":textfile=" + graphicTextPath +
+          ":expansion=none:fontcolor=0xF4F0E8:fontsize=44:x=754:y=510:shadowcolor=black@0.35:shadowx=1:shadowy=1";
+      }
+      chain += ",trim=duration=" + slide.duration.toFixed(3) +
         ",setpts=PTS-STARTPTS[v" + index + "]";
       filters.push(chain);
       slideLabels.push("[v" + index + "]");
@@ -268,7 +300,7 @@ export async function renderServerVideo({
 
     let currentLabel = "base";
     let headerPath = writeTextFile(path.join(workDir, "header.txt"), "ANTARDRISHTI");
-    filters.push("[" + currentLabel + "]drawtext=fontfile=" + filterFontFile +
+    filters.push("[" + currentLabel + "]drawtext=fontfile=" + filterBrandFontFile +
       ":textfile=" + headerPath + ":expansion=none:fontcolor=0xE0BD7B:fontsize=34:x=76:y=250:shadowcolor=black@0.65:shadowx=2:shadowy=2[header]");
     currentLabel = "header";
 
@@ -302,25 +334,50 @@ export async function renderServerVideo({
       currentLabel = "withlogo";
     }
 
-    filters.push("[" + currentLabel + "]subtitles=" + filterSubtitleFile +
-      ":fontsdir=." +
-      ":force_style='FontName=Noto Sans Devanagari,FontSize=48,PrimaryColour=&H00F5F1E9,OutlineColour=&H9908171E,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginV=350'[vout]");
+    // Render each Hindi caption as a timed FFmpeg drawtext layer. This uses
+    // the same verified Devanagari font as the intro and avoids libass font
+    // discovery differences that can make the SRT sidecar invisible in MP4.
+    let captionInputLabel = currentLabel;
+    plan.subtitleCues.forEach((cue, index) => {
+      const captionText = wrapText(cue.text, 24, 2);
+      if (!captionText) return;
+      const captionPath = writeTextFile(
+        path.join(workDir, "caption-" + index + ".txt"),
+        captionText
+      );
+      const nextLabel = "caption" + index;
+      filters.push("[" + captionInputLabel + "]drawtext=fontfile=" + filterFontFile +
+        ":textfile=" + captionPath +
+        ":expansion=none:fontcolor=0xF5F1E9:fontsize=46:line_spacing=8" +
+        ":box=1:boxcolor=0x081726@0.78:boxborderw=18" +
+        ":x=(w-text_w)/2:y=h-490" +
+        ":enable='between(t," + Number(cue.start).toFixed(3) + "," + Number(cue.end).toFixed(3) + ")'[" + nextLabel + "]");
+      captionInputLabel = nextLabel;
+    });
+    filters.push("[" + captionInputLabel + "]null[vout]");
 
+    if (hasVoice) {
+      filters.push("[" + audioIndex + ":a:0]apad=pad_dur=0.15,volume=1.0[voiceaudio]");
+      filters.push("[" + musicIndex + ":a:0]volume=0.11,afade=t=in:st=0:d=2,afade=t=out:st=" +
+        Math.max(0, plan.totalDuration - 4).toFixed(3) + ":d=4[musicbed]");
+      filters.push("[voiceaudio][musicbed]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]");
+    } else {
+      filters.push("[" + musicIndex + ":a:0]volume=0.11[aout]");
+    }
     args.push(
       "-filter_complex", filters.join(";"),
-      "-map", "[vout]"
-    );
-    if (hasVoice) args.push("-map", audioIndex + ":a:0", "-af", "apad=pad_dur=0.15");
-    args.push(
+      "-map", "[vout]",
+      "-map", "[aout]",
       "-t", plan.totalDuration.toFixed(3),
       "-r", String(plan.fps),
       "-c:v", "libx264",
       "-preset", process.env.FFMPEG_PRESET || "veryfast",
       "-crf", "24",
       "-pix_fmt", "yuv420p",
-      "-movflags", "+faststart"
+      "-movflags", "+faststart",
+      "-c:a", "aac",
+      "-b:a", "160k"
     );
-    if (hasVoice) args.push("-c:a", "aac", "-b:a", "128k");
     args.push("-progress", "pipe:1", "-nostats", outputPath);
 
     onProgress?.(3, "Preparing Hindi subtitles and video layers");
