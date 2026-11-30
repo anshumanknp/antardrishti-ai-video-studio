@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { getVideoVisualPlan } from "./visual-plan.js";
 import { buildRenderedVideoFileName } from "./rendered-video.js";
 import { getSceneGraphicPlan } from "./scene-graphics.js";
+import { createBackgroundMusicWav, getBackgroundMusicProfile } from "./background-music.js";
 
 const WIDTH = 1080;
 const HEIGHT = 1920;
@@ -120,12 +121,16 @@ export function buildServerRenderPlan(job, outputDir) {
         captions: shotCaptions.length ? shotCaptions : [captions.at(-1) || ""].filter(Boolean)
       });
       const activeCaptions = shotCaptions.length ? shotCaptions : [captions.at(-1) || ""].filter(Boolean);
-      const segmentDuration = duration / Math.max(1, activeCaptions.length);
+      const captionWeights = activeCaptions.map(caption => Math.max(1, String(caption || "").replace(/\\s/g, "").length));
+      const totalCaptionWeight = captionWeights.reduce((sum, weight) => sum + weight, 0) || 1;
+      let captionCursor = timelineCursor;
       activeCaptions.forEach((caption, captionIndex) => {
         if (!caption) return;
-        const start = timelineCursor + captionIndex * segmentDuration;
-        const end = timelineCursor + (captionIndex + 1) * segmentDuration;
+        const cueDuration = duration * captionWeights[captionIndex] / totalCaptionWeight;
+        const start = captionCursor;
+        const end = captionIndex === activeCaptions.length - 1 ? timelineCursor + duration : captionCursor + cueDuration;
         subtitleCues.push({ start, end, text: caption });
+        captionCursor = end;
       });
       timelineCursor += duration;
     }
@@ -260,6 +265,11 @@ export async function renderServerVideo({
     const hasVoice = Boolean(plan.voicePath);
     const audioIndex = plan.slides.length + (hasLogo ? 1 : 0);
     if (hasVoice) args.push("-i", plan.voicePath);
+    const musicProfile = getBackgroundMusicProfile(job.scriptData?.title || "", job.topic || "", job.scriptData?.scenes || []);
+    const musicPath = path.join(workDir, "theme-background-music.wav");
+    fs.writeFileSync(musicPath, createBackgroundMusicWav(plan.totalDuration, musicProfile));
+    const musicIndex = audioIndex + (hasVoice ? 1 : 0);
+    args.push("-i", musicPath);
 
     const filters = [];
     const slideLabels = [];
@@ -276,35 +286,10 @@ export async function renderServerVideo({
           path.join(workDir, "scene-graphic-" + slide.sceneIndex + "-" + slide.shotIndex + ".txt"),
           slide.graphic.label
         );
-        chain += ",drawbox=x=720:y=480:w=292:h=190:color=0x081726@0.78:t=fill";
-        chain += ",drawbox=x=720:y=480:w=292:h=5:color=0xE0BD7B@0.95:t=fill";
-        chain += ",drawbox=x=758:y=555:w=210:h=3:color=0xD5DFEB@0.75:t=fill";
-        if (slide.graphic.motif === "flow") {
-          chain += ",drawbox=x=758:y=585:w=150:h=3:color=0xE0BD7B@0.9:t=fill";
-          chain += ",drawbox=x=758:y=610:w=190:h=3:color=0xD5DFEB@0.8:t=fill";
-        } else if (slide.graphic.motif === "nodes") {
-          chain += ",drawbox=x=758:y=585:w=42:h=42:color=0xE0BD7B@0.9:t=3";
-          chain += ",drawbox=x=845:y=585:w=42:h=42:color=0xD5DFEB@0.9:t=3";
-          chain += ",drawbox=x=932:y=585:w=36:h=42:color=0xE0BD7B@0.9:t=3";
-          chain += ",drawbox=x=800:y=605:w=45:h=3:color=0xD5DFEB@0.9:t=fill";
-          chain += ",drawbox=x=887:y=605:w=45:h=3:color=0xD5DFEB@0.9:t=fill";
-        } else if (slide.graphic.motif === "balance") {
-          chain += ",drawbox=x=862:y=580:w=3:h=55:color=0xE0BD7B@0.9:t=fill";
-          chain += ",drawbox=x=790:y=580:w=145:h=3:color=0xD5DFEB@0.9:t=fill";
-          chain += ",drawbox=x=790:y=630:w=145:h=3:color=0xD5DFEB@0.9:t=fill";
-        } else if (slide.graphic.motif === "cycle") {
-          chain += ",drawbox=x=785:y=580:w=145:h=3:color=0xD5DFEB@0.9:t=fill";
-          chain += ",drawbox=x=785:y=580:w=3:h=55:color=0xD5DFEB@0.9:t=fill";
-          chain += ",drawbox=x=785:y=632:w=145:h=3:color=0xE0BD7B@0.9:t=fill";
-          chain += ",drawbox=x=927:y=580:w=3:h=55:color=0xD5DFEB@0.9:t=fill";
-        } else {
-          chain += ",drawbox=x=790:y=580:w=145:h=3:color=0xD5DFEB@0.9:t=fill";
-          chain += ",drawbox=x=790:y=580:w=3:h=55:color=0xD5DFEB@0.9:t=fill";
-          chain += ",drawbox=x=932:y=580:w=3:h=55:color=0xE0BD7B@0.9:t=fill";
-          chain += ",drawbox=x=790:y=632:w=145:h=3:color=0xD5DFEB@0.9:t=fill";
-        }
+        chain += ",drawbox=x=720:y=480:w=292:h=104:color=0x081726@0.82:t=fill";
+        chain += ",drawbox=x=720:y=480:w=6:h=104:color=0xE0BD7B@0.98:t=fill";
         chain += ",drawtext=fontfile=" + filterFontFile + ":textfile=" + graphicTextPath +
-          ":expansion=none:fontcolor=0xF4F0E8:fontsize=42:x=758:y=500:shadowcolor=black@0.5:shadowx=1:shadowy=1";
+          ":expansion=none:fontcolor=0xF4F0E8:fontsize=44:x=754:y=510:shadowcolor=black@0.35:shadowx=1:shadowy=1";
       }
       chain += ",trim=duration=" + slide.duration.toFixed(3) +
         ",setpts=PTS-STARTPTS[v" + index + "]";
@@ -371,21 +356,28 @@ export async function renderServerVideo({
     });
     filters.push("[" + captionInputLabel + "]null[vout]");
 
+    if (hasVoice) {
+      filters.push("[" + audioIndex + ":a:0]apad=pad_dur=0.15,volume=1.0[voiceaudio]");
+      filters.push("[" + musicIndex + ":a:0]volume=0.11,afade=t=in:st=0:d=2,afade=t=out:st=" +
+        Math.max(0, plan.totalDuration - 4).toFixed(3) + ":d=4[musicbed]");
+      filters.push("[voiceaudio][musicbed]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]");
+    } else {
+      filters.push("[" + musicIndex + ":a:0]volume=0.11[aout]");
+    }
     args.push(
       "-filter_complex", filters.join(";"),
-      "-map", "[vout]"
-    );
-    if (hasVoice) args.push("-map", audioIndex + ":a:0", "-af", "apad=pad_dur=0.15");
-    args.push(
+      "-map", "[vout]",
+      "-map", "[aout]",
       "-t", plan.totalDuration.toFixed(3),
       "-r", String(plan.fps),
       "-c:v", "libx264",
       "-preset", process.env.FFMPEG_PRESET || "veryfast",
       "-crf", "24",
       "-pix_fmt", "yuv420p",
-      "-movflags", "+faststart"
+      "-movflags", "+faststart",
+      "-c:a", "aac",
+      "-b:a", "160k"
     );
-    if (hasVoice) args.push("-c:a", "aac", "-b:a", "128k");
     args.push("-progress", "pipe:1", "-nostats", outputPath);
 
     onProgress?.(3, "Preparing Hindi subtitles and video layers");
