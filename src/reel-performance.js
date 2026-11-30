@@ -53,7 +53,12 @@ export function buildPerformanceSummary(entries) {
   const total = key => valid.reduce((sum, item) => sum + Number(item[key] || 0), 0);
   const recommendations = [];
   if (valid.length < 3) recommendations.push("कम-से-कम 3 Reels के आँकड़े दर्ज करें; अभी trend का निष्कर्ष निकालना जल्दबाज़ी होगी।");
-  if (avg(organic, "averageWatchSeconds") !== null && avg(organic, "averageWatchSeconds") < 4) recommendations.push("Organic Reels में शुरुआती retention कमजोर है। अगले परीक्षण में पहले 1 सेकंड का Hook और opening visual बदलें।");
+  const organicHookRates = organic.filter(item => Number(item.views) > 0).map(item => Number(item.threeSecondViews || 0) / Number(item.views) * 100);
+  const organicHookRate = organicHookRates.length
+    ? Number((organicHookRates.reduce((sum, value) => sum + value, 0) / organicHookRates.length).toFixed(2))
+    : null;
+  if (organicHookRate !== null && organicHookRate < 25) recommendations.push("Organic Hook rate 25% से कम है। अगले परीक्षण में पहले 1 सेकंड का सवाल और opening visual बदलें।");
+  if (avg(organic, "averageWatchSeconds") !== null && avg(organic, "averageWatchSeconds") < 4) recommendations.push("Organic average watch 4 सेकंड से कम है। Reel के पहले 3 सेकंड और pacing पर काम करें।");
   if (avg(organic, "holdRate") !== null && avg(organic, "holdRate") < 5) recommendations.push("Organic hold rate कम है। अगले वीडियो में बीच के हिस्से में visual या caption change जल्दी लाएँ।");
   if (organic.length && avg(organic, "saves") === 0 && avg(organic, "shares") === 0) recommendations.push("अब तक Organic Reels पर saves/shares दर्ज नहीं हैं। एक उपयोगी छोटा अभ्यास और स्पष्ट save/share CTA test करें।");
   if (paid.length && organic.length) recommendations.push("Paid और Organic आँकड़े अलग compare करें; paid reach को organic performance का प्रमाण न मानें।");
@@ -65,6 +70,7 @@ export function buildPerformanceSummary(entries) {
     totals: { views: total("views"), reach: total("reach"), saves: total("saves"), shares: total("shares"), comments: total("comments"), whatsappEnquiries: total("whatsappEnquiries") },
     averages: {
       organicWatchSeconds: avg(organic, "averageWatchSeconds"),
+      organicHookRate,
       organicHoldRate: avg(organic, "holdRate"),
       organicThreeSecondViews: avg(organic, "threeSecondViews"),
       paidWatchSeconds: avg(paid, "averageWatchSeconds")
