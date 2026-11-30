@@ -16,6 +16,7 @@ import { enqueueRenderTask, readRenderQueue, recoverInterruptedRenderTasks, clai
 import { renderServerVideo } from "./server-renderer.js";
 import { assertBufferPublishAllowed, recordBufferQueuePost, resetBufferApprovalIfContentChanged } from "./publishing-guard.js";
 import { generateVoiceStudioSpeech, getVoiceStudioStatus, listVoiceStudioProfiles } from "./voice-studio-api.js";
+import { readPerformanceEntries, writePerformanceEntries, validatePerformanceEntry, buildPerformanceSummary } from "./reel-performance.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -1539,6 +1540,42 @@ app.get("/api/jobs/:id/render-status", (req, res) => {
   const tasks = readRenderQueue(RENDER_QUEUE_FILE).filter(task => task.jobId === job.id);
   const task = tasks.at(-1) || null;
   res.json({ ok: true, task, job });
+});
+
+const PERFORMANCE_FILE = path.join(DATA_DIR, "reel-performance.json");
+
+app.get("/api/reel-performance", (_req, res) => {
+  const entries = readPerformanceEntries(PERFORMANCE_FILE);
+  res.json({ entries, summary: buildPerformanceSummary(entries) });
+});
+
+app.post("/api/reel-performance", (req, res) => {
+  const input = req.body || {};
+  const errors = validatePerformanceEntry(input);
+  if (errors.length) return res.status(400).json({ error: errors.join(" ") });
+  const entries = readPerformanceEntries(PERFORMANCE_FILE);
+  const numeric = key => input[key] === "" || input[key] === undefined || input[key] === null ? 0 : Number(input[key]);
+  const entry = {
+    id: randomUUID(),
+    title: input.title.trim().slice(0, 160),
+    platform: input.platform,
+    trafficType: input.trafficType,
+    postedAt: input.postedAt || new Date().toISOString().slice(0, 10),
+    views: numeric("views"),
+    reach: numeric("reach"),
+    threeSecondViews: numeric("threeSecondViews"),
+    averageWatchSeconds: numeric("averageWatchSeconds"),
+    holdRate: numeric("holdRate"),
+    saves: numeric("saves"),
+    shares: numeric("shares"),
+    comments: numeric("comments"),
+    whatsappEnquiries: numeric("whatsappEnquiries"),
+    hookNote: String(input.hookNote || "").trim().slice(0, 300),
+    createdAt: new Date().toISOString()
+  };
+  entries.unshift(entry);
+  writePerformanceEntries(PERFORMANCE_FILE, entries.slice(0, 500));
+  res.status(201).json({ entry, summary: buildPerformanceSummary(entries) });
 });
 
 app.get("/api/jobs", (_req, res) => {
