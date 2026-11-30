@@ -272,6 +272,7 @@
         <a class="active" href="#overview"><span class="nav-icon">◫</span>Overview</a>
         <a href="#queue"><span class="nav-icon">▤</span>Production Queue</a>
         <a href="#create"><span class="nav-icon">＋</span>Create Video Brief</a>
+        <a href="#performance"><span class="nav-icon">▥</span>Reel Performance</a>
         <a href="/publishing.html"><span class="nav-icon">▣</span>Publishing Centre</a>
       </nav>
     </div>
@@ -642,6 +643,36 @@
         <p class="privacy-note">Free-tier AI requests are sent to Google. Do not include client names, private therapy notes or other sensitive personal information. Generated scripts need your review before publication.</p>
       </div>
     </dialog>
+    <section id="performance" class="panel" style="margin:18px 0">
+      <div class="panel-heading">
+        <div><h2>Reel Performance Intelligence</h2><div class="panel-kicker">Manual metrics · Organic और Paid अलग-अलग</div></div>
+        <button class="secondary-btn" id="refreshPerformanceBtn" type="button">Refresh</button>
+      </div>
+      <p class="subtitle" style="margin-bottom:16px">हर प्रकाशित Reel के Insights यहाँ दर्ज करें। खाली metric को zero माना जाएगा; जो metric उपलब्ध न हो उसे खाली छोड़ें।</p>
+      <form id="performanceForm">
+        <div class="form-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px">
+          <div><label for="perfTitle">Reel / विषय</label><input id="perfTitle" required maxlength="160" placeholder="जैसे: 3 बजे अचानक आँख खुलती है?"></div>
+          <div><label for="perfPlatform">Platform</label><select id="perfPlatform"><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="youtube">YouTube</option></select></div>
+          <div><label for="perfTraffic">Traffic type</label><select id="perfTraffic"><option value="organic">Organic</option><option value="paid">Paid</option><option value="mixed">Mixed</option></select></div>
+          <div><label for="perfDate">Post date</label><input id="perfDate" type="date"></div>
+          <div><label for="perfViews">Views</label><input id="perfViews" type="number" min="0" step="1" placeholder="253"></div>
+          <div><label for="perfReach">Reach</label><input id="perfReach" type="number" min="0" step="1" placeholder="246"></div>
+          <div><label for="perf3s">3-second views</label><input id="perf3s" type="number" min="0" step="1"></div>
+          <div><label for="perfWatch">Average watch (seconds)</label><input id="perfWatch" type="number" min="0" step="0.1"></div>
+          <div><label for="perfHold">Hold rate (%)</label><input id="perfHold" type="number" min="0" max="100" step="0.1"></div>
+          <div><label for="perfSaves">Saves</label><input id="perfSaves" type="number" min="0" step="1"></div>
+          <div><label for="perfShares">Shares</label><input id="perfShares" type="number" min="0" step="1"></div>
+          <div><label for="perfComments">Comments</label><input id="perfComments" type="number" min="0" step="1"></div>
+          <div><label for="perfWhatsapp">WhatsApp enquiries</label><input id="perfWhatsapp" type="number" min="0" step="1"></div>
+          <div style="grid-column:span 2"><label for="perfHook">Hook / test note (optional)</label><input id="perfHook" maxlength="300" placeholder="पहले सेकंड का सवाल, voice, visual या duration"></div>
+        </div>
+        <button class="primary-btn" type="submit" id="savePerformanceBtn">Save Reel Insights</button>
+        <span id="performanceMessage" class="panel-kicker" style="margin-left:10px" aria-live="polite"></span>
+      </form>
+      <div id="performanceSummary" style="margin-top:20px"></div>
+      <div id="performanceRecommendations" style="margin-top:12px"></div>
+      <div style="overflow-x:auto;margin-top:16px"><table style="min-width:680px"><thead><tr><th>Reel</th><th>Platform / Type</th><th>Views</th><th>Avg watch</th><th>Saves</th><th>Shares</th><th>WhatsApp</th></tr></thead><tbody id="performanceRows"><tr><td colspan="7">अभी कोई Insights दर्ज नहीं हैं।</td></tr></tbody></table></div>
+    </section>
     <p class="footer-note">यह dashboard video briefs और production status manage करता है। Script Studio में Hindi script, voice, scene images, subtitles और cloud-based video rendering उपलब्ध हैं। Buffer Queue में post भेजने से पहले dashboard में status Approved होना जरूरी है।</p>
   </main>
 </div>
@@ -2809,6 +2840,63 @@
     emptyState.textContent = "Dashboard server से connect नहीं हो पाया। पहले npm start चलाएँ।";
     setMessage(error.message || "Connection error", true);
   });
+
+  async function loadPerformance() {
+    const response = await fetch("/api/reel-performance");
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Performance data could not be loaded.");
+    const summary = data.summary || {};
+    const totals = summary.totals || {};
+    const avg = summary.averages || {};
+    document.getElementById("performanceSummary").innerHTML = `
+      <div class="stats" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:0">
+        <article class="stat-card"><div class="stat-top">Tracked Reels</div><div class="stat-value">${summary.reelCount || 0}</div><div class="stat-foot">${summary.organicCount || 0} organic · ${summary.paidCount || 0} paid</div></article>
+        <article class="stat-card"><div class="stat-top">Total views</div><div class="stat-value">${totals.views || 0}</div><div class="stat-foot">All recorded traffic</div></article>
+        <article class="stat-card"><div class="stat-top">Organic avg watch</div><div class="stat-value">${avg.organicWatchSeconds ?? "—"}s</div><div class="stat-foot">Paid avg: ${avg.paidWatchSeconds ?? "—"}s</div></article>
+        <article class="stat-card"><div class="stat-top">WhatsApp enquiries</div><div class="stat-value">${totals.whatsappEnquiries || 0}</div><div class="stat-foot">Saves ${totals.saves || 0} · Shares ${totals.shares || 0}</div></article>
+      </div>`;
+    document.getElementById("performanceRecommendations").innerHTML =
+      '<div class="panel" style="padding:14px"><strong style="font-size:12px;color:var(--gold)">Next Reel recommendations</strong><ul style="margin:10px 0 0;padding-left:18px;color:#c6d2e0;font-size:11px;line-height:1.8">' +
+      (summary.recommendations || []).map(item => '<li>' + escapeHtml(item) + '</li>').join("") + '</ul></div>';
+    document.getElementById("performanceRows").innerHTML = (data.entries || []).map(item =>
+      '<tr><td>' + escapeHtml(item.title) + '<div class="video-meta">' + escapeHtml(item.postedAt || "") + '</div></td><td>' +
+      escapeHtml(item.platform) + ' / ' + escapeHtml(item.trafficType) + '</td><td>' + (item.views || 0) +
+      '</td><td>' + (item.averageWatchSeconds || 0) + 's</td><td>' + (item.saves || 0) +
+      '</td><td>' + (item.shares || 0) + '</td><td>' + (item.whatsappEnquiries || 0) + '</td></tr>'
+    ).join("") || '<tr><td colspan="7">अभी कोई Insights दर्ज नहीं हैं।</td></tr>';
+  }
+
+  document.getElementById("performanceForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = document.getElementById("savePerformanceBtn");
+    const note = document.getElementById("performanceMessage");
+    button.disabled = true;
+    note.textContent = "Saving…";
+    const value = id => document.getElementById(id).value;
+    const payload = {
+      title:value("perfTitle"), platform:value("perfPlatform"), trafficType:value("perfTraffic"),
+      postedAt:value("perfDate"), views:value("perfViews"), reach:value("perfReach"),
+      threeSecondViews:value("perf3s"), averageWatchSeconds:value("perfWatch"), holdRate:value("perfHold"),
+      saves:value("perfSaves"), shares:value("perfShares"), comments:value("perfComments"),
+      whatsappEnquiries:value("perfWhatsapp"), hookNote:value("perfHook")
+    };
+    try {
+      const response = await fetch("/api/reel-performance", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Save failed.");
+      event.currentTarget.reset();
+      note.textContent = "Insights saved.";
+      await loadPerformance();
+    } catch (error) { note.textContent = error.message || "Save failed."; }
+    finally { button.disabled = false; }
+  });
+  document.getElementById("refreshPerformanceBtn").addEventListener("click", () => loadPerformance().catch(error => {
+    document.getElementById("performanceMessage").textContent = error.message;
+  }));
+  loadPerformance().catch(error => {
+    document.getElementById("performanceMessage").textContent = error.message || "Performance panel unavailable.";
+  });
+
 </script>
 </body>
 </html>
