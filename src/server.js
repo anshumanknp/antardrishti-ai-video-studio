@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { readJobs as readJobStore, writeJobs as writeJobStore } from "./job-store.js";
 import { getRecommendedSceneCount, preserveSceneProductionFields, validateScriptData } from "./script-validation.js";
 import { buildCloudflareScenePrompt } from "./image-prompt.js";
+import { getSceneImageType, getImageTypeSpec } from "./image-types.js";
 import { getAlternateShotType, getVideoVisualPlan, getVisualImageTargets } from "./visual-plan.js";
 import { classifyCloudflareImageError } from "./cloudflare-errors.js";
 import { buildBufferVideoPostInput, validatePublicVideoUrl, validateScheduledAt } from "./buffer-api.js";
@@ -1753,6 +1754,11 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
             duration_sec: { type: "integer" },
             dialogue: { type: "string", description: "Presenter dialogue in Devanagari Hindi, never Roman Hindi." },
             visual_direction: { type: "string", description: "Internal visual prompt: exact subject, action, setting, culture, lighting and composition. Respect abstract-only directions." },
+            image_type: {
+              type: "string",
+              enum: ["photorealistic", "digital-art", "3d-render", "infographics", "cinematic-concept-art", "historical-reconstruction", "watercolor-sketch", "abstract-symbolic"],
+              description: "Automatically select the single best visual art type for this scene from the eight enabled types. Match the dialogue and visual direction; do not choose a type just for variety."
+            },
             shot_type: { type: "string", description: "Choose an executable framing such as close-up, medium shot, wide shot, overhead or detail shot. The image prompt and renderer must use it." },
             camera_movement: { type: "string", description: "Choose an executable movement: slow push-in, pull-out, pan left/right, tilt up/down or gentle tracking. The renderer applies simulated motion to the still image." },
             transition: { type: "string", description: "Describe a simple edit transition into the next scene, such as hard cut, dissolve, match cut or whip pan." },
@@ -1773,7 +1779,7 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
               description: "One short English production instruction describing a scene-specific diagram, icon, symbolic overlay or infographic. Do not include audience-facing text or ask the image model to render words."
             }
           },
-          required: ["duration_sec", "dialogue", "visual_direction", "shot_type", "camera_movement", "transition", "audio_cue", "subtitle", "subtitle_segments"]
+          required: ["duration_sec", "dialogue", "visual_direction", "image_type", "shot_type", "camera_movement", "transition", "audio_cue", "subtitle", "subtitle_segments"]
         }
       },
       cta: { type: "string", description: "A short spoken call-to-action in Devanagari Hindi." },
@@ -1806,6 +1812,9 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
     "- Do not put Scene 1, Scene 2, Scene 3, scene numbers, headings or labels in dialogue or subtitles.",
     "- Visual directions are internal production prompts, not audience copy. They may be written in clear English so future image/video models can understand them.",
     "- Move quickly from hook to explanation to one useful takeaway and CTA.",
+    "- For each scene, automatically select exactly one image_type from: photorealistic, digital-art, 3d-render, infographics, cinematic-concept-art, historical-reconstruction, watercolor-sketch, abstract-symbolic. All eight types are enabled. Choose by the scene actual subject and purpose, not by variety.",
+    "- Use photorealistic for real people and places; digital-art for illustrated stories and mythological scenes; 3d-render for science, anatomy and objects; infographics for factual explanations and comparisons; cinematic-concept-art for emotions and visual metaphors; historical-reconstruction for period-accurate history; watercolor-sketch for nature and hand-drawn scenes; abstract-symbolic for consciousness, energy and non-literal ideas.",
+    "- image_type controls the actual image model art treatment. Return the exact enum value in image_type.",
     "- Visual directions may call for photorealistic Indian settings, people, objects or abstract animation. Follow the exact direction; never replace an abstract visual with an unrelated portrait.",
     "- When a person or real-world setting is relevant, use natural-looking Indian people and an authentic contemporary Indian environment. Avoid generic Western stock-photo styling and stereotypes.",
     "- Do not force people into a scene. If the direction says abstract, symbolic, graphic or object-only, keep it that way.",
@@ -1995,6 +2004,8 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
         ? String(scene.camera_movement || "gentle push-in").trim()
         : "slow pan with a gentle push-in";
       const dialogueContext = String(scene.dialogue || scene.subtitle || "").trim().slice(0, 500);
+      const imageType = getSceneImageType(scene);
+      const imageTypeSpec = getImageTypeSpec(imageType);
       const variantDirection = target.variantIndex === 0
         ? visualDirection || "Create a calm, reflective scene that matches the video topic."
         : "Create a distinct complementary cutaway for this same scene. Keep the same subject, setting and story, but change camera angle and visual composition. Director's scene direction: " +
@@ -2004,7 +2015,8 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
         dialogueContext,
         visualDirection: variantDirection,
         shotType,
-        cameraMovement
+        cameraMovement,
+        imageType
       });
 
       const generated = await generateCloudflareSceneImage(prompt);
@@ -2018,6 +2030,8 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
         variantIndex: target.variantIndex,
         shotType,
         cameraMovement,
+        imageType,
+        imageTypeLabel: imageTypeSpec.label,
         url: "/outputs/" + fileName,
         mimeType: generated.mimeType,
         model: CLOUDFLARE_IMAGE_MODEL,
