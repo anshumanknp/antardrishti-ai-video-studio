@@ -28,6 +28,15 @@ export function resetBufferApprovalIfContentChanged(job, { invalidateRenderedVid
   return changed;
 }
 
+export function findExistingBufferQueuePost(job, { channelId, videoUrl }) {
+  const safeChannelId = String(channelId || "").trim();
+  const safeVideoUrl = String(videoUrl || "").trim();
+  if (!safeChannelId || !safeVideoUrl) return null;
+  const fingerprint = fingerprintVideoUrl(safeVideoUrl);
+  return (Array.isArray(job?.bufferQueuedPosts) ? job.bufferQueuedPosts : [])
+    .find(item => item.channelId === safeChannelId && item.videoFingerprint === fingerprint) || null;
+}
+
 export function assertBufferPublishAllowed(job, { channelId, videoUrl }) {
   if (!job || typeof job !== "object") {
     throw new Error("A valid video job is required before Buffer publishing.");
