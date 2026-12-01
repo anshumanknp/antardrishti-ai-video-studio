@@ -177,7 +177,14 @@
     .safe-area-toggle input { width:auto; min-height:0; }
     @media (max-width: 700px) { .scene-image-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     .video-result a { display:block; text-align:center; color:#e6c78e; font-size:12px; text-decoration:underline; }
-    .buffer-publish-panel { display:none !important; }
+    .buffer-publish-panel { display:block; }
+    .studio-step-nav { display:flex; gap:8px; margin:0 0 16px; padding:5px; border:1px solid var(--line); border-radius:10px; background:#0f1928; }
+    .studio-step-tab { flex:1; padding:11px 12px; border:1px solid transparent; border-radius:7px; background:transparent; color:#9eafc4; font-size:12px; font-weight:650; cursor:pointer; }
+    .studio-step-tab.active { color:#1b2432; background:var(--gold); }
+    .studio-step-page[hidden] { display:none !important; }
+    .studio-step-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:18px 0; padding:14px; border:1px solid var(--line); border-radius:9px; background:#121d2d; }
+    .studio-step-actions .primary-btn { white-space:nowrap; }
+    @media (max-width:520px) { .studio-step-tab { font-size:10px; padding:10px 6px; } .studio-step-actions { align-items:stretch; } .studio-step-actions .primary-btn { width:100%; } }
     .social-pack { margin-top:18px; padding:15px; border:1px solid var(--line); border-radius:10px; background:#121d2d; }
     .social-pack-head, .buffer-panel-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
     .social-pack-head h2, .buffer-panel-head h2 { margin:0; font-family:Georgia, "Times New Roman", serif; font-size:18px; font-weight:500; }
@@ -433,6 +440,12 @@
         <button class="modal-close" id="closeScriptDialog" type="button">Close</button>
       </div>
       <div class="modal-body">
+        <nav class="studio-step-nav" aria-label="Video workflow steps">
+          <button class="studio-step-tab active" id="productionStepTab" type="button" aria-current="step">1. Video Production</button>
+          <button class="studio-step-tab" id="publishingStepTab" type="button">2. Captions & Buffer</button>
+        </nav>
+        <section class="studio-step-page" id="productionStepPage">
+
         <p class="panel-kicker" id="scriptTopicLabel"></p>
         <div class="modal-grid">
           <div class="modal-field">
@@ -549,7 +562,29 @@
           <button class="secondary-btn" id="renderVideoBtn" type="button">Create Slide Video</button>
           <button class="primary-btn" id="autoCreateVideoBtn" type="button" disabled>Auto Create Video (Free APIs)</button>
         </div>
-        <section class="social-pack" aria-labelledby="socialPackTitle">
+        <p class="modal-status" id="studioStatus" role="status"></p>
+        <audio id="voicePlayer" class="voice-player" controls hidden></audio>
+        <div class="video-result" id="videoResult">
+          <label class="safe-area-toggle"><input id="reelsSafeAreaToggle" type="checkbox"> Preview Instagram Reels safe area</label>
+          <div class="video-preview-wrap">
+            <video id="videoPreview" controls playsinline></video>
+            <div class="reels-safe-overlay" id="reelsSafeAreaOverlay" hidden aria-hidden="true">
+              <div class="reels-safe-top">TOP UI AREA</div>
+              <div class="reels-safe-outline"></div>
+              <div class="reels-safe-right">REELS CONTROLS</div>
+              <div class="reels-safe-bottom">CAPTION / ACTION UI AREA</div>
+            </div>
+          </div>
+          <a id="videoDownload" href="#" download>Download video</a>
+          <a id="subtitleDownload" href="#" download>Download Hindi subtitles (.srt)</a>
+        </div>
+        <div class="studio-step-actions">
+          <span class="panel-kicker">Video, voice और subtitles तैयार होने के बाद अगले चरण पर जाएँ।</span>
+          <button class="primary-btn" id="goToPublishingStepBtn" type="button">Next: Captions & Buffer →</button>
+        </div>
+      </section>
+      <section class="studio-step-page" id="publishingStepPage">
+      <section class="social-pack" aria-labelledby="socialPackTitle">
           <div class="social-pack-head">
             <h2 id="socialPackTitle">Social Media Content Pack</h2>
             <button class="secondary-btn" id="generateSocialCopyBtn" type="button" disabled>Generate Captions & Titles</button>
@@ -624,23 +659,8 @@
           <p class="buffer-result" id="bufferResult" role="status"></p>
         </section>
 
-        <p class="modal-status" id="studioStatus" role="status"></p>
-        <audio id="voicePlayer" class="voice-player" controls hidden></audio>
-        <div class="video-result" id="videoResult">
-          <label class="safe-area-toggle"><input id="reelsSafeAreaToggle" type="checkbox"> Preview Instagram Reels safe area</label>
-          <div class="video-preview-wrap">
-            <video id="videoPreview" controls playsinline></video>
-            <div class="reels-safe-overlay" id="reelsSafeAreaOverlay" hidden aria-hidden="true">
-              <div class="reels-safe-top">TOP UI AREA</div>
-              <div class="reels-safe-outline"></div>
-              <div class="reels-safe-right">REELS CONTROLS</div>
-              <div class="reels-safe-bottom">CAPTION / ACTION UI AREA</div>
-            </div>
-          </div>
-          <a id="videoDownload" href="#" download>Download video</a>
-          <a id="subtitleDownload" href="#" download>Download Hindi subtitles (.srt)</a>
-        </div>
         <p class="privacy-note">Free-tier AI requests are sent to Google. Do not include client names, private therapy notes or other sensitive personal information. Generated scripts need your review before publication.</p>
+        </section>
       </div>
     </dialog>
     <section id="performance" class="panel" style="margin:18px 0">
@@ -1918,6 +1938,7 @@
   }
 
   async function openScriptStudio(jobId) {
+    showStudioStep("production");
     activeJobId = jobId;
     activeJob = jobs.find(job => job.id === jobId) || null;
     if (currentVideoJobId !== jobId) {
@@ -2682,6 +2703,19 @@
     }
   }
 
+  function showStudioStep(step) {
+    const production = step !== "publishing";
+    document.getElementById("productionStepPage").hidden = !production;
+    document.getElementById("publishingStepPage").hidden = production;
+    document.getElementById("productionStepTab").classList.toggle("active", production);
+    document.getElementById("publishingStepTab").classList.toggle("active", !production);
+    document.getElementById("productionStepTab").toggleAttribute("aria-current", production);
+    document.getElementById("publishingStepTab").toggleAttribute("aria-current", !production);
+    document.querySelector(".modal-body").scrollTop = 0;
+  }
+  document.getElementById("productionStepTab").addEventListener("click", () => showStudioStep("production"));
+  document.getElementById("publishingStepTab").addEventListener("click", () => showStudioStep("publishing"));
+  document.getElementById("goToPublishingStepBtn").addEventListener("click", () => showStudioStep("publishing"));
   document.getElementById("closeScriptDialog").addEventListener("click", () => scriptDialog.close());
   scriptDialog.addEventListener("click", event => {
     if (event.target === scriptDialog) scriptDialog.close();
