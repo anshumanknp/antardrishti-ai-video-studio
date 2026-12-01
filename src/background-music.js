@@ -37,7 +37,7 @@ export function getBackgroundMusicProfile(title = "", topic = "", scenes = []) {
   const text = [title, topic, ...scenes.flatMap(scene => [scene?.dialogue, scene?.visual_direction])]
     .filter(Boolean).join(" ").toLocaleLowerCase("hi");
   let id = "neutral";
-  if (/ॐ|आध्यात्म|मंत्र|ध्यान|मेडिटेशन|श्वास|प्राणायाम|चक्र|साधना|spiritual|meditat|mantra|breath|yoga/.test(text)) id = "spiritual";
+  if (/ॐ|आध्यात्म|मंत्र|ध्यान|मेडिटेशन|(?<![\\p{L}\\p{M}])श्वास(?![\\p{L}\\p{M}])|प्राणायाम|चक्र|साधना|spiritual|meditat|mantra|breath|yoga/u.test(text)) id = "spiritual";
   else if (/रहस्य|अनसुलझा|डर|रोमांच|कहानी|इतिहास|mystery|secret|mysterious|story|ancient/.test(text)) id = "mystery";
   else if (/विज्ञान|क्वांटम|भौतिक|मस्तिष्क|न्यूरो|अंतरिक्ष|तकनीक|science|quantum|physics|brain|neuron|space|technology/.test(text)) id = "science";
   else if (/प्रेरणा|सफलता|आत्मविश्वास|लक्ष्य|उम्मीद|प्रेरित|motivat|success|confidence|inspire|goal/.test(text)) id = "uplifting";
