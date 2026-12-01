@@ -15,10 +15,10 @@ const SAMPLE_RATE = 24000;
 const BYTES_PER_SAMPLE = 2;
 
 const VIDEO_STYLES = [
-  { id: "color-pop", captionSize: 56, captionColor: "0xFFFFFF", captionBox: false, captionBorder: 0, musicVolume: 0.18, graphicCards: false, frameColor: "0xFFB52E", frameWidth: 34, innerFrameColor: "0xEC4F91" },
-  { id: "cinematic-gold", captionSize: 52, captionColor: "0xF4D27A", captionBox: false, captionBorder: 0, musicVolume: 0.18, graphicCards: true, frameColor: "0xE0BD7B", frameWidth: 18, innerFrameColor: "0x6E542D" },
-  { id: "clean-documentary", captionSize: 50, captionColor: "0xFFFFFF", captionBox: true, captionBorder: 12, musicVolume: 0.16, graphicCards: false, frameColor: "0xFFFFFF", frameWidth: 18 },
-  { id: "bold-creator", captionSize: 60, captionColor: "0x7FE5D2", captionBox: false, captionBorder: 0, musicVolume: 0.20, graphicCards: false, frameColor: "0x35E2C2", frameWidth: 42, innerFrameColor: "0x182033" }
+  { id: "color-pop", captionSize: 56, captionColor: "0xFFFFFF", captionBox: false, captionBorder: 0, musicVolume: 0.42, graphicCards: false, frameColor: "0xFFB52E", frameWidth: 34, innerFrameColor: "0xEC4F91" },
+  { id: "cinematic-gold", captionSize: 52, captionColor: "0xF4D27A", captionBox: false, captionBorder: 0, musicVolume: 0.42, graphicCards: true, frameColor: "0xE0BD7B", frameWidth: 18, innerFrameColor: "0x6E542D" },
+  { id: "clean-documentary", captionSize: 50, captionColor: "0xFFFFFF", captionBox: true, captionBorder: 12, musicVolume: 0.38, graphicCards: false, frameColor: "0xFFFFFF", frameWidth: 18 },
+  { id: "bold-creator", captionSize: 60, captionColor: "0x7FE5D2", captionBox: false, captionBorder: 0, musicVolume: 0.45, graphicCards: false, frameColor: "0x35E2C2", frameWidth: 42, innerFrameColor: "0x182033" }
 ];
 
 function stableStyleIndex(value, length) {
