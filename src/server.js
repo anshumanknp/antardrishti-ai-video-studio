@@ -1135,6 +1135,24 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       job
     });
   } catch (error) {
+    const existing = findExistingBufferQueuePost(job, { channelId, videoUrl });
+    if (existing?.postId && /already been added|already recorded/i.test(error.message || "")) {
+      let post = null;
+      try { post = await fetchBufferPostById(existing.postId); } catch { /* Background sync can retry. */ }
+      job.status = "exported";
+      job.bufferExportedAt = job.bufferExportedAt || existing.queuedAt || new Date().toISOString();
+      job.updatedAt = new Date().toISOString();
+      writeJobs(jobs);
+      return res.json({
+        ok: true,
+        queued: true,
+        alreadyQueued: true,
+        platform: channel?.service || existing.platform,
+        channelName: channel?.name || existing.channelName,
+        post: post || { id: existing.postId, status: "scheduled", dueAt: existing.dueAt || null },
+        job
+      });
+    }
     res.status(error.status || 502).json({
       error: error.message || "Buffer Queue में post नहीं जा पाया।"
     });
