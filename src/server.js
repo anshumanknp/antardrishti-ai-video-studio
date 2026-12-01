@@ -1578,6 +1578,12 @@ app.post("/api/jobs/:id/render", (req, res) => {
   if (!job.scriptData?.scenes?.length) {
     return res.status(400).json({ error: "पहले Hindi script और scene plan तैयार करें।" });
   }
+  const allowedVideoStyles = ["color-pop", "clean-documentary", "bold-creator", "cinematic-gold"];
+  const requestedStyle = String(req.body?.videoStyleId || job.videoStyleId || "clean-documentary");
+  if (!allowedVideoStyles.includes(requestedStyle)) {
+    return res.status(400).json({ error: "Invalid video theme selected." });
+  }
+  job.videoStyleId = requestedStyle;
   try {
     const queued = enqueueRenderTask(RENDER_QUEUE_FILE, job.id);
     job.renderStatus = queued.task.status;
