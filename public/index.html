@@ -165,6 +165,26 @@
     .scene-image-card img { display:block; width:100%; aspect-ratio:9/16; object-fit:cover; border-radius:6px; background:#0c1522; }
     .scene-image-card small { display:block; margin-top:7px; color:#aab9cb; font-size:10px; }
     .scene-image-note { margin:8px 0; color:#d5ad70; font-size:10px; line-height:1.55; }
+    .theme-picker { margin:16px 0; padding:14px; border:1px solid var(--line); border-radius:10px; background:#101b2a; }
+    .theme-picker-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+    .theme-picker-head strong { font-size:13px; }
+    .theme-picker-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+    .theme-option { min-width:0; padding:7px; border:1px solid #354961; border-radius:8px; background:#172438; color:var(--text); text-align:left; cursor:pointer; }
+    .theme-option[aria-pressed="true"] { border:2px solid var(--gold); padding:6px; background:#263247; }
+    .theme-option strong { display:block; margin-top:6px; font-size:10px; }
+    .theme-option small { display:block; margin-top:3px; color:#9eafc4; font-size:9px; line-height:1.4; }
+    .theme-mini-preview { position:relative; aspect-ratio:9/16; overflow:hidden; border-radius:5px; background:linear-gradient(145deg,#42566c,#101827 65%,#8a704a); }
+    .theme-mini-preview::before { content:""; position:absolute; inset:7px; border:2px solid var(--preview-accent,#fff); }
+    .theme-mini-preview::after { content:"हिंदी字幕"; position:absolute; left:12%; right:12%; bottom:16%; padding:5px 2px; color:#fff; background:#07111ddd; border-bottom:2px solid var(--preview-accent,#fff); text-align:center; font-size:9px; }
+    .theme-mini-preview.color-pop::before { border:5px solid #ffb52e; box-shadow:inset 0 0 0 3px #ec4f91; }
+    .theme-mini-preview.clean-documentary::before { inset:9px; border:2px solid #fff; }
+    .theme-mini-preview.clean-documentary::after { background:#f4f5f6; color:#172033; border:0; text-align:left; }
+    .theme-mini-preview.bold-creator::before { inset:5px; border:6px solid #35e2c2; box-shadow:inset 0 0 0 3px #182033; }
+    .theme-mini-preview.bold-creator::after { background:#092b35; color:#7fe5d2; font-weight:800; }
+    .theme-mini-preview.cinematic-gold::before { inset:8px; border:2px solid #e0bd7b; box-shadow:inset 0 0 0 2px #6e542d; }
+    .theme-mini-preview.cinematic-gold::after { color:#f4d27a; border-color:#e0bd7b; }
+    .theme-preview-note { margin:10px 0 0; color:#9eafc4; font-size:10px; line-height:1.5; }
+    @media (max-width:700px) { .theme-picker-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     .video-preview-wrap { position:relative; width:min(260px,100%); aspect-ratio:9/16; margin:0 auto 10px; background:#000; border-radius:8px; overflow:hidden; }
     .video-preview-wrap video { width:100%; height:100%; display:block; object-fit:contain; background:#000; }
     .reels-safe-overlay { position:absolute; inset:0; pointer-events:none; color:#fff; font:600 8px Arial,sans-serif; letter-spacing:.3px; text-shadow:0 1px 3px #000; }
@@ -555,6 +575,16 @@
           <p class="panel-kicker">अभी script generate नहीं हुई है।</p>
         </div>
         <div class="modal-actions">
+        <section class="theme-picker" aria-labelledby="themePickerTitle">
+          <div class="theme-picker-head"><strong id="themePickerTitle">Video Theme</strong><span class="panel-kicker">PREVIEW BEFORE RENDER</span></div>
+          <div class="theme-picker-grid" id="themePickerGrid">
+            <button class="theme-option" type="button" data-theme="color-pop" aria-pressed="false"><span class="theme-mini-preview color-pop"></span><strong>1. Color Pop</strong><small>रंगीन फ्रेम और bold captions</small></button>
+            <button class="theme-option" type="button" data-theme="clean-documentary" aria-pressed="false"><span class="theme-mini-preview clean-documentary"></span><strong>2. Clean Documentary</strong><small>सफेद फ्रेम और lower-third</small></button>
+            <button class="theme-option" type="button" data-theme="bold-creator" aria-pressed="false"><span class="theme-mini-preview bold-creator"></span><strong>3. Bold Creator</strong><small>Neon frame और बड़े captions</small></button>
+            <button class="theme-option" type="button" data-theme="cinematic-gold" aria-pressed="false"><span class="theme-mini-preview cinematic-gold"></span><strong>4. Cinematic Gold</strong><small>Gold frame और cinematic graphics</small></button>
+          </div>
+          <p class="theme-preview-note" id="themePreviewNote">Theme चुनें। यह चयन अगली rendering में लागू होगा।</p>
+        </section>
           <button class="primary-btn" id="generateScriptBtn" type="button">Generate / Regenerate Script</button>
           <button class="secondary-btn" id="convertScriptBtn" type="button">Convert to देवनागरी</button>
           <button class="secondary-btn" id="saveScriptBtn" type="button">Save Script Edits</button>
@@ -1808,6 +1838,28 @@
     }
   }
 
+  let selectedVideoTheme = "clean-documentary";
+  function setSelectedVideoTheme(themeId) {
+    const allowed = ["color-pop", "clean-documentary", "bold-creator", "cinematic-gold"];
+    selectedVideoTheme = allowed.includes(themeId) ? themeId : "clean-documentary";
+    document.querySelectorAll("#themePickerGrid [data-theme]").forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.theme === selectedVideoTheme));
+    });
+    const labels = {
+      "color-pop": "Color Pop: रंगीन बॉर्डर और bright captions.",
+      "clean-documentary": "Clean Documentary: सफेद बॉर्डर, साफ lower-third और सादे subtitles.",
+      "bold-creator": "Bold Creator: neon बॉर्डर और बड़े captions.",
+      "cinematic-gold": "Cinematic Gold: gold बॉर्डर और cinematic graphics."
+    };
+    const note = document.getElementById("themePreviewNote");
+    if (note) note.textContent = labels[selectedVideoTheme] + " Render से पहले Theme बदल सकते हैं।";
+    if (activeJob) activeJob.videoStyleId = selectedVideoTheme;
+  }
+  document.getElementById("themePickerGrid")?.addEventListener("click", event => {
+    const button = event.target.closest("[data-theme]");
+    if (button) setSelectedVideoTheme(button.dataset.theme);
+  });
+
   function displayScript(job) {
     activeJob = job;
     bufferScheduleValues = {};
@@ -1824,6 +1876,7 @@
       document.getElementById("videoResult").style.display = "none";
     }
     document.getElementById("scriptTopicLabel").textContent = job.topic + " · " + job.duration + " sec · " + (activeScriptData?.scenes?.length || 0) + " scenes";
+    setSelectedVideoTheme(job.videoStyleId || "clean-documentary");
     document.getElementById("scriptTitle").value = activeScriptData?.title || "";
     document.getElementById("scriptHook").value = activeScriptData?.hook || "";
     document.getElementById("voiceoverText").value = activeScriptData?.voiceover || job.script || "";
@@ -1935,7 +1988,7 @@
       const response = await fetch("/api/jobs/" + encodeURIComponent(activeJob.id) + "/render", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({})
+        body: JSON.stringify({ videoStyleId: selectedVideoTheme })
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Cloud render queue में video नहीं भेज पाए।");
