@@ -15,10 +15,10 @@ const SAMPLE_RATE = 24000;
 const BYTES_PER_SAMPLE = 2;
 
 const VIDEO_STYLES = [
-  { id: "color-pop", captionSize: 56, captionColor: "0xFFFFFF", captionBox: false, captionBorder: 0, musicVolume: 0.42, graphicCards: false, frameColor: "0xFFB52E", frameWidth: 34, innerFrameColor: "0xEC4F91" },
-  { id: "cinematic-gold", captionSize: 52, captionColor: "0xF4D27A", captionBox: false, captionBorder: 0, musicVolume: 0.42, graphicCards: true, frameColor: "0xE0BD7B", frameWidth: 18, innerFrameColor: "0x6E542D" },
-  { id: "clean-documentary", captionSize: 50, captionColor: "0xFFFFFF", captionBox: true, captionBorder: 12, musicVolume: 0.38, graphicCards: false, frameColor: "0xFFFFFF", frameWidth: 18 },
-  { id: "bold-creator", captionSize: 60, captionColor: "0x7FE5D2", captionBox: false, captionBorder: 0, musicVolume: 0.45, graphicCards: false, frameColor: "0x35E2C2", frameWidth: 42, innerFrameColor: "0x182033" }
+  { id: "color-pop", captionSize: 56, captionColor: "0xFFFFFF", captionBox: false, captionBorder: 0, musicVolume: 0.18, graphicCards: false, frameColor: "0xFFB52E", frameWidth: 34, innerFrameColor: "0xEC4F91" },
+  { id: "cinematic-gold", captionSize: 52, captionColor: "0xF4D27A", captionBox: false, captionBorder: 0, musicVolume: 0.18, graphicCards: true, frameColor: "0xE0BD7B", frameWidth: 18, innerFrameColor: "0x6E542D" },
+  { id: "clean-documentary", captionSize: 50, captionColor: "0xFFFFFF", captionBox: true, captionBorder: 12, musicVolume: 0.18, graphicCards: false, frameColor: "0xFFFFFF", frameWidth: 18 },
+  { id: "bold-creator", captionSize: 60, captionColor: "0x7FE5D2", captionBox: false, captionBorder: 0, musicVolume: 0.18, graphicCards: false, frameColor: "0x35E2C2", frameWidth: 42, innerFrameColor: "0x182033" }
 ];
 
 function stableStyleIndex(value, length) {
@@ -398,9 +398,9 @@ export async function renderServerVideo({
       filters.push("[" + audioIndex + ":a:0]apad=pad_dur=0.15,volume=1.0[voiceaudio]");
       filters.push("[" + musicIndex + ":a:0]volume=" + plan.videoStyle.musicVolume + ",afade=t=in:st=0:d=1.2,afade=t=out:st=" +
         Math.max(0, plan.totalDuration - 4).toFixed(3) + ":d=4[musicbed]");
-      filters.push("[voiceaudio][musicbed]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]");
+      filters.push("[voiceaudio][musicbed]amix=inputs=2:duration=first:dropout_transition=2:normalize=0,alimiter=limit=0.85:level=disabled[aout]");
     } else {
-      filters.push("[" + musicIndex + ":a:0]volume=" + plan.videoStyle.musicVolume + "[aout]");
+      filters.push("[" + musicIndex + ":a:0]volume=" + plan.videoStyle.musicVolume + ",alimiter=limit=0.85:level=disabled[aout]");
     }
     args.push(
       "-filter_complex", filters.join(";"),
