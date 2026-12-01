@@ -714,6 +714,7 @@
     ["review", "Needs review"],
     ["approved", "Approved"],
     ["exported", "Exported"],
+    ["partially_published", "Partially published"],
     ["published", "Published"],
     ["on_hold", "On hold"]
   ];
@@ -740,7 +741,7 @@
     const count = jobs.length;
     const production = jobs.filter(job => job.status === "in_production").length;
     const review = jobs.filter(job => job.status === "review").length;
-    const approved = jobs.filter(job => ["approved", "exported", "published"].includes(job.status)).length;
+    const approved = jobs.filter(job => ["approved", "exported", "partially_published", "published"].includes(job.status)).length;
     const now = new Date();
     const monthCount = jobs.filter(job => {
       const created = new Date(job.createdAt);
@@ -776,13 +777,26 @@
         '<option value="' + value + '"' + (job.status === value ? " selected" : "") + ">" + label + "</option>"
       ).join("");
       const formatLabel = job.format === "presenter" ? "AI Presenter" : job.format === "cinematic" ? "Cinematic" : "Mixed";
+      const latestBufferBatch = Array.isArray(job.bufferQueueBatches)
+        ? job.bufferQueueBatches.filter(batch => Array.isArray(batch.items) && batch.items.some(item => item.postId)).at(-1)
+        : null;
+      const platformStatus = latestBufferBatch
+        ? latestBufferBatch.items.filter(item => item.postId).map(item => {
+            const rawStatus = String(item.bufferStatus || item.attemptStatus || "").toLowerCase();
+            const label = ["published", "sent"].includes(rawStatus) ? "Published"
+              : ["scheduled", "pending"].includes(rawStatus) ? "Scheduled"
+              : ["failed", "error"].includes(rawStatus) ? "Failed"
+              : rawStatus ? rawStatus.replace(/_/g, " ") : "Awaiting status";
+            return escapeHtml(item.platform || item.channelName || "Platform") + ": " + escapeHtml(label);
+          }).join(" · ")
+        : "";
       return `
         <tr data-job-id="${escapeHtml(job.id)}">
           <td><div class="video-title">${escapeHtml(job.topic)}</div><div class="video-meta">Hindi 90% · English 10% · 9:16 vertical</div></td>
           <td><span class="format-pill">${formatLabel}</span></td>
           <td>${escapeHtml(job.duration)} sec</td>
           <td>${formatDate(job.createdAt)}</td>
-          <td><span class="format-pill">${escapeHtml(statusLabels[job.status] || job.status || "Brief created")}</span></td>
+          <td><span class="format-pill">${escapeHtml(statusLabels[job.status] || job.status || "Brief created")}</span>${platformStatus ? '<div class="video-meta">' + platformStatus + '</div>' : ""}</td>
           <td><button class="open-script" type="button">Open Studio</button></td>
           <td><button class="delete-job" type="button">Delete</button></td>
         </tr>`;
