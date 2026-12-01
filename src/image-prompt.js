@@ -3,7 +3,7 @@ import { getImageTypeSpec } from "./image-types.js";
 export const CLOUDFLARE_IMAGE_PROMPT_LIMIT = 1900;
 
 const FIXED_IMAGE_INSTRUCTIONS = [
-  "Create a premium cinematic square still for a vertical 9:16 Hindi self-awareness video.",
+  "Create a premium, coherent square still for a vertical 9:16 Hindi self-awareness video.",
   "INDIAN CONTEXT: Use natural-looking Indian people and authentic contemporary Indian settings when relevant. Avoid Western stock-photo styling and stereotypes.",
   "ABSTRACT RULE: For an abstract, symbol, graphic or object-only direction, show only that; no person or unrelated portrait.",
   "COMPOSITION: Square for centered 9:16 crop; keep key subject in central 55% width, match framing, and leave lower-center caption area calm.",
