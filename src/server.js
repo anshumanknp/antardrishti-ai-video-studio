@@ -512,6 +512,7 @@ async function processNextRenderTask() {
     latestJob.renderedVideoSavedAt = new Date().toISOString();
     latestJob.renderedSubtitleFile = result.subtitleFile;
     latestJob.renderStatus = "completed";
+    if (!["approved", "exported", "published"].includes(latestJob.status)) latestJob.status = "review";
     latestJob.renderProgress = 100;
     latestJob.renderStage = "Video ready";
     latestJob.renderError = "";
@@ -1364,6 +1365,8 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
 
     if (results.length) {
       job.bufferVideoUrl = videoUrl;
+      job.status = "exported";
+      job.bufferExportedAt = new Date().toISOString();
       job.updatedAt = new Date().toISOString();
       writeJobs(jobs);
     }
@@ -2397,6 +2400,71 @@ app.patch("/api/jobs/:id", (req, res) => {
   writeJobs(jobs);
   res.json(job);
 });
+
+async function syncPublishedBufferStatuses() {
+  if (!BUFFER_API_KEY) return;
+  const jobs = readJobs();
+  let changed = false;
+  for (const job of jobs) {
+    const batches = Array.isArray(job.bufferQueueBatches) ? job.bufferQueueBatches : [];
+    const latestBatch = batches.filter(batch => Array.isArray(batch.items) && batch.items.some(item => item.postId)).at(-1);
+    if (!latestBatch) continue;
+    for (const item of latestBatch.items) {
+      if (!item.postId || ["published", "sent"].includes(String(item.bufferStatus || "").toLowerCase())) continue;
+      try {
+        const post = await fetchBufferPostById(item.postId);
+        if (!post) continue;
+        const status = String(post.status || "").toLowerCase();
+        item.bufferStatus = status || item.bufferStatus;
+        item.lastSyncedAt = new Date().toISOString();
+        if (["published", "sent"].includes(status)) {
+          item.attemptStatus = "published";
+          item.publishedAt = item.publishedAt || new Date().toISOString();
+        } else if (["failed", "error"].includes(status)) {
+          item.attemptStatus = "failed";
+          item.error = item.error || "Buffer post status: " + status;
+        } else if (["scheduled", "pending"].includes(status)) {
+          item.attemptStatus = "submitted";
+        }
+        for (const history of Array.isArray(job.bufferQueuedPosts) ? job.bufferQueuedPosts : []) {
+          if (String(history.postId) === String(item.postId)) {
+            history.bufferStatus = status || history.bufferStatus;
+            history.lastSyncedAt = item.lastSyncedAt;
+            if (item.publishedAt) history.publishedAt = item.publishedAt;
+            if (item.attemptStatus === "failed") history.error = item.error;
+          }
+        }
+        changed = true;
+      } catch (error) {
+        console.warn("[buffer-status-sync] post=" + item.postId + ": " + (error?.message || "sync failed"));
+      }
+    }
+    const submittedItems = latestBatch.items.filter(item => item.postId);
+    if (submittedItems.length && submittedItems.every(item =>
+      ["published", "sent"].includes(String(item.bufferStatus || "").toLowerCase())
+    )) {
+      if (job.status !== "published") {
+        job.status = "published";
+        job.publishedAt = job.publishedAt || new Date().toISOString();
+        job.updatedAt = new Date().toISOString();
+        changed = true;
+      }
+      latestBatch.status = "published";
+      latestBatch.publishedAt = latestBatch.publishedAt || new Date().toISOString();
+    }
+  }
+  if (changed) writeJobs(jobs);
+}
+
+const bufferStatusSyncInterval = setInterval(() => {
+  syncPublishedBufferStatuses().catch(error =>
+    console.error("[buffer-status-sync] " + (error?.message || "Unknown sync error"))
+  );
+}, 60000);
+bufferStatusSyncInterval.unref?.();
+syncPublishedBufferStatuses().catch(error =>
+  console.error("[buffer-status-sync] " + (error?.message || "Unknown sync error"))
+);
 
 const renderWorkerInterval = setInterval(() => {
   processNextRenderTask().catch(error => console.error("[server-render-worker] " + (error?.message || "Unknown error")));
