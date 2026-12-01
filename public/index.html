@@ -2854,6 +2854,26 @@
     setMessage(error.message || "Connection error", true);
   });
 
+  // Buffer status is synced by the server in the background. Refresh the
+  // local jobs list while the dashboard is open so Published appears without
+  // requiring a manual page reload.
+  let dashboardRefreshInProgress = false;
+  async function refreshDashboardJobs() {
+    if (dashboardRefreshInProgress || document.visibilityState !== "visible") return;
+    dashboardRefreshInProgress = true;
+    try {
+      await loadJobs();
+    } catch (error) {
+      console.warn("[dashboard-auto-refresh] Queue refresh failed:", error);
+    } finally {
+      dashboardRefreshInProgress = false;
+    }
+  }
+  window.setInterval(refreshDashboardJobs, 30000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshDashboardJobs();
+  });
+
   async function loadPerformance() {
     const response = await fetch("/api/reel-performance");
     const data = await response.json();
