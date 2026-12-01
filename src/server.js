@@ -2492,17 +2492,29 @@ async function syncPublishedBufferStatuses() {
       }
     }
     const submittedItems = latestBatch.items.filter(item => item.postId);
-    if (submittedItems.length && submittedItems.every(item =>
+    const publishedItems = submittedItems.filter(item =>
       ["published", "sent"].includes(String(item.bufferStatus || "").toLowerCase())
-    )) {
-      if (job.status !== "published") {
-        job.status = "published";
-        job.publishedAt = job.publishedAt || new Date().toISOString();
+    );
+    if (submittedItems.length && publishedItems.length) {
+      const allPublished = publishedItems.length === submittedItems.length;
+      const nextStatus = allPublished ? "published" : "partially_published";
+      if (job.status !== nextStatus) {
+        job.status = nextStatus;
+        if (allPublished) {
+          job.publishedAt = job.publishedAt || new Date().toISOString();
+        } else {
+          job.partiallyPublishedAt = job.partiallyPublishedAt || new Date().toISOString();
+        }
         job.updatedAt = new Date().toISOString();
         changed = true;
       }
-      latestBatch.status = "published";
-      latestBatch.publishedAt = latestBatch.publishedAt || new Date().toISOString();
+      if (latestBatch.status !== nextStatus) {
+        latestBatch.status = nextStatus;
+        changed = true;
+      }
+      if (allPublished) {
+        latestBatch.publishedAt = latestBatch.publishedAt || new Date().toISOString();
+      }
     }
   }
   if (changed) writeJobs(jobs);
