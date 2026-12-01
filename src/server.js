@@ -2408,7 +2408,7 @@ app.patch("/api/jobs/:id", (req, res) => {
   const previousVideoSource = JSON.stringify({ script: job.script, scriptData: job.scriptData, sceneImages: job.sceneImages, voiceFile: job.voiceFile });
   const previousRenderedVideoFile = job.renderedVideoFile;
   const previousVisualPlan = JSON.stringify((job.scriptData?.scenes || []).map(scene =>
-    [scene.visual_direction, scene.shot_type]
+    [scene.visual_direction, scene.shot_type, scene.image_type]
   ));
 
   for (const [key, value] of Object.entries(req.body || {})) {
@@ -2438,7 +2438,7 @@ app.patch("/api/jobs/:id", (req, res) => {
       ? req.body.scriptData.voiceover.slice(0, 30000)
       : previousVoiceover;
     const nextVisualPlan = JSON.stringify((req.body.scriptData.scenes || []).map(scene =>
-      [scene.visual_direction, scene.shot_type]
+      [scene.visual_direction, scene.shot_type, scene.image_type]
     ));
     if (nextVoiceover !== previousVoiceover) {
       if (job.voiceFile) fs.rmSync(path.join(OUTPUT_DIR, path.basename(job.voiceFile)), { force: true });
