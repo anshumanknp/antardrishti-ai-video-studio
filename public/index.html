@@ -828,6 +828,11 @@
           <td>${formatDate(job.createdAt)}</td>
           <td><span class="format-pill">${escapeHtml(statusLabels[job.status] || job.status || "Brief created")}</span>${platformStatus ? '<div class="video-meta">' + platformStatus + '</div>' : ""}</td>
           <td><button class="open-script" type="button">Open Studio</button></td>
+          <td>${job.status === "review" && job.renderedVideoFile
+            ? '<button class="approve-job" type="button">Approve</button>'
+            : job.status === "review"
+              ? '<span class="video-meta">Render pending</span>'
+              : '<span class="video-meta">—</span>'}</td>
           <td><button class="delete-job" type="button">Delete</button></td>
         </tr>`;
     }).join("");
@@ -2876,6 +2881,34 @@
       const studioRow = studioButton.closest("tr");
       const studioId = studioRow?.dataset.jobId;
       if (studioId) await openScriptStudio(studioId);
+      return;
+    }
+
+    const approveButton = event.target.closest(".approve-job");
+    if (approveButton) {
+      const approveRow = approveButton.closest("tr");
+      const approveId = approveRow?.dataset.jobId;
+      const approveJob = jobs.find(job => job.id === approveId);
+      if (!approveId || !approveJob || !approveJob.renderedVideoFile || approveJob.status !== "review") return;
+      const confirmed = window.confirm("क्या आपने final video, Hindi voice, subtitles और scene visuals review कर लिए हैं?\n\nApprove करने के बाद Buffer publishing enable हो सकती है।");
+      if (!confirmed) return;
+      approveButton.disabled = true;
+      approveButton.textContent = "Approving…";
+      try {
+        const response = await fetch("/api/jobs/" + encodeURIComponent(approveId), {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "approved" })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Approval save नहीं हुआ।");
+        setMessage("Video Approved हो गई। अब Studio में Captions & Buffer खोलें।");
+        await loadJobs();
+      } catch (error) {
+        approveButton.disabled = false;
+        approveButton.textContent = "Retry";
+        setMessage(error.message || "Approval save नहीं हुआ।", true);
+      }
       return;
     }
 
