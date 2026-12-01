@@ -10,6 +10,7 @@ test("keeps long scene prompts below the Cloudflare input limit", () => {
     topic: "सर्दियों में मन उदास क्यों हो जाता है? ".repeat(100),
     dialogueContext: "धूप कम होने से मूड प्रभावित हो सकता है। ".repeat(100),
     visualDirection: "A quiet Indian home in winter, with a person sitting near a sunlit window. ".repeat(100),
+    imageType: "watercolor-sketch",
     shotType: "wide shot ".repeat(100),
     cameraMovement: "slow push-in ".repeat(100)
   });
