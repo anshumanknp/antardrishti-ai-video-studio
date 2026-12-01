@@ -14,6 +14,26 @@ const FPS = 30;
 const SAMPLE_RATE = 24000;
 const BYTES_PER_SAMPLE = 2;
 
+const VIDEO_STYLES = [
+  { id: "color-pop", captionSize: 56, captionColor: "0xFFFFFF", captionBox: false, captionBorder: 0, musicVolume: 0.18, graphicCards: false },
+  { id: "cinematic-gold", captionSize: 52, captionColor: "0xF4D27A", captionBox: false, captionBorder: 0, musicVolume: 0.18, graphicCards: true },
+  { id: "clean-documentary", captionSize: 50, captionColor: "0xFFFFFF", captionBox: true, captionBorder: 12, musicVolume: 0.16, graphicCards: false },
+  { id: "bold-creator", captionSize: 60, captionColor: "0x7FE5D2", captionBox: false, captionBorder: 0, musicVolume: 0.20, graphicCards: false }
+];
+
+function stableStyleIndex(value, length) {
+  let hash = 2166136261;
+  for (const char of String(value || "")) {
+    hash ^= char.codePointAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % length;
+}
+
+export function getVideoStyle(jobId) {
+  return VIDEO_STYLES[stableStyleIndex(jobId, VIDEO_STYLES.length)];
+}
+
 function safeOutputFile(outputDir, url) {
   const fileName = path.basename(String(url || ""));
   if (!fileName || fileName !== String(url).replace(/^.*[\\/]/, "")) return null;
@@ -77,7 +97,7 @@ export function buildServerRenderPlan(job, outputDir) {
     throw new Error("पहले valid Hindi video script और scene plan तैयार करें।");
   }
 
-  const targetDuration = [15, 30, 45, 60].includes(Number(job.duration)) ? Number(job.duration) : 45;
+  const targetDuration = [15, 20, 25, 30, 45, 60].includes(Number(job.duration)) ? Number(job.duration) : 45;
   const voice = getVoiceDuration(job, outputDir);
   const introDuration = targetDuration <= 15 ? 1.2 : targetDuration <= 30 ? 1.8 : targetDuration <= 45 ? 2.2 : 2.5;
   const totalDuration = voice.duration ? voice.duration + 0.15 : targetDuration;
@@ -87,6 +107,7 @@ export function buildServerRenderPlan(job, outputDir) {
   const visualPlan = getVideoVisualPlan(targetDuration, scenes.length);
   const savedImages = Array.isArray(job.sceneImages) ? job.sceneImages : [];
   const sceneGraphics = getSceneGraphicPlan(scenes, job.topic || job.scriptData.title || "", job.id);
+  const videoStyle = getVideoStyle(job.id);
   const slides = [{ type: "intro", duration: introDuration, title: job.scriptData.title || job.topic, body: job.scriptData.hook || "" }];
   const subtitleCues = [];
   let timelineCursor = introDuration;
@@ -117,7 +138,7 @@ export function buildServerRenderPlan(job, outputDir) {
         shotIndex,
         duration,
         imagePath,
-        graphic: sceneGraphics[sceneIndex] || { category: "none", motif: "none", label: "" },
+        graphic: videoStyle.graphicCards ? (sceneGraphics[sceneIndex] || { category: "none", motif: "none", label: "" }) : { category: "none", motif: "none", label: "" },
         captions: shotCaptions.length ? shotCaptions : [captions.at(-1) || ""].filter(Boolean)
       });
       const activeCaptions = shotCaptions.length ? shotCaptions : [captions.at(-1) || ""].filter(Boolean);
@@ -140,6 +161,7 @@ export function buildServerRenderPlan(job, outputDir) {
 
   return {
     jobId: job.id,
+    videoStyle,
     width: WIDTH,
     height: HEIGHT,
     fps: FPS,
@@ -346,11 +368,17 @@ export async function renderServerVideo({
         captionText
       );
       const nextLabel = "caption" + index;
+      const style = plan.videoStyle;
+      const captionBox = style.captionBox
+        ? ":box=1:boxcolor=0x081726@0.38:boxborderw=" + style.captionBorder
+        : ":shadowcolor=black@0.85:shadowx=3:shadowy=3:borderw=2:bordercolor=black@0.45";
+      const accentPalette = ["0xFFFFFF", "0xF4D27A", "0x7FE5D2", "0xFFFFFF"];
+      const captionColor = accentPalette[index % accentPalette.length] || style.captionColor;
       filters.push("[" + captionInputLabel + "]drawtext=fontfile=" + filterFontFile +
         ":textfile=" + captionPath +
-        ":expansion=none:fontcolor=0xF5F1E9:fontsize=46:line_spacing=8" +
-        ":box=1:boxcolor=0x081726@0.78:boxborderw=18" +
-        ":x=(w-text_w)/2:y=h-490" +
+        ":expansion=none:fontcolor=" + captionColor + ":fontsize=" + style.captionSize + ":line_spacing=10" +
+        captionBox +
+        ":x=(w-text_w)/2:y=h-470" +
         ":enable='between(t," + Number(cue.start).toFixed(3) + "," + Number(cue.end).toFixed(3) + ")'[" + nextLabel + "]");
       captionInputLabel = nextLabel;
     });
@@ -358,11 +386,11 @@ export async function renderServerVideo({
 
     if (hasVoice) {
       filters.push("[" + audioIndex + ":a:0]apad=pad_dur=0.15,volume=1.0[voiceaudio]");
-      filters.push("[" + musicIndex + ":a:0]volume=0.11,afade=t=in:st=0:d=2,afade=t=out:st=" +
+      filters.push("[" + musicIndex + ":a:0]volume=" + plan.videoStyle.musicVolume + ",afade=t=in:st=0:d=1.2,afade=t=out:st=" +
         Math.max(0, plan.totalDuration - 4).toFixed(3) + ":d=4[musicbed]");
       filters.push("[voiceaudio][musicbed]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]");
     } else {
-      filters.push("[" + musicIndex + ":a:0]volume=0.11[aout]");
+      filters.push("[" + musicIndex + ":a:0]volume=" + plan.videoStyle.musicVolume + "[aout]");
     }
     args.push(
       "-filter_complex", filters.join(";"),
