@@ -2508,7 +2508,7 @@
       const musicSource = audioContext.createBufferSource();
       musicSource.buffer = musicBuffer;
       const musicGain = audioContext.createGain();
-      musicGain.gain.value = 0.24;
+      musicGain.gain.value = 0.68;
       musicSource.connect(musicGain);
       musicGain.connect(audioDestination);
       audioDestination.stream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
