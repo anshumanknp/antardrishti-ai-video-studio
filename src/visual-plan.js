@@ -3,9 +3,9 @@ export const VISUAL_PLAN_BY_DURATION = Object.freeze({
   20: Object.freeze({ totalShots: 6, totalImages: 5 }),
   25: Object.freeze({ totalShots: 7, totalImages: 6 }),
   // Keep legacy durations readable for existing jobs already in the queue.
-  30: Object.freeze({ totalShots: 8, totalImages: 6 }),
-  45: Object.freeze({ totalShots: 10, totalImages: 8 }),
-  60: Object.freeze({ totalShots: 13, totalImages: 10 })
+  30: Object.freeze({ totalShots: 8, totalImages: 8 }),
+  45: Object.freeze({ totalShots: 10, totalImages: 10 }),
+  60: Object.freeze({ totalShots: 13, totalImages: 13 })
 });
 
 function distribute(total, buckets) {
