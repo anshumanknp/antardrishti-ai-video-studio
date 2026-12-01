@@ -2366,13 +2366,12 @@
       const introSec = targetDuration <= 15 ? 1.2 : targetDuration <= 30 ? 1.8 : targetDuration <= 45 ? 2.2 : 2.5;
       const outroSec = introSec;
       let audioBuffer = null;
-      let audioContext = null;
+      let audioContext = new (window.AudioContext || window.webkitAudioContext)();
 
       if (activeJob.voiceFile) {
         try {
           const audioResponse = await fetch(activeJob.voiceFile);
           if (audioResponse.ok) {
-            audioContext = new (window.AudioContext || window.webkitAudioContext)();
             audioBuffer = await audioContext.decodeAudioData(await audioResponse.arrayBuffer());
           }
         } catch {
@@ -2465,18 +2464,55 @@
         ]);
       }
 
+      // Browser fallback must carry the same background bed as the FFmpeg renderer.
+      // Earlier it attached only the narration track, so browser-rendered videos had no music.
+      const musicText = [activeScriptData.title, activeJob.topic, ...(scenes || []).map(scene => scene.dialogue || scene.visual_direction || "")].join(" ").toLowerCase();
+      const musicChords = /ॐ|आध्यात्म|मंत्र|ध्यान|spiritual|meditat|mantra|yoga/.test(musicText)
+        ? [[110, 130.81, 164.81], [98, 123.47, 146.83], [87.31, 110, 130.81], [98, 123.47, 146.83]]
+        : /रहस्य|डर|रोमांच|mystery|secret|ancient/.test(musicText)
+          ? [[110, 130.81, 164.81], [116.54, 138.59, 174.61], [98, 116.54, 146.83], [103.83, 123.47, 155.56]]
+          : /प्रेरणा|सफलता|motivat|success|confidence/.test(musicText)
+            ? [[130.81, 164.81, 196], [146.83, 185, 220], [110, 146.83, 174.61], [123.47, 155.56, 196]]
+            : [[123.47, 146.83, 185], [110, 138.59, 164.81], [130.81, 155.56, 196], [110, 130.81, 164.81]];
+      const musicSampleRate = audioContext.sampleRate;
+      const musicBuffer = audioContext.createBuffer(1, Math.max(1, Math.ceil(totalSec * musicSampleRate)), musicSampleRate);
+      const musicSamples = musicBuffer.getChannelData(0);
+      const chordSeconds = 4 * 60 / 68;
+      const fadeInSeconds = Math.min(2, totalSec * 0.15);
+      const fadeOutSeconds = Math.min(3, totalSec * 0.2);
+      for (let i = 0; i < musicSamples.length; i++) {
+        const t = i / musicSampleRate;
+        const chord = musicChords[Math.floor(t / chordSeconds) % musicChords.length];
+        const chordPosition = (t % chordSeconds) / chordSeconds;
+        const chordFade = Math.min(1, chordPosition * 5, (1 - chordPosition) * 5);
+        const edgeFade = Math.max(0, Math.min(1, t / fadeInSeconds, (totalSec - t) / fadeOutSeconds));
+        let sample = 0;
+        for (let n = 0; n < chord.length; n++) {
+          const phase = 2 * Math.PI * chord[n] * t;
+          sample += Math.sin(phase) * 0.38 + Math.sin(phase * 2 + n * 0.3) * 0.07 + Math.sin(phase * 0.5) * 0.12;
+        }
+        musicSamples[i] = sample / chord.length * chordFade * edgeFade * 0.42;
+      }
+
       const canvasStream = canvas.captureStream(30);
-      let mixedStream = canvasStream;
+      const audioDestination = audioContext.createMediaStreamDestination();
       let audioSource = null;
-      let audioDestination = null;
-      if (audioBuffer && audioContext) {
-        audioDestination = audioContext.createMediaStreamDestination();
+      if (audioBuffer) {
         audioSource = audioContext.createBufferSource();
         audioSource.buffer = audioBuffer;
-        audioSource.connect(audioDestination);
-        audioDestination.stream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
-        mixedStream = canvasStream;
+        const voiceGain = audioContext.createGain();
+        voiceGain.gain.value = 1;
+        audioSource.connect(voiceGain);
+        voiceGain.connect(audioDestination);
       }
+      const musicSource = audioContext.createBufferSource();
+      musicSource.buffer = musicBuffer;
+      const musicGain = audioContext.createGain();
+      musicGain.gain.value = 0.24;
+      musicSource.connect(musicGain);
+      musicGain.connect(audioDestination);
+      audioDestination.stream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+      const mixedStream = canvasStream;
 
       const mimeCandidates = [
         "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
@@ -2696,6 +2732,7 @@
       if (audioSource) {
         try { audioSource.start(0); } catch { /* Audio may have been stopped by the browser. */ }
       }
+      try { musicSource.start(0); } catch { /* Audio may have been stopped by the browser. */ }
 
       let stopTimeoutId;
       try {
