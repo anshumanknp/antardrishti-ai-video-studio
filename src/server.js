@@ -743,9 +743,10 @@ function buildPublishingTrackerSnapshot(jobs, bufferPosts, channels, syncInfo) {
     const bufferPost = attempt.postId ? postsById.get(String(attempt.postId)) : null;
     const channel = channelById.get(String(attempt.channelId));
     let verificationStatus = "submission_failed";
-    if (attempt.attemptStatus === "cancelled") verificationStatus = "cancelled";
+    const attemptStatus = String(attempt.attemptStatus || attempt.status || "").toLowerCase();
+    if (attemptStatus === "cancelled") verificationStatus = "cancelled";
     else if (attempt.postId) verificationStatus = bufferPost ? "matched" : "not_found";
-    else if (["pending", "processing"].includes(String(attempt.attemptStatus || attempt.status || ""))) {
+    else if (["pending", "processing", "submitted"].includes(attemptStatus)) {
       verificationStatus = "pending";
     }
     return {
@@ -1312,7 +1313,8 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
           videoUrl,
           platformCopy,
           isAiGenerated: req.body?.isAiGenerated !== false,
-          scheduledAt
+          scheduledAt,
+          videoTitle: job.scriptData?.title || job.topic
         });
         const result = await callBufferApi(mutation, { input });
         const action = result.createPost;
