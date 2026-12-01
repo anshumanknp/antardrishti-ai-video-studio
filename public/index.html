@@ -1110,7 +1110,8 @@
       image.alt = "Generated visual for scene " + (sceneIndex + 1) + ", image " + (variantIndex + 1);
       image.src = item.url + "?v=" + encodeURIComponent(item.generatedAt || "");
       const label = document.createElement("small");
-      label.textContent = "Scene " + (sceneIndex + 1) + " · Visual " + (variantIndex + 1) + " · AI generated";
+      const imageTypeLabel = String(item.imageTypeLabel || item.imageType || "Auto selected").replace(/[-_]/g, " ");
+      label.textContent = "Scene " + (sceneIndex + 1) + " · Visual " + (variantIndex + 1) + " · " + imageTypeLabel + " · AI generated";
       const regenerate = document.createElement("button");
       regenerate.type = "button";
       regenerate.className = "secondary-btn regenerate-scene-image";
