@@ -17,7 +17,7 @@ test("keeps long scene prompts below the Cloudflare input limit", () => {
 
   assert.ok(prompt.length <= CLOUDFLARE_IMAGE_PROMPT_LIMIT);
   assert.match(prompt, /IMAGE STYLE: Watercolor \/ Sketch/);
-  assert.match(prompt, /handmade watercolor and pencil-sketch treatment/);
+  assert.match(prompt, /Handmade watercolor and pencil-sketch treatment/);
   assert.match(prompt, /INDIAN CONTEXT/);
   assert.match(prompt, /ABSTRACT RULE/);
   assert.match(prompt, /NO TEXT/);
