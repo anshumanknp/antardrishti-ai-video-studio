@@ -835,6 +835,10 @@ app.get("/api/buffer/publishing-tracker", async (_req, res) => {
     const bufferPosts = organizationResults.flatMap(result => result.posts);
     const pageCount = organizationResults.reduce((total, result) => total + result.pageCount, 0);
     const hasMore = organizationResults.some(result => result.hasMore);
+
+    // A manual Publishing Centre sync also refreshes the saved per-platform
+    // statuses used by the Main Dashboard. No background Buffer polling.
+    await syncPublishedBufferStatuses();
     const jobs = readJobs();
     const snapshot = buildPublishingTrackerSnapshot(jobs, bufferPosts, channels, {
       syncedAt: new Date().toISOString(),
@@ -2519,16 +2523,6 @@ async function syncPublishedBufferStatuses() {
   }
   if (changed) writeJobs(jobs);
 }
-
-const bufferStatusSyncInterval = setInterval(() => {
-  syncPublishedBufferStatuses().catch(error =>
-    console.error("[buffer-status-sync] " + (error?.message || "Unknown sync error"))
-  );
-}, 60000);
-bufferStatusSyncInterval.unref?.();
-syncPublishedBufferStatuses().catch(error =>
-  console.error("[buffer-status-sync] " + (error?.message || "Unknown sync error"))
-);
 
 const renderWorkerInterval = setInterval(() => {
   processNextRenderTask().catch(error => console.error("[server-render-worker] " + (error?.message || "Unknown error")));
