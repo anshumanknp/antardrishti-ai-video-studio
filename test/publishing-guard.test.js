@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   assertBufferPublishAllowed,
+  findExistingBufferQueuePost,
   recordBufferQueuePost,
   resetBufferApprovalIfContentChanged
 } from "../src/publishing-guard.js";
@@ -44,6 +45,28 @@ test("same video cannot be queued twice to the same Buffer channel", () => {
     () => assertBufferPublishAllowed(job, { channelId: "ig-1", videoUrl }),
     /already been added/i
   );
+});
+
+test("existing Buffer queue entry can be reused without creating a duplicate", () => {
+  const job = { id: "job-1", status: "approved", bufferQueuedPosts: [] };
+  const fingerprint = assertBufferPublishAllowed(job, { channelId: "ig-1", videoUrl });
+  const saved = recordBufferQueuePost(job, {
+    videoFingerprint: fingerprint,
+    postId: "post-existing",
+    channelId: "ig-1",
+    channelName: "Instagram",
+    platform: "instagram"
+  });
+
+  assert.equal(
+    findExistingBufferQueuePost(job, { channelId: "ig-1", videoUrl }).postId,
+    "post-existing"
+  );
+  assert.equal(findExistingBufferQueuePost(job, {
+    channelId: "fb-1",
+    videoUrl
+  }), null);
+  assert.equal(saved.postId, "post-existing");
 });
 
 test("same video can be queued to a different Buffer channel", () => {
