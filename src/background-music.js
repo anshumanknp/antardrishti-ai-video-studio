@@ -72,6 +72,7 @@ export function createBackgroundMusicWav(durationSec, profile) {
   const fadeIn = Math.min(3, duration * 0.18);
   const fadeOut = Math.min(4, duration * 0.22);
 
+  let peak = 0;
   for (let i = 0; i < sampleCount; i++) {
     const t = i / SAMPLE_RATE;
     const chordIndex = Math.floor(t / chordSeconds) % chords.length;
@@ -89,7 +90,20 @@ export function createBackgroundMusicWav(durationSec, profile) {
       sample += Math.sin(phase * 0.5) * 0.12;
     }
     const value = Math.max(-0.9, Math.min(0.9, sample / chord.length * chordFade * edgeFade * swell * 0.42));
-    output.writeInt16LE(Math.round(value * 32767), 44 + i * 2);
+    const pcm = Math.round(value * 32767);
+    output.writeInt16LE(pcm, 44 + i * 2);
+    peak = Math.max(peak, Math.abs(pcm));
+  }
+
+  // Normalize the generated bed to a safe peak without hard clipping.
+  // Final mix gain is applied separately so narration remains dominant.
+  const targetPeak = Math.round(32767 * 0.62);
+  if (peak > 0) {
+    const gain = targetPeak / peak;
+    for (let offset = 44; offset < output.length; offset += 2) {
+      const normalized = Math.max(-targetPeak, Math.min(targetPeak, Math.round(output.readInt16LE(offset) * gain)));
+      output.writeInt16LE(normalized, offset);
+    }
   }
   return output;
 }
