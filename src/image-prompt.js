@@ -30,6 +30,7 @@ export function buildCloudflareScenePrompt({
   imageType = "photorealistic"
 } = {}) {
   const selectedImageType = getImageTypeSpec(imageType);
+  const styleInstruction = "IMAGE STYLE: " + selectedImageType.label + ". " + selectedImageType.instruction;
   const fields = [
     { label: "Exact visual direction", value: cleanPromptText(visualDirection, "Create a calm, reflective scene matching the video topic."), maxLength: 500 },
     { label: "Video topic", value: cleanPromptText(topic), maxLength: 90 },
@@ -44,7 +45,7 @@ export function buildCloudflareScenePrompt({
   );
   let remaining = Math.max(
     0,
-    CLOUDFLARE_IMAGE_PROMPT_LIMIT - FIXED_IMAGE_INSTRUCTIONS.length - labelAndLineOverhead
+    CLOUDFLARE_IMAGE_PROMPT_LIMIT - FIXED_IMAGE_INSTRUCTIONS.length - styleInstruction.length - labelAndLineOverhead
   );
 
   const promptFields = fields.map(field => {
@@ -53,7 +54,7 @@ export function buildCloudflareScenePrompt({
     return field.label + ": " + value;
   });
 
-  const prompt = [FIXED_IMAGE_INSTRUCTIONS, "IMAGE STYLE: " + selectedImageType.label + ". " + selectedImageType.instruction, ...promptFields].join("\n");
+  const prompt = [FIXED_IMAGE_INSTRUCTIONS, styleInstruction, ...promptFields].join("\n");
   if (prompt.length > CLOUDFLARE_IMAGE_PROMPT_LIMIT) {
     throw new Error("Cloudflare image prompt exceeded its safe character limit.");
   }
