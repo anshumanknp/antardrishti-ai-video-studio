@@ -1595,7 +1595,7 @@ app.post("/api/jobs", (req, res) => {
   const allowedFormats = new Set(["mixed", "presenter", "cinematic"]);
   const selectedFormat = allowedFormats.has(format) ? format : "mixed";
   const numericDuration = Number(duration);
-  const allowedDurations = new Set([15, 30, 45, 60]);
+  const allowedDurations = new Set([15, 20, 25]);
   const selectedDuration = allowedDurations.has(numericDuration) ? numericDuration : 45;
   const job = {
     id: randomUUID(),
@@ -1670,7 +1670,7 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
   if (!job) return res.status(404).json({ error: "Video brief not found." });
 
   const expectedSceneCount = getRecommendedSceneCount(job.duration);
-  const targetWordRanges = { 15: "28–36", 30: "56–68", 45: "84–100", 60: "112–132" };
+  const targetWordRanges = { 15: "28–36", 20: "38–46", 25: "47–55" };
   const targetWordRange = targetWordRanges[job.duration] ||
     (Math.round(Number(job.duration) * 1.8) + "–" + Math.round(Number(job.duration) * 2.1));
   const subtitleSegmentRange = Number(job.duration) <= 15 ? "2 or 3" : "3 or 4";
@@ -1734,7 +1734,7 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
     "- Warm, grounded Indian Hindi voice. Use everyday language, not stiff translated Hindi.",
     "- Make the voiceover fit the selected duration. Aim for approximately " + targetWordRange + " spoken Hindi words, including hook and CTA, at a calm Indian Hindi narration pace. Do not pad with repetition.",
     "- Write a strong hook for the first 2–3 seconds.",
-    "- Provide exactly " + expectedSceneCount + " scenes. Divide the selected duration across scenes in whole seconds, with durations adding up to exactly " + job.duration + " seconds. Use 3 scenes for 15/30 seconds, 5 for 45 seconds and 6 for 60 seconds.",
+    "- Provide exactly " + expectedSceneCount + " scenes. Divide the selected duration across scenes in whole seconds, with durations adding up to exactly " + job.duration + " seconds. Use 3 scenes for 15, 20 and 25 second Reels.",
     "- Each scene needs dialogue in Devanagari Hindi, a short central subtitle, " + subtitleSegmentRange + " sequential subtitle_segments and a visual direction specific to that dialogue.",
     "- Specify shot_type, camera_movement, transition and audio_cue for every scene. These must be executable instructions, not labels only.",
     "- Each subtitle segment should be a natural spoken phrase of about 3–7 words. Keep the segments in the same order as the dialogue so they can appear one after another during that scene.",
