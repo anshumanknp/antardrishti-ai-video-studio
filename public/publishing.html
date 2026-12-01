@@ -20,7 +20,7 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
 .panel{background:rgba(20,34,53,.92);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}.panel h2{margin:0 0 5px;font-size:18px}.help{font-size:12px;color:var(--muted);margin:0 0 15px}
 .notice{display:none;border:1px solid #6d5530;background:#30291d;color:#f1d7a4;padding:11px 14px;border-radius:10px;margin:14px 0;font-size:13px}.notice.show{display:block}.error{border-color:#77434a;background:#321e27;color:#ffc2c2}
 .filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:10px;margin:14px 0 18px}.filters input,.filters select{width:100%;background:#0d1928;border:1px solid var(--line);border-radius:9px;padding:10px 11px;color:var(--text);min-height:40px}
-.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:11px}table{width:100%;border-collapse:collapse;min-width:960px}th,td{text-align:left;padding:12px 13px;border-bottom:1px solid rgba(63,84,110,.55);vertical-align:top}th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#b2c1d2;background:#17283d;position:sticky;top:0}td{font-size:13px}tbody tr:hover{background:rgba(255,255,255,.025)}.date{white-space:nowrap;font-variant-numeric:tabular-nums}.muted{color:var(--muted)}.platform{font-weight:750}.channel{font-size:12px;color:var(--muted);margin-top:3px}.content{max-width:360px;white-space:normal;overflow-wrap:anywhere}.status{display:inline-block;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:750;text-transform:capitalize;white-space:nowrap;background:#344457;color:#d5e0ea}.scheduled{background:#173d34;color:#90e6c4}.sent,.matched{background:#183851;color:#9bd0ff}.error,.failed,.not_found{background:#48272d;color:#ffb6bc}.pending,.processing{background:#4a3922;color:#f2d28c}.tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--muted);font-size:10px;margin-top:5px}.link{color:var(--blue);font-weight:650}.empty{padding:28px;text-align:center;color:var(--muted)}.footer{padding:12px 2px;color:var(--muted);font-size:12px}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:11px}table{width:100%;border-collapse:collapse;min-width:960px}th,td{text-align:left;padding:12px 13px;border-bottom:1px solid rgba(63,84,110,.55);vertical-align:top}th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#b2c1d2;background:#17283d;position:sticky;top:0}td{font-size:13px}tbody tr:hover{background:rgba(255,255,255,.025)}.date{white-space:nowrap;font-variant-numeric:tabular-nums}.muted{color:var(--muted)}.platform{font-weight:750}.channel{font-size:12px;color:var(--muted);margin-top:3px}.content{max-width:360px;white-space:normal;overflow-wrap:anywhere}.status{display:inline-block;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:750;text-transform:capitalize;white-space:nowrap;background:#344457;color:#d5e0ea}.scheduled{background:#173d34;color:#90e6c4}.sent,.matched{background:#183851;color:#9bd0ff}.error,.failed{background:#48272d;color:#ffb6bc}.not_found,.pending{background:#4a3922;color:#f2d28c}.pending,.processing{background:#4a3922;color:#f2d28c}.tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--muted);font-size:10px;margin-top:5px}.link{color:var(--blue);font-weight:650}.empty{padding:28px;text-align:center;color:var(--muted)}.footer{padding:12px 2px;color:var(--muted);font-size:12px}
 .calendar-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .calendar-nav{display:flex;align-items:center;gap:8px}.calendar-nav strong{min-width:150px;text-align:center}
 .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
@@ -30,7 +30,7 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
 .calendar-day.outside{opacity:.38}.calendar-day.today{box-shadow:inset 0 0 0 1px #7fb9ef}
 .calendar-day-number{font-weight:750;font-size:12px}.calendar-day-count{display:block;color:var(--muted);font-size:10px;margin:3px 0}
 .calendar-chip{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;padding:2px 4px;border-radius:4px;font-size:9px;background:#344457;color:#d5e0ea}
-.calendar-chip.scheduled{background:#173d34;color:#90e6c4}.calendar-chip.sent{background:#183851;color:#9bd0ff}.calendar-chip.error,.calendar-chip.failed,.calendar-chip.not_found{background:#48272d;color:#ffb6bc}
+.calendar-chip.scheduled{background:#173d34;color:#90e6c4}.calendar-chip.sent{background:#183851;color:#9bd0ff}.calendar-chip.error,.calendar-chip.failed{background:#48272d;color:#ffb6bc}.calendar-chip.not_found,.calendar-chip.pending{background:#4a3922;color:#f2d28c}
 .row-actions{display:flex;gap:6px;flex-wrap:wrap;min-width:128px}
 .row-action{border:1px solid var(--line);border-radius:6px;padding:5px 7px;background:#1b3049;color:var(--text);font-size:11px;cursor:pointer}
 .row-action.cancel{border-color:#74444a;color:#ffb6bc}.row-action:disabled{opacity:.5;cursor:wait}
@@ -173,7 +173,7 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
   }
   function statusLabel(status){
     var value=String(status||"unknown").toLowerCase();
-    var labels={scheduled:"Scheduled",sent:"Published",error:"Error",not_found:"Not found in Buffer",failed:"Submission failed",pending:"Pending verification",processing:"Processing",cancelled:"Cancelled"};
+    var labels={scheduled:"Scheduled",sent:"Published",error:"Buffer publishing error",not_found:"Not in current sync",failed:"Submission failed",pending:"Awaiting verification",processing:"Processing",cancelled:"Cancelled"};
     return labels[value]||value.replace(/_/g," ");
   }
   function statusBadge(status){
@@ -322,7 +322,7 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
     }).map(function(item){
       var verification=item.verificationStatus==="matched"?"Matched in Buffer":
         item.verificationStatus==="cancelled"?"Cancelled in Buffer":
-        item.verificationStatus==="not_found"?"Not in sync results":
+        item.verificationStatus==="not_found"?"Not in current sync window":
         item.verificationStatus==="pending"?"Pending":
         "No Buffer Post ID";
       var detail=item.bufferError||item.error||verification;
