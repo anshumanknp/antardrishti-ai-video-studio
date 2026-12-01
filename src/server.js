@@ -1093,7 +1093,8 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       channel,
       videoUrl,
       platformCopy,
-      isAiGenerated: req.body?.isAiGenerated !== false
+      isAiGenerated: req.body?.isAiGenerated !== false,
+      videoTitle: job.scriptData?.title || job.topic
     });
 
     const mutation = `mutation CreatePost($input: CreatePostInput!) {
