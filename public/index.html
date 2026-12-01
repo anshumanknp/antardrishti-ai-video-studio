@@ -2480,6 +2480,7 @@
       const chordSeconds = 4 * 60 / 68;
       const fadeInSeconds = Math.min(2, totalSec * 0.15);
       const fadeOutSeconds = Math.min(3, totalSec * 0.2);
+      let musicPeak = 0;
       for (let i = 0; i < musicSamples.length; i++) {
         const t = i / musicSampleRate;
         const chord = musicChords[Math.floor(t / chordSeconds) % musicChords.length];
@@ -2492,6 +2493,13 @@
           sample += Math.sin(phase) * 0.38 + Math.sin(phase * 2 + n * 0.3) * 0.07 + Math.sin(phase * 0.5) * 0.12;
         }
         musicSamples[i] = sample / chord.length * chordFade * edgeFade * 0.42;
+        musicPeak = Math.max(musicPeak, Math.abs(musicSamples[i]));
+      }
+      if (musicPeak > 0) {
+        const normalizationGain = 0.62 / musicPeak;
+        for (let i = 0; i < musicSamples.length; i++) {
+          musicSamples[i] = Math.max(-0.62, Math.min(0.62, musicSamples[i] * normalizationGain));
+        }
       }
 
       const canvasStream = canvas.captureStream(30);
@@ -2503,14 +2511,22 @@
         const voiceGain = audioContext.createGain();
         voiceGain.gain.value = 1;
         audioSource.connect(voiceGain);
-        voiceGain.connect(audioDestination);
+        voiceGain.connect(audioContext.destination);
       }
       const musicSource = audioContext.createBufferSource();
       musicSource.buffer = musicBuffer;
       const musicGain = audioContext.createGain();
-      musicGain.gain.value = 0.68;
+      musicGain.gain.value = 0.2;
       musicSource.connect(musicGain);
-      musicGain.connect(audioDestination);
+      const mixLimiter = audioContext.createDynamicsCompressor();
+      mixLimiter.threshold.value = -8;
+      mixLimiter.knee.value = 6;
+      mixLimiter.ratio.value = 12;
+      mixLimiter.attack.value = 0.003;
+      mixLimiter.release.value = 0.2;
+      musicGain.connect(mixLimiter);
+      if (audioSource) audioSource.connect(mixLimiter);
+      mixLimiter.connect(audioDestination);
       audioDestination.stream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
       const mixedStream = canvasStream;
 
