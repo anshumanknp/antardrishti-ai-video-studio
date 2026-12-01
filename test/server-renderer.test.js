@@ -92,7 +92,12 @@ test("video style selection is stable per job and rotates across jobs", () => {
   const ids = new Set(Array.from({ length: 40 }, (_, index) => getVideoStyle("style-job-" + index).id));
   assert.equal(ids.size, 4);
   assert.ok(first.captionSize >= 50);
-  assert.ok(first.musicVolume >= 0.16);
+  assert.ok(first.musicVolume >= 0.38);
+  for (const styleId of ["color-pop", "cinematic-gold", "clean-documentary", "bold-creator"]) {
+    const style = getVideoStyle("music-check-" + styleId, styleId);
+    assert.ok(Number.isFinite(style.musicVolume), styleId + " must define a music volume");
+    assert.ok(style.musicVolume >= 0.38, styleId + " music must be audible");
+  }
 });
 
 test("render plan accepts 20 and 25 second reel presets", t => {
