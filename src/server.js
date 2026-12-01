@@ -14,8 +14,9 @@ import { buildBufferVideoPostInput, validatePublicVideoUrl, validateScheduledAt 
 import { buildRenderedVideoFileName, getRenderedVideoExtension } from "./rendered-video.js";
 import { enqueueRenderTask, readRenderQueue, recoverInterruptedRenderTasks, claimNextRenderTask, updateRenderTask } from "./render-queue.js";
 import { renderServerVideo } from "./server-renderer.js";
-import { assertBufferPublishAllowed, recordBufferQueuePost, resetBufferApprovalIfContentChanged } from "./publishing-guard.js";
+import { assertBufferPublishAllowed, findExistingBufferQueuePost, recordBufferQueuePost, resetBufferApprovalIfContentChanged } from "./publishing-guard.js";
 import { generateVoiceStudioSpeech, getVoiceStudioStatus, listVoiceStudioProfiles } from "./voice-studio-api.js";
+import { readPerformanceEntries, writePerformanceEntries, validatePerformanceEntry, buildPerformanceSummary } from "./reel-performance.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -511,6 +512,7 @@ async function processNextRenderTask() {
     latestJob.renderedVideoSavedAt = new Date().toISOString();
     latestJob.renderedSubtitleFile = result.subtitleFile;
     latestJob.renderStatus = "completed";
+    if (!["approved", "exported", "published"].includes(latestJob.status)) latestJob.status = "review";
     latestJob.renderProgress = 100;
     latestJob.renderStage = "Video ready";
     latestJob.renderError = "";
@@ -741,9 +743,10 @@ function buildPublishingTrackerSnapshot(jobs, bufferPosts, channels, syncInfo) {
     const bufferPost = attempt.postId ? postsById.get(String(attempt.postId)) : null;
     const channel = channelById.get(String(attempt.channelId));
     let verificationStatus = "submission_failed";
-    if (attempt.attemptStatus === "cancelled") verificationStatus = "cancelled";
+    const attemptStatus = String(attempt.attemptStatus || attempt.status || "").toLowerCase();
+    if (attemptStatus === "cancelled") verificationStatus = "cancelled";
     else if (attempt.postId) verificationStatus = bufferPost ? "matched" : "not_found";
-    else if (["pending", "processing"].includes(String(attempt.attemptStatus || attempt.status || ""))) {
+    else if (["pending", "processing", "submitted"].includes(attemptStatus)) {
       verificationStatus = "pending";
     }
     return {
@@ -832,6 +835,10 @@ app.get("/api/buffer/publishing-tracker", async (_req, res) => {
     const bufferPosts = organizationResults.flatMap(result => result.posts);
     const pageCount = organizationResults.reduce((total, result) => total + result.pageCount, 0);
     const hasMore = organizationResults.some(result => result.hasMore);
+
+    // A manual Publishing Centre sync also refreshes the saved per-platform
+    // statuses used by the Main Dashboard. No background Buffer polling.
+    await syncPublishedBufferStatuses();
     const jobs = readJobs();
     const snapshot = buildPublishingTrackerSnapshot(jobs, bufferPosts, channels, {
       syncedAt: new Date().toISOString(),
@@ -1090,7 +1097,8 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       channel,
       videoUrl,
       platformCopy,
-      isAiGenerated: req.body?.isAiGenerated !== false
+      isAiGenerated: req.body?.isAiGenerated !== false,
+      videoTitle: job.scriptData?.title || job.topic
     });
 
     const mutation = `mutation CreatePost($input: CreatePostInput!) {
@@ -1133,6 +1141,24 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       job
     });
   } catch (error) {
+    const existing = findExistingBufferQueuePost(job, { channelId, videoUrl });
+    if (existing?.postId && /already been added|already recorded/i.test(error.message || "")) {
+      let post = null;
+      try { post = await fetchBufferPostById(existing.postId); } catch { /* Background sync can retry. */ }
+      job.status = "exported";
+      job.bufferExportedAt = job.bufferExportedAt || existing.queuedAt || new Date().toISOString();
+      job.updatedAt = new Date().toISOString();
+      writeJobs(jobs);
+      return res.json({
+        ok: true,
+        queued: true,
+        alreadyQueued: true,
+        platform: channel?.service || existing.platform,
+        channelName: channel?.name || existing.channelName,
+        post: post || { id: existing.postId, status: "scheduled", dueAt: existing.dueAt || null },
+        job
+      });
+    }
     res.status(error.status || 502).json({
       error: error.message || "Buffer Queue में post नहीं जा पाया।"
     });
@@ -1292,7 +1318,8 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
           videoUrl,
           platformCopy,
           isAiGenerated: req.body?.isAiGenerated !== false,
-          scheduledAt
+          scheduledAt,
+          videoTitle: job.scriptData?.title || job.topic
         });
         const result = await callBufferApi(mutation, { input });
         const action = result.createPost;
@@ -1335,6 +1362,37 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
           failure: null
         };
       } catch (error) {
+        const existing = findExistingBufferQueuePost(job, { channelId: channel.id, videoUrl });
+        if (existing?.postId && /already been added|already recorded/i.test(error.message || "")) {
+          const attempt = queueBatch.items.find(item => item.channelId === channel.id);
+          let existingPost = null;
+          try { existingPost = await fetchBufferPostById(existing.postId); } catch { /* Keep the saved post ID; background sync will retry. */ }
+          Object.assign(attempt || {}, {
+            attemptStatus: "submitted",
+            postId: existing.postId,
+            dueAt: existingPost?.dueAt || existing.dueAt || null,
+            bufferStatus: existingPost?.status || "scheduled",
+            submittedAt: existing.queuedAt || new Date().toISOString(),
+            alreadyQueued: true,
+            error: null
+          });
+          writeJobs(jobs);
+          console.info("[buffer-queue] reused existing " + platform + " · " + channel.name + " · " + existing.postId);
+          return {
+            result: {
+              queued: true,
+              alreadyQueued: true,
+              postId: existing.postId,
+              channelId: channel.id,
+              channelName: channel.name,
+              platform: channel.service,
+              dueAt: existingPost?.dueAt || existing.dueAt || null,
+              scheduleMode: channelSchedules[channel.id] ? "custom" : "queue",
+              requestedDueAt: channelSchedules[channel.id] || null
+            },
+            failure: null
+          };
+        }
         const message = error.message || "इस channel पर post queue नहीं हो पाई।";
         const attempt = queueBatch.items.find(item => item.channelId === channel.id);
         Object.assign(attempt || {}, {
@@ -1363,6 +1421,8 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
 
     if (results.length) {
       job.bufferVideoUrl = videoUrl;
+      job.status = "exported";
+      job.bufferExportedAt = new Date().toISOString();
       job.updatedAt = new Date().toISOString();
       writeJobs(jobs);
     }
@@ -1518,6 +1578,12 @@ app.post("/api/jobs/:id/render", (req, res) => {
   if (!job.scriptData?.scenes?.length) {
     return res.status(400).json({ error: "पहले Hindi script और scene plan तैयार करें।" });
   }
+  const allowedVideoStyles = ["color-pop", "clean-documentary", "bold-creator", "cinematic-gold"];
+  const requestedStyle = String(req.body?.videoStyleId || job.videoStyleId || "clean-documentary");
+  if (!allowedVideoStyles.includes(requestedStyle)) {
+    return res.status(400).json({ error: "Invalid video theme selected." });
+  }
+  job.videoStyleId = requestedStyle;
   try {
     const queued = enqueueRenderTask(RENDER_QUEUE_FILE, job.id);
     job.renderStatus = queued.task.status;
@@ -1541,6 +1607,42 @@ app.get("/api/jobs/:id/render-status", (req, res) => {
   res.json({ ok: true, task, job });
 });
 
+const PERFORMANCE_FILE = path.join(DATA_DIR, "reel-performance.json");
+
+app.get("/api/reel-performance", (_req, res) => {
+  const entries = readPerformanceEntries(PERFORMANCE_FILE);
+  res.json({ entries, summary: buildPerformanceSummary(entries) });
+});
+
+app.post("/api/reel-performance", (req, res) => {
+  const input = req.body || {};
+  const errors = validatePerformanceEntry(input);
+  if (errors.length) return res.status(400).json({ error: errors.join(" ") });
+  const entries = readPerformanceEntries(PERFORMANCE_FILE);
+  const numeric = key => input[key] === "" || input[key] === undefined || input[key] === null ? 0 : Number(input[key]);
+  const entry = {
+    id: randomUUID(),
+    title: input.title.trim().slice(0, 160),
+    platform: input.platform,
+    trafficType: input.trafficType,
+    postedAt: input.postedAt || new Date().toISOString().slice(0, 10),
+    views: numeric("views"),
+    reach: numeric("reach"),
+    threeSecondViews: numeric("threeSecondViews"),
+    averageWatchSeconds: numeric("averageWatchSeconds"),
+    holdRate: numeric("holdRate"),
+    saves: numeric("saves"),
+    shares: numeric("shares"),
+    comments: numeric("comments"),
+    whatsappEnquiries: numeric("whatsappEnquiries"),
+    hookNote: String(input.hookNote || "").trim().slice(0, 300),
+    createdAt: new Date().toISOString()
+  };
+  entries.unshift(entry);
+  writePerformanceEntries(PERFORMANCE_FILE, entries.slice(0, 500));
+  res.status(201).json({ entry, summary: buildPerformanceSummary(entries) });
+});
+
 app.get("/api/jobs", (_req, res) => {
   const jobs = readJobs().map(job => ({
     ...job,
@@ -1558,7 +1660,7 @@ app.post("/api/jobs", (req, res) => {
   const allowedFormats = new Set(["mixed", "presenter", "cinematic"]);
   const selectedFormat = allowedFormats.has(format) ? format : "mixed";
   const numericDuration = Number(duration);
-  const allowedDurations = new Set([15, 30, 45, 60]);
+  const allowedDurations = new Set([15, 20, 25]);
   const selectedDuration = allowedDurations.has(numericDuration) ? numericDuration : 45;
   const job = {
     id: randomUUID(),
@@ -1633,7 +1735,7 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
   if (!job) return res.status(404).json({ error: "Video brief not found." });
 
   const expectedSceneCount = getRecommendedSceneCount(job.duration);
-  const targetWordRanges = { 15: "28–36", 30: "56–68", 45: "84–100", 60: "112–132" };
+  const targetWordRanges = { 15: "28–36", 20: "38–46", 25: "47–55" };
   const targetWordRange = targetWordRanges[job.duration] ||
     (Math.round(Number(job.duration) * 1.8) + "–" + Math.round(Number(job.duration) * 2.1));
   const subtitleSegmentRange = Number(job.duration) <= 15 ? "2 or 3" : "3 or 4";
@@ -1697,7 +1799,7 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
     "- Warm, grounded Indian Hindi voice. Use everyday language, not stiff translated Hindi.",
     "- Make the voiceover fit the selected duration. Aim for approximately " + targetWordRange + " spoken Hindi words, including hook and CTA, at a calm Indian Hindi narration pace. Do not pad with repetition.",
     "- Write a strong hook for the first 2–3 seconds.",
-    "- Provide exactly " + expectedSceneCount + " scenes. Divide the selected duration across scenes in whole seconds, with durations adding up to exactly " + job.duration + " seconds. Use 3 scenes for 15/30 seconds, 5 for 45 seconds and 6 for 60 seconds.",
+    "- Provide exactly " + expectedSceneCount + " scenes. Divide the selected duration across scenes in whole seconds, with durations adding up to exactly " + job.duration + " seconds. Use 3 scenes for 15, 20 and 25 second Reels.",
     "- Each scene needs dialogue in Devanagari Hindi, a short central subtitle, " + subtitleSegmentRange + " sequential subtitle_segments and a visual direction specific to that dialogue.",
     "- Specify shot_type, camera_movement, transition and audio_cue for every scene. These must be executable instructions, not labels only.",
     "- Each subtitle segment should be a natural spoken phrase of about 3–7 words. Keep the segments in the same order as the dialogue so they can appear one after another during that scene.",
@@ -2360,6 +2462,73 @@ app.patch("/api/jobs/:id", (req, res) => {
   writeJobs(jobs);
   res.json(job);
 });
+
+async function syncPublishedBufferStatuses() {
+  if (!BUFFER_API_KEY) return;
+  const jobs = readJobs();
+  let changed = false;
+  for (const job of jobs) {
+    const batches = Array.isArray(job.bufferQueueBatches) ? job.bufferQueueBatches : [];
+    const latestBatch = batches.filter(batch => Array.isArray(batch.items) && batch.items.some(item => item.postId)).at(-1);
+    if (!latestBatch) continue;
+    for (const item of latestBatch.items) {
+      if (!item.postId || ["published", "sent"].includes(String(item.bufferStatus || "").toLowerCase())) continue;
+      try {
+        const post = await fetchBufferPostById(item.postId);
+        if (!post) continue;
+        const status = String(post.status || "").toLowerCase();
+        item.bufferStatus = status || item.bufferStatus;
+        item.lastSyncedAt = new Date().toISOString();
+        if (["published", "sent"].includes(status)) {
+          item.attemptStatus = "published";
+          item.publishedAt = item.publishedAt || new Date().toISOString();
+        } else if (["failed", "error"].includes(status)) {
+          item.attemptStatus = "failed";
+          item.error = item.error || "Buffer post status: " + status;
+        } else if (["scheduled", "pending"].includes(status)) {
+          item.attemptStatus = "submitted";
+        }
+        for (const history of Array.isArray(job.bufferQueuedPosts) ? job.bufferQueuedPosts : []) {
+          if (String(history.postId) === String(item.postId)) {
+            history.bufferStatus = status || history.bufferStatus;
+            history.lastSyncedAt = item.lastSyncedAt;
+            if (item.publishedAt) history.publishedAt = item.publishedAt;
+            if (item.attemptStatus === "failed") history.error = item.error;
+          }
+        }
+        changed = true;
+      } catch (error) {
+        console.warn("[buffer-status-sync] post=" + item.postId + ": " + (error?.message || "sync failed"));
+      }
+    }
+    const submittedItems = latestBatch.items.filter(item => item.postId);
+    const publishedItems = submittedItems.filter(item =>
+      ["published", "sent"].includes(String(item.bufferStatus || "").toLowerCase())
+    );
+    if (submittedItems.length && publishedItems.length) {
+      const allPublished = publishedItems.length === submittedItems.length;
+      const nextStatus = allPublished ? "published" : "partially_published";
+      if (job.status !== nextStatus) {
+        job.status = nextStatus;
+        if (allPublished) {
+          job.publishedAt = job.publishedAt || new Date().toISOString();
+        } else {
+          job.partiallyPublishedAt = job.partiallyPublishedAt || new Date().toISOString();
+        }
+        job.updatedAt = new Date().toISOString();
+        changed = true;
+      }
+      if (latestBatch.status !== nextStatus) {
+        latestBatch.status = nextStatus;
+        changed = true;
+      }
+      if (allPublished) {
+        latestBatch.publishedAt = latestBatch.publishedAt || new Date().toISOString();
+      }
+    }
+  }
+  if (changed) writeJobs(jobs);
+}
 
 const renderWorkerInterval = setInterval(() => {
   processNextRenderTask().catch(error => console.error("[server-render-worker] " + (error?.message || "Unknown error")));

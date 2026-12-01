@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { buildServerRenderPlan, escapeFilterValue } from "../src/server-renderer.js";
+import { buildServerRenderPlan, escapeFilterValue, getVideoStyle } from "../src/server-renderer.js";
 
 function temporaryOutput(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "antardrishti-render-plan-"));
@@ -84,4 +84,21 @@ test("FFmpeg filter paths keep POSIX paths and escape filter delimiters", () => 
     escapeFilterValue("/tmp/render,part[1]/font.ttf"),
     "/tmp/render\\,part\\[1\\]/font.ttf"
   );
+});
+
+test("video style selection is stable per job and rotates across jobs", () => {
+  const first = getVideoStyle("job-style-a");
+  assert.equal(getVideoStyle("job-style-a").id, first.id);
+  const ids = new Set(Array.from({ length: 40 }, (_, index) => getVideoStyle("style-job-" + index).id));
+  assert.equal(ids.size, 4);
+  assert.ok(first.captionSize >= 50);
+  assert.ok(first.musicVolume >= 0.16);
+});
+
+test("render plan accepts 20 and 25 second reel presets", t => {
+  for (const duration of [20, 25]) {
+    const plan = buildServerRenderPlan(basicJob({ duration }), temporaryOutput(t));
+    assert.equal(plan.totalDuration, duration);
+    assert.ok(plan.videoStyle.id);
+  }
 });

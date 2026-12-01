@@ -58,7 +58,8 @@ export function buildBufferVideoPostInput({
   videoUrl,
   platformCopy,
   isAiGenerated = true,
-  scheduledAt = null
+  scheduledAt = null,
+  videoTitle = ""
 }) {
   if (!channel || typeof channel.id !== "string" || !channel.id.trim()) {
     throw new Error("A valid Buffer channel is required.");
@@ -72,7 +73,13 @@ export function buildBufferVideoPostInput({
   const parsedUrl = new URL(validatePublicVideoUrl(videoUrl));
 
   const copy = platformCopy && typeof platformCopy === "object" ? platformCopy : {};
-  const assets = [{ video: { url: parsedUrl.toString() } }];
+  const safeVideoTitle = String(videoTitle || copy.youtubeTitle || "").trim().slice(0, 100);
+  const assets = [{
+    video: {
+      url: parsedUrl.toString(),
+      ...(safeVideoTitle ? { metadata: { title: safeVideoTitle } } : {})
+    }
+  }];
   const normalizedSchedule = validateScheduledAt(scheduledAt);
   const input = {
     channelId: channel.id,
@@ -85,7 +92,12 @@ export function buildBufferVideoPostInput({
 
   if (service === "facebook") {
     input.text = String(copy.facebookCaption || "").trim();
-    input.metadata = { facebook: { type: "reel" } };
+    input.metadata = {
+      facebook: {
+        type: "reel",
+        ...(safeVideoTitle ? { title: safeVideoTitle } : {})
+      }
+    };
   } else if (service === "instagram") {
     input.text = String(copy.instagramCaption || "").trim();
     input.metadata = {
