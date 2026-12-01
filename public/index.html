@@ -782,9 +782,8 @@
           <td><span class="format-pill">${formatLabel}</span></td>
           <td>${escapeHtml(job.duration)} sec</td>
           <td>${formatDate(job.createdAt)}</td>
-          <td><select class="status-select" aria-label="Status for ${escapeHtml(job.topic)}">${options}</select></td>
+          <td><span class="format-pill">${escapeHtml(statusLabels[job.status] || job.status || "Brief created")}</span></td>
           <td><button class="open-script" type="button">Open Studio</button></td>
-          <td><button class="save-status" type="button">Save</button></td>
           <td><button class="delete-job" type="button">Delete</button></td>
         </tr>`;
     }).join("");
@@ -2832,28 +2831,8 @@
       return;
     }
 
-    const button = event.target.closest(".save-status");
-    if (!button) return;
-    const row = button.closest("tr");
-    const id = row?.dataset.jobId;
-    const select = row?.querySelector(".status-select");
-    if (!id || !select) return;
-    button.disabled = true;
-    button.textContent = "Saving…";
-    try {
-      const response = await fetch("/api/jobs/" + encodeURIComponent(id), {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: select.value })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Status could not be updated.");
-      await loadJobs();
-    } catch (error) {
-      button.disabled = false;
-      button.textContent = "Retry";
-      setMessage(error.message || "Status update failed.", true);
-    }
+    return;
+
   });
 
   searchInput.addEventListener("input", renderQueue);
