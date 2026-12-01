@@ -45,7 +45,7 @@ export function buildCloudflareScenePrompt({
   );
   let remaining = Math.max(
     0,
-    CLOUDFLARE_IMAGE_PROMPT_LIMIT - FIXED_IMAGE_INSTRUCTIONS.length - styleInstruction.length - labelAndLineOverhead
+    CLOUDFLARE_IMAGE_PROMPT_LIMIT - FIXED_IMAGE_INSTRUCTIONS.length - styleInstruction.length - labelAndLineOverhead - 1
   );
 
   const promptFields = fields.map(field => {
