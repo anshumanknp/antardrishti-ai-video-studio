@@ -14,7 +14,7 @@ import { buildBufferVideoPostInput, validatePublicVideoUrl, validateScheduledAt 
 import { buildRenderedVideoFileName, getRenderedVideoExtension } from "./rendered-video.js";
 import { enqueueRenderTask, readRenderQueue, recoverInterruptedRenderTasks, claimNextRenderTask, updateRenderTask } from "./render-queue.js";
 import { renderServerVideo } from "./server-renderer.js";
-import { assertBufferPublishAllowed, recordBufferQueuePost, resetBufferApprovalIfContentChanged } from "./publishing-guard.js";
+import { assertBufferPublishAllowed, findExistingBufferQueuePost, recordBufferQueuePost, resetBufferApprovalIfContentChanged } from "./publishing-guard.js";
 import { generateVoiceStudioSpeech, getVoiceStudioStatus, listVoiceStudioProfiles } from "./voice-studio-api.js";
 import { readPerformanceEntries, writePerformanceEntries, validatePerformanceEntry, buildPerformanceSummary } from "./reel-performance.js";
 
@@ -1337,6 +1337,37 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
           failure: null
         };
       } catch (error) {
+        const existing = findExistingBufferQueuePost(job, { channelId: channel.id, videoUrl });
+        if (existing?.postId && /already been added|already recorded/i.test(error.message || "")) {
+          const attempt = queueBatch.items.find(item => item.channelId === channel.id);
+          let existingPost = null;
+          try { existingPost = await fetchBufferPostById(existing.postId); } catch { /* Keep the saved post ID; background sync will retry. */ }
+          Object.assign(attempt || {}, {
+            attemptStatus: "submitted",
+            postId: existing.postId,
+            dueAt: existingPost?.dueAt || existing.dueAt || null,
+            bufferStatus: existingPost?.status || "scheduled",
+            submittedAt: existing.queuedAt || new Date().toISOString(),
+            alreadyQueued: true,
+            error: null
+          });
+          writeJobs(jobs);
+          console.info("[buffer-queue] reused existing " + platform + " · " + channel.name + " · " + existing.postId);
+          return {
+            result: {
+              queued: true,
+              alreadyQueued: true,
+              postId: existing.postId,
+              channelId: channel.id,
+              channelName: channel.name,
+              platform: channel.service,
+              dueAt: existingPost?.dueAt || existing.dueAt || null,
+              scheduleMode: channelSchedules[channel.id] ? "custom" : "queue",
+              requestedDueAt: channelSchedules[channel.id] || null
+            },
+            failure: null
+          };
+        }
         const message = error.message || "इस channel पर post queue नहीं हो पाई।";
         const attempt = queueBatch.items.find(item => item.channelId === channel.id);
         Object.assign(attempt || {}, {
