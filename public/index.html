@@ -2504,29 +2504,27 @@
 
       const canvasStream = canvas.captureStream(30);
       const audioDestination = audioContext.createMediaStreamDestination();
-      let audioSource = null;
-      if (audioBuffer) {
-        audioSource = audioContext.createBufferSource();
-        audioSource.buffer = audioBuffer;
-        const voiceGain = audioContext.createGain();
-        voiceGain.gain.value = 1;
-        audioSource.connect(voiceGain);
-        voiceGain.connect(audioContext.destination);
-      }
-      const musicSource = audioContext.createBufferSource();
-      musicSource.buffer = musicBuffer;
-      const musicGain = audioContext.createGain();
-      musicGain.gain.value = 0.2;
-      musicSource.connect(musicGain);
       const mixLimiter = audioContext.createDynamicsCompressor();
       mixLimiter.threshold.value = -8;
       mixLimiter.knee.value = 6;
       mixLimiter.ratio.value = 12;
       mixLimiter.attack.value = 0.003;
       mixLimiter.release.value = 0.2;
-      musicGain.connect(mixLimiter);
-      if (audioSource) audioSource.connect(mixLimiter);
       mixLimiter.connect(audioDestination);
+      if (audioBuffer) {
+        const audioSource = audioContext.createBufferSource();
+        audioSource.buffer = audioBuffer;
+        const voiceGain = audioContext.createGain();
+        voiceGain.gain.value = 1;
+        audioSource.connect(voiceGain);
+        voiceGain.connect(mixLimiter);
+      }
+      const musicSource = audioContext.createBufferSource();
+      musicSource.buffer = musicBuffer;
+      const musicGain = audioContext.createGain();
+      musicGain.gain.value = 0.2;
+      musicSource.connect(musicGain);
+      musicGain.connect(mixLimiter);
       audioDestination.stream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
       const mixedStream = canvasStream;
 
