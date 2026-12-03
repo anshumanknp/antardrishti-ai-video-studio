@@ -31,7 +31,7 @@ export function findDailyChannelPostingConflict(jobs, {
   for (const job of Array.isArray(jobs) ? jobs : []) {
     for (const post of Array.isArray(job?.bufferQueuedPosts) ? job.bufferQueuedPosts : []) {
       if (String(post.channelId) !== String(channelId)) continue;
-      const existingDate = calendarDateInZone(post.dueAt || post.queuedAt, timeZone);
+      const existingDate = calendarDateInZone(post.dailyLimitDate || post.dueAt || post.queuedAt, timeZone);
       if (existingDate === targetDate) {
         return {
           date: targetDate,
@@ -108,6 +108,7 @@ export function recordBufferQueuePost(job, {
   channelName,
   platform,
   dueAt = null,
+  dailyLimitDate = null,
   queuedAt = new Date().toISOString()
 }) {
   if (!job || typeof job !== "object") throw new Error("A valid video job is required.");
@@ -127,6 +128,7 @@ export function recordBufferQueuePost(job, {
     channelName: String(channelName || ""),
     platform: String(platform || "").toLowerCase(),
     dueAt: dueAt ? String(dueAt) : null,
+    dailyLimitDate: dailyLimitDate ? String(dailyLimitDate) : null,
     queuedAt: String(queuedAt),
     videoFingerprint
   };
