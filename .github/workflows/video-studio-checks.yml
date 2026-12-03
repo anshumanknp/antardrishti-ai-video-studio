@@ -2,7 +2,7 @@ name: Video Studio checks
 
 on:
   push:
-    branches: [main, "work/**"]
+    branches: [main, "work/**", "feature/**"]
   pull_request:
     branches: [main]
 

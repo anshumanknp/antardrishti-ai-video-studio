@@ -10,11 +10,14 @@ test("keeps long scene prompts below the Cloudflare input limit", () => {
     topic: "सर्दियों में मन उदास क्यों हो जाता है? ".repeat(100),
     dialogueContext: "धूप कम होने से मूड प्रभावित हो सकता है। ".repeat(100),
     visualDirection: "A quiet Indian home in winter, with a person sitting near a sunlit window. ".repeat(100),
+    imageType: "watercolor-sketch",
     shotType: "wide shot ".repeat(100),
     cameraMovement: "slow push-in ".repeat(100)
   });
 
   assert.ok(prompt.length <= CLOUDFLARE_IMAGE_PROMPT_LIMIT);
+  assert.match(prompt, /IMAGE STYLE: Watercolor \/ Sketch/);
+  assert.match(prompt, /Handmade watercolor and pencil-sketch treatment/);
   assert.match(prompt, /INDIAN CONTEXT/);
   assert.match(prompt, /ABSTRACT RULE/);
   assert.match(prompt, /NO TEXT/);

@@ -8,13 +8,14 @@ import { spawnSync } from "node:child_process";
 import { readJobs as readJobStore, writeJobs as writeJobStore } from "./job-store.js";
 import { getRecommendedSceneCount, preserveSceneProductionFields, validateScriptData } from "./script-validation.js";
 import { buildCloudflareScenePrompt } from "./image-prompt.js";
+import { getSceneImageType, getImageTypeSpec } from "./image-types.js";
 import { getAlternateShotType, getVideoVisualPlan, getVisualImageTargets } from "./visual-plan.js";
 import { classifyCloudflareImageError } from "./cloudflare-errors.js";
 import { buildBufferVideoPostInput, validatePublicVideoUrl, validateScheduledAt } from "./buffer-api.js";
 import { buildRenderedVideoFileName, getRenderedVideoExtension } from "./rendered-video.js";
 import { enqueueRenderTask, readRenderQueue, recoverInterruptedRenderTasks, claimNextRenderTask, updateRenderTask } from "./render-queue.js";
 import { renderServerVideo } from "./server-renderer.js";
-import { assertBufferPublishAllowed, findExistingBufferQueuePost, recordBufferQueuePost, resetBufferApprovalIfContentChanged } from "./publishing-guard.js";
+import { assertBufferPublishAllowed, findDailyChannelPostingConflict, findExistingBufferQueuePost, findNextAvailableChannelSchedule, recordBufferQueuePost, resetBufferApprovalIfContentChanged } from "./publishing-guard.js";
 import { generateVoiceStudioSpeech, getVoiceStudioStatus, listVoiceStudioProfiles } from "./voice-studio-api.js";
 import { readPerformanceEntries, writePerformanceEntries, validatePerformanceEntry, buildPerformanceSummary } from "./reel-performance.js";
 
@@ -1169,7 +1170,7 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
 app.post("/api/jobs/:id/buffer/media", (req, res) => {
   const { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });
-  if (job.status !== "approved") {
+  if (!["approved", "exported"].includes(job.status)) {
     return res.status(409).json({ error: "पहले final video review करके job को Approved करें।" });
   }
   try {
@@ -1198,7 +1199,7 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
   if (!BUFFER_API_KEY) {
     return res.status(503).json({ error: "पहले local .env में BUFFER_API_KEY जोड़ें और server restart करें।" });
   }
-  if (job.status !== "approved") {
+  if (!["approved", "exported"].includes(job.status)) {
     return res.status(409).json({ error: "Publishing blocked: final video और captions review करके status Approved करें।" });
   }
 
@@ -1287,6 +1288,7 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
           error
         });
       } else {
+        // The app assigns one free local calendar date per selected channel.
         Object.assign(attempt || {}, {
           channelName: channel.name,
           platform: channel.service,
@@ -1294,6 +1296,48 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
         });
         selectedChannels.push(channel);
       }
+    }
+
+    // Read existing Buffer posts before assigning a date to each selected channel.
+    // Incomplete history is a hard stop: never guess and risk duplicate daily posts.
+    const selectedIdsByOrganization = new Map();
+    for (const channel of selectedChannels) {
+      const organization = bufferData.organizations.find(item =>
+        (item.channels || []).some(candidate => candidate.id === channel.id)
+      );
+      if (!organization) throw new Error("Selected Buffer channel का organization नहीं मिला।");
+      if (!selectedIdsByOrganization.has(organization.id)) selectedIdsByOrganization.set(organization.id, []);
+      selectedIdsByOrganization.get(organization.id).push(channel.id);
+    }
+    const scheduleStartDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const scheduleLookups = await Promise.all([...selectedIdsByOrganization.entries()].map(async ([organizationId, ids]) => {
+      const organization = bufferData.organizations.find(item => item.id === organizationId);
+      return fetchBufferPostsForOrganization(organization, ids, scheduleStartDate);
+    }));
+    if (scheduleLookups.some(result => result.hasMore)) {
+      throw new Error("Buffer की existing posts पूरी तरह नहीं पढ़ी जा सकीं। Duplicate daily scheduling से बचने के लिए queue रोक दी गई है। Publishing Centre sync करके फिर कोशिश करें।");
+    }
+    const existingBufferPosts = scheduleLookups.flatMap(result => result.posts);
+    for (const channel of selectedChannels) {
+      const schedule = findNextAvailableChannelSchedule({
+        channelId: channel.id,
+        timeZone: channel.timezone || "Asia/Kolkata",
+        bufferPosts: existingBufferPosts,
+        jobs: jobs.map(candidate => candidate.id === job.id
+          ? { ...candidate, bufferQueueBatches: (candidate.bufferQueueBatches || []).filter(batch => batch.batchId !== queueBatch.batchId) }
+          : candidate),
+        now: new Date().toISOString(),
+        preferredHour: 10,
+        preferredMinute: 0
+      });
+      channelSchedules[channel.id] = schedule.dueAt;
+      const attempt = queueBatch.items.find(item => item.channelId === channel.id);
+      Object.assign(attempt || {}, {
+        scheduleMode: "automatic_daily",
+        requestedDueAt: schedule.dueAt,
+        scheduledLocalDate: schedule.date,
+        channelTimezone: schedule.timeZone
+      });
     }
 
     const mutation = `mutation CreatePost($input: CreatePostInput!) {
@@ -1325,23 +1369,25 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
         const action = result.createPost;
         if (action?.message) throw new Error(action.message);
         if (!action?.post?.id) throw new Error("Buffer ने post ID वापस नहीं किया।");
+        const confirmedDueAt = action.post.dueAt || scheduledAt;
         const savedPost = recordBufferQueuePost(job, {
           videoFingerprint,
           postId: action.post.id,
           channelId: channel.id,
           channelName: channel.name,
           platform: channel.service,
-          dueAt: action.post.dueAt || null
+          dueAt: confirmedDueAt,
+          dailyLimitDate: confirmedDueAt
         });
         savedPost.batchId = queueBatch.batchId;
-        savedPost.scheduleMode = scheduledAt ? "custom" : "queue";
+        savedPost.scheduleMode = "automatic_daily";
         const attempt = queueBatch.items.find(item => item.channelId === channel.id);
         Object.assign(attempt || {}, {
           attemptStatus: "submitted",
-          scheduleMode: scheduledAt ? "custom" : "queue",
+          scheduleMode: "automatic_daily",
           requestedDueAt: scheduledAt,
           postId: action.post.id,
-          dueAt: action.post.dueAt || null,
+          dueAt: confirmedDueAt,
           bufferStatus: action.post.status || "scheduled",
           submittedAt: new Date().toISOString(),
           error: null
@@ -1355,8 +1401,8 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
             channelId: channel.id,
             channelName: channel.name,
             platform: channel.service,
-            dueAt: action.post.dueAt || null,
-            scheduleMode: scheduledAt ? "custom" : "queue",
+            dueAt: confirmedDueAt,
+            scheduleMode: "automatic_daily",
             requestedDueAt: scheduledAt
           },
           failure: null
@@ -1387,7 +1433,7 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
               channelName: channel.name,
               platform: channel.service,
               dueAt: existingPost?.dueAt || existing.dueAt || null,
-              scheduleMode: channelSchedules[channel.id] ? "custom" : "queue",
+              scheduleMode: "automatic_daily",
               requestedDueAt: channelSchedules[channel.id] || null
             },
             failure: null
@@ -1753,6 +1799,11 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
             duration_sec: { type: "integer" },
             dialogue: { type: "string", description: "Presenter dialogue in Devanagari Hindi, never Roman Hindi." },
             visual_direction: { type: "string", description: "Internal visual prompt: exact subject, action, setting, culture, lighting and composition. Respect abstract-only directions." },
+            image_type: {
+              type: "string",
+              enum: ["photorealistic", "digital-art", "3d-render", "infographics", "cinematic-concept-art", "historical-reconstruction", "watercolor-sketch", "abstract-symbolic"],
+              description: "Automatically select the single best visual art type for this scene from the eight enabled types. Match the dialogue and visual direction; do not choose a type just for variety."
+            },
             shot_type: { type: "string", description: "Choose an executable framing such as close-up, medium shot, wide shot, overhead or detail shot. The image prompt and renderer must use it." },
             camera_movement: { type: "string", description: "Choose an executable movement: slow push-in, pull-out, pan left/right, tilt up/down or gentle tracking. The renderer applies simulated motion to the still image." },
             transition: { type: "string", description: "Describe a simple edit transition into the next scene, such as hard cut, dissolve, match cut or whip pan." },
@@ -1773,7 +1824,7 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
               description: "One short English production instruction describing a scene-specific diagram, icon, symbolic overlay or infographic. Do not include audience-facing text or ask the image model to render words."
             }
           },
-          required: ["duration_sec", "dialogue", "visual_direction", "shot_type", "camera_movement", "transition", "audio_cue", "subtitle", "subtitle_segments"]
+          required: ["duration_sec", "dialogue", "visual_direction", "image_type", "shot_type", "camera_movement", "transition", "audio_cue", "subtitle", "subtitle_segments"]
         }
       },
       cta: { type: "string", description: "A short spoken call-to-action in Devanagari Hindi." },
@@ -1806,6 +1857,9 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
     "- Do not put Scene 1, Scene 2, Scene 3, scene numbers, headings or labels in dialogue or subtitles.",
     "- Visual directions are internal production prompts, not audience copy. They may be written in clear English so future image/video models can understand them.",
     "- Move quickly from hook to explanation to one useful takeaway and CTA.",
+    "- For each scene, automatically select exactly one image_type from: photorealistic, digital-art, 3d-render, infographics, cinematic-concept-art, historical-reconstruction, watercolor-sketch, abstract-symbolic. All eight types are enabled. Choose by each scene’s actual subject and purpose, not by variety.",
+    "- Use photorealistic for real people and places; digital-art for illustrated stories and mythological scenes; 3d-render for science, anatomy and objects; infographics for factual explanations and comparisons; cinematic-concept-art for emotions and visual metaphors; historical-reconstruction for period-accurate history; watercolor-sketch for nature and hand-drawn scenes; abstract-symbolic for consciousness, energy and non-literal ideas.",
+    "- image_type controls the actual image model art treatment. Return the exact enum value in image_type.",
     "- Visual directions may call for photorealistic Indian settings, people, objects or abstract animation. Follow the exact direction; never replace an abstract visual with an unrelated portrait.",
     "- When a person or real-world setting is relevant, use natural-looking Indian people and an authentic contemporary Indian environment. Avoid generic Western stock-photo styling and stereotypes.",
     "- Do not force people into a scene. If the direction says abstract, symbolic, graphic or object-only, keep it that way.",
@@ -1995,6 +2049,8 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
         ? String(scene.camera_movement || "gentle push-in").trim()
         : "slow pan with a gentle push-in";
       const dialogueContext = String(scene.dialogue || scene.subtitle || "").trim().slice(0, 500);
+      const imageType = getSceneImageType(scene);
+      const imageTypeSpec = getImageTypeSpec(imageType);
       const variantDirection = target.variantIndex === 0
         ? visualDirection || "Create a calm, reflective scene that matches the video topic."
         : "Create a distinct complementary cutaway for this same scene. Keep the same subject, setting and story, but change camera angle and visual composition. Director's scene direction: " +
@@ -2004,7 +2060,8 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
         dialogueContext,
         visualDirection: variantDirection,
         shotType,
-        cameraMovement
+        cameraMovement,
+        imageType
       });
 
       const generated = await generateCloudflareSceneImage(prompt);
@@ -2018,6 +2075,8 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
         variantIndex: target.variantIndex,
         shotType,
         cameraMovement,
+        imageType,
+        imageTypeLabel: imageTypeSpec.label,
         url: "/outputs/" + fileName,
         mimeType: generated.mimeType,
         model: CLOUDFLARE_IMAGE_MODEL,
@@ -2394,7 +2453,7 @@ app.patch("/api/jobs/:id", (req, res) => {
   const previousVideoSource = JSON.stringify({ script: job.script, scriptData: job.scriptData, sceneImages: job.sceneImages, voiceFile: job.voiceFile });
   const previousRenderedVideoFile = job.renderedVideoFile;
   const previousVisualPlan = JSON.stringify((job.scriptData?.scenes || []).map(scene =>
-    [scene.visual_direction, scene.shot_type]
+    [scene.visual_direction, scene.shot_type, scene.image_type]
   ));
 
   for (const [key, value] of Object.entries(req.body || {})) {
@@ -2424,7 +2483,7 @@ app.patch("/api/jobs/:id", (req, res) => {
       ? req.body.scriptData.voiceover.slice(0, 30000)
       : previousVoiceover;
     const nextVisualPlan = JSON.stringify((req.body.scriptData.scenes || []).map(scene =>
-      [scene.visual_direction, scene.shot_type]
+      [scene.visual_direction, scene.shot_type, scene.image_type]
     ));
     if (nextVoiceover !== previousVoiceover) {
       if (job.voiceFile) fs.rmSync(path.join(OUTPUT_DIR, path.basename(job.voiceFile)), { force: true });

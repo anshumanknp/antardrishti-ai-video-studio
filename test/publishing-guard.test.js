@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   assertBufferPublishAllowed,
+  findDailyChannelPostingConflict,
+  findNextAvailableChannelSchedule,
   findExistingBufferQueuePost,
   recordBufferQueuePost,
   resetBufferApprovalIfContentChanged
@@ -10,7 +12,7 @@ import {
 const videoUrl = "https://cdn.example.com/short.mp4";
 
 test("Buffer queue requires an explicitly approved video job", () => {
-  for (const status of ["brief_created", "review", "exported", "published"]) {
+  for (const status of ["brief_created", "review", "published"]) {
     assert.throws(
       () => assertBufferPublishAllowed({ id: "job-1", status }, {
         channelId: "ig-1",
@@ -19,13 +21,15 @@ test("Buffer queue requires an explicitly approved video job", () => {
       /set this job's dashboard status to Approved/i
     );
   }
-  assert.equal(
-    assertBufferPublishAllowed({ id: "job-1", status: "approved" }, {
+  for (const status of ["approved", "exported"]) {
+    assert.equal(
+    assertBufferPublishAllowed({ id: "job-1", status }, {
       channelId: "ig-1",
       videoUrl
     }).length,
     64
-  );
+    );
+  }
 });
 
 test("same video cannot be queued twice to the same Buffer channel", () => {
@@ -143,4 +147,78 @@ test("social-copy edits can reset approval without deleting an unchanged render"
   assert.equal(resetBufferApprovalIfContentChanged(job),true);
   assert.equal(job.status,"review");
   assert.equal(job.renderedVideoFile,"antardrishti-job-1-final.mp4");
+});
+
+
+test("daily posting limit is per channel and uses the channel calendar date", () => {
+  const jobs = [{
+    topic: "First reel",
+    bufferQueuedPosts: [{
+      postId: "post-1",
+      channelId: "fb-1",
+      channelName: "Facebook",
+      dueAt: "2026-12-04T05:00:00.000Z",
+      dailyLimitDate: "2026-12-04T05:00:00.000Z",
+      queuedAt: "2026-12-03T12:00:00.000Z"
+    }]
+  }];
+  assert.ok(findDailyChannelPostingConflict(jobs, {
+    channelId: "fb-1",
+    scheduledAt: "2026-12-04T12:00:00.000Z",
+    timeZone: "Asia/Kolkata"
+  }));
+  assert.equal(findDailyChannelPostingConflict(jobs, {
+    channelId: "ig-1",
+    scheduledAt: "2026-12-04T12:00:00.000Z",
+    timeZone: "Asia/Kolkata"
+  }), null);
+  assert.equal(findDailyChannelPostingConflict(jobs, {
+    channelId: "fb-1",
+    scheduledAt: "2026-12-05T12:00:00.000Z",
+    timeZone: "Asia/Kolkata"
+  }), null);
+});
+
+
+test("automatic schedule selects the next free local date for one channel", () => {
+  const bufferPosts = [
+    { id: "a", channelId: "ig-1", status: "scheduled", dueAt: "2026-12-04T04:30:00.000Z" },
+    { id: "b", channelId: "ig-1", status: "sent", dueAt: "2026-12-05T04:30:00.000Z" },
+    { id: "c", channelId: "fb-1", status: "scheduled", dueAt: "2026-12-04T04:30:00.000Z" }
+  ];
+  const result = findNextAvailableChannelSchedule({
+    channelId: "ig-1",
+    timeZone: "Asia/Kolkata",
+    bufferPosts,
+    now: "2026-12-03T04:00:00.000Z"
+  });
+  assert.equal(result.date, "2026-12-03");
+  assert.equal(result.dueAt, "2026-12-03T04:30:00.000Z");
+});
+
+test("automatic schedule skips occupied dates and uses channel local time", () => {
+  const result = findNextAvailableChannelSchedule({
+    channelId: "ig-1",
+    timeZone: "Asia/Kolkata",
+    bufferPosts: [
+      { id: "a", channelId: "ig-1", status: "scheduled", dueAt: "2026-12-03T04:30:00.000Z" },
+      { id: "b", channelId: "ig-1", status: "scheduled", dueAt: "2026-12-04T04:30:00.000Z" }
+    ],
+    now: "2026-12-03T04:00:00.000Z"
+  });
+  assert.equal(result.date, "2026-12-05");
+  assert.equal(result.dueAt, "2026-12-05T04:30:00.000Z");
+});
+
+test("automatic schedule ignores other channels and cancelled Buffer posts", () => {
+  const result = findNextAvailableChannelSchedule({
+    channelId: "ig-1",
+    timeZone: "Asia/Kolkata",
+    bufferPosts: [
+      { id: "a", channelId: "fb-1", status: "scheduled", dueAt: "2026-12-03T04:30:00.000Z" },
+      { id: "b", channelId: "ig-1", status: "cancelled", dueAt: "2026-12-03T04:30:00.000Z" }
+    ],
+    now: "2026-12-03T04:00:00.000Z"
+  });
+  assert.equal(result.date, "2026-12-03");
 });

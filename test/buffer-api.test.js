@@ -21,7 +21,7 @@ test("builds a Facebook Reel queue post with a hosted video", () => {
   assert.equal(input.mode, "addToQueue");
   assert.equal(input.schedulingType, "automatic");
   assert.equal(input.assets[0].video.url, videoUrl);
-  assert.deepEqual(input.metadata, { facebook: { type: "reel", title: copy.youtubeTitle } });
+  assert.deepEqual(input.metadata, { facebook: { type: "reel" } });
   assert.equal(input.assets[0].video.metadata.title, copy.youtubeTitle);
   assert.equal(input.text, copy.facebookCaption);
 });
@@ -34,8 +34,8 @@ test("adds the Antardrishti video title to the Facebook Reel and hosted video as
     platformCopy: copy,
     videoTitle: title
   });
-  assert.equal(input.metadata.facebook.type, "reel");
-  assert.equal(input.metadata.facebook.title, title);
+  assert.deepEqual(input.metadata.facebook, { type: "reel" });
+  assert.equal("title" in input.metadata.facebook, false);
   assert.equal(input.assets[0].video.metadata.title, title);
 });
 
