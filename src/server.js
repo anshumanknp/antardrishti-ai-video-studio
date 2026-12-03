@@ -1288,30 +1288,15 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
           error
         });
       } else {
-        const dailyConflict = findDailyChannelPostingConflict(jobs, {
-          channelId: channel.id,
-          scheduledAt: channelSchedules[channel.id],
-          timeZone: channel.timezone || "Asia/Kolkata"
+        // Let Buffer choose the next available queue slot. The channel's Buffer
+        // posting schedule controls the daily cadence; do not fail a post merely
+        // because an earlier post already occupies today's slot.
+        Object.assign(attempt || {}, {
+          channelName: channel.name,
+          platform: channel.service,
+          attemptStatus: "processing"
         });
-        if (dailyConflict) {
-          const error = "Daily limit reached: this Buffer channel already has a post recorded for " +
-            dailyConflict.date + " (" + (dailyConflict.topic || dailyConflict.channelName || "another post") +
-            "). Choose another date.";
-          failures.push({ channelId, channelName: channel.name, platform: channel.service, error });
-          Object.assign(attempt || {}, {
-            channelName: channel.name,
-            platform: channel.service,
-            attemptStatus: "failed",
-            error
-          });
-        } else {
-          Object.assign(attempt || {}, {
-            channelName: channel.name,
-            platform: channel.service,
-            attemptStatus: "processing"
-          });
-          selectedChannels.push(channel);
-        }
+        selectedChannels.push(channel);
       }
     }
 
@@ -1351,7 +1336,7 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
           channelName: channel.name,
           platform: channel.service,
           dueAt: action.post.dueAt || null,
-          dailyLimitDate: channelSchedules[channel.id] || new Date().toISOString()
+          dailyLimitDate: action.post.dueAt || null
         });
         savedPost.batchId = queueBatch.batchId;
         savedPost.scheduleMode = scheduledAt ? "custom" : "queue";
