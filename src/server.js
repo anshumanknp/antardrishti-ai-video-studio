@@ -1369,14 +1369,15 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
         const action = result.createPost;
         if (action?.message) throw new Error(action.message);
         if (!action?.post?.id) throw new Error("Buffer ने post ID वापस नहीं किया।");
+        const confirmedDueAt = action.post.dueAt || scheduledAt;
         const savedPost = recordBufferQueuePost(job, {
           videoFingerprint,
           postId: action.post.id,
           channelId: channel.id,
           channelName: channel.name,
           platform: channel.service,
-          dueAt: action.post.dueAt || null,
-          dailyLimitDate: action.post.dueAt || null
+          dueAt: confirmedDueAt,
+          dailyLimitDate: confirmedDueAt
         });
         savedPost.batchId = queueBatch.batchId;
         savedPost.scheduleMode = "automatic_daily";
@@ -1386,7 +1387,7 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
           scheduleMode: "automatic_daily",
           requestedDueAt: scheduledAt,
           postId: action.post.id,
-          dueAt: action.post.dueAt || null,
+          dueAt: confirmedDueAt,
           bufferStatus: action.post.status || "scheduled",
           submittedAt: new Date().toISOString(),
           error: null
@@ -1400,7 +1401,7 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
             channelId: channel.id,
             channelName: channel.name,
             platform: channel.service,
-            dueAt: action.post.dueAt || null,
+            dueAt: confirmedDueAt,
             scheduleMode: "automatic_daily",
             requestedDueAt: scheduledAt
           },
