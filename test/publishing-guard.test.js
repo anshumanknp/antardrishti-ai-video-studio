@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   assertBufferPublishAllowed,
   findDailyChannelPostingConflict,
+  findNextAvailableChannelSchedule,
   findExistingBufferQueuePost,
   recordBufferQueuePost,
   resetBufferApprovalIfContentChanged
@@ -176,4 +177,48 @@ test("daily posting limit is per channel and uses the channel calendar date", ()
     scheduledAt: "2026-12-05T12:00:00.000Z",
     timeZone: "Asia/Kolkata"
   }), null);
+});
+
+
+test("automatic schedule selects the next free local date for one channel", () => {
+  const bufferPosts = [
+    { id: "a", channelId: "ig-1", status: "scheduled", dueAt: "2026-12-04T04:30:00.000Z" },
+    { id: "b", channelId: "ig-1", status: "sent", dueAt: "2026-12-05T04:30:00.000Z" },
+    { id: "c", channelId: "fb-1", status: "scheduled", dueAt: "2026-12-04T04:30:00.000Z" }
+  ];
+  const result = findNextAvailableChannelSchedule({
+    channelId: "ig-1",
+    timeZone: "Asia/Kolkata",
+    bufferPosts,
+    now: "2026-12-03T04:00:00.000Z"
+  });
+  assert.equal(result.date, "2026-12-03");
+  assert.equal(result.dueAt, "2026-12-03T04:30:00.000Z");
+});
+
+test("automatic schedule skips occupied dates and uses channel local time", () => {
+  const result = findNextAvailableChannelSchedule({
+    channelId: "ig-1",
+    timeZone: "Asia/Kolkata",
+    bufferPosts: [
+      { id: "a", channelId: "ig-1", status: "scheduled", dueAt: "2026-12-03T04:30:00.000Z" },
+      { id: "b", channelId: "ig-1", status: "scheduled", dueAt: "2026-12-04T04:30:00.000Z" }
+    ],
+    now: "2026-12-03T04:00:00.000Z"
+  });
+  assert.equal(result.date, "2026-12-05");
+  assert.equal(result.dueAt, "2026-12-05T04:30:00.000Z");
+});
+
+test("automatic schedule ignores other channels and cancelled Buffer posts", () => {
+  const result = findNextAvailableChannelSchedule({
+    channelId: "ig-1",
+    timeZone: "Asia/Kolkata",
+    bufferPosts: [
+      { id: "a", channelId: "fb-1", status: "scheduled", dueAt: "2026-12-03T04:30:00.000Z" },
+      { id: "b", channelId: "ig-1", status: "cancelled", dueAt: "2026-12-03T04:30:00.000Z" }
+    ],
+    now: "2026-12-03T04:00:00.000Z"
+  });
+  assert.equal(result.date, "2026-12-03");
 });
