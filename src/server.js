@@ -1350,7 +1350,8 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
           channelId: channel.id,
           channelName: channel.name,
           platform: channel.service,
-          dueAt: action.post.dueAt || null
+          dueAt: action.post.dueAt || null,
+          dailyLimitDate: channelSchedules[channel.id] || new Date().toISOString()
         });
         savedPost.batchId = queueBatch.batchId;
         savedPost.scheduleMode = scheduledAt ? "custom" : "queue";
