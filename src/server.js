@@ -1170,7 +1170,7 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
 app.post("/api/jobs/:id/buffer/media", (req, res) => {
   const { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });
-  if (job.status !== "approved") {
+  if (!["approved", "exported"].includes(job.status)) {
     return res.status(409).json({ error: "पहले final video review करके job को Approved करें।" });
   }
   try {
