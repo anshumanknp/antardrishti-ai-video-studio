@@ -15,7 +15,7 @@ import { buildBufferVideoPostInput, validatePublicVideoUrl, validateScheduledAt 
 import { buildRenderedVideoFileName, getRenderedVideoExtension } from "./rendered-video.js";
 import { enqueueRenderTask, readRenderQueue, recoverInterruptedRenderTasks, claimNextRenderTask, updateRenderTask } from "./render-queue.js";
 import { renderServerVideo } from "./server-renderer.js";
-import { assertBufferPublishAllowed, findExistingBufferQueuePost, recordBufferQueuePost, resetBufferApprovalIfContentChanged } from "./publishing-guard.js";
+import { assertBufferPublishAllowed, findDailyChannelPostingConflict, findExistingBufferQueuePost, recordBufferQueuePost, resetBufferApprovalIfContentChanged } from "./publishing-guard.js";
 import { generateVoiceStudioSpeech, getVoiceStudioStatus, listVoiceStudioProfiles } from "./voice-studio-api.js";
 import { readPerformanceEntries, writePerformanceEntries, validatePerformanceEntry, buildPerformanceSummary } from "./reel-performance.js";
 
