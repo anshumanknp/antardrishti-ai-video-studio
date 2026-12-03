@@ -1740,6 +1740,68 @@ app.post("/api/jobs", (req, res) => {
   res.status(201).json(job);
 });
 
+app.post("/api/jobs/batch", (req, res) => {
+  const rawTitles = req.body?.titles;
+  if (!Array.isArray(rawTitles)) {
+    return res.status(400).json({ error: "Titles की list भेजें।" });
+  }
+
+  const titles = rawTitles
+    .map(title => typeof title === "string" ? title.trim() : "")
+    .filter(Boolean);
+
+  if (!titles.length) {
+    return res.status(400).json({ error: "कम से कम एक video title डालें।" });
+  }
+  if (titles.length > 10) {
+    return res.status(400).json({ error: "एक bulk batch में अधिकतम 10 titles स्वीकार हैं। जरूरत हो तो अगला batch बनाएँ।" });
+  }
+  if (titles.some(title => title.length > 300)) {
+    return res.status(400).json({ error: "हर title अधिकतम 300 characters का हो सकता है।" });
+  }
+
+  const allowedFormats = new Set(["mixed", "presenter", "cinematic"]);
+  const format = allowedFormats.has(req.body?.format) ? req.body.format : "mixed";
+  const numericDuration = Number(req.body?.duration || 15);
+  const duration = new Set([15, 20, 25]).has(numericDuration) ? numericDuration : 15;
+  const batchId = randomUUID();
+  const createdAt = new Date().toISOString();
+  const newJobs = titles.map((topic, index) => ({
+    id: randomUUID(),
+    topic,
+    format,
+    duration,
+    language: "Hindi 90%, English 10%",
+    aspectRatio: "9:16",
+    status: "brief_created",
+    script: "",
+    scriptData: null,
+    voiceFile: "",
+    voiceDurationSec: null,
+    voiceDurationMatchesTarget: null,
+    sceneImages: [],
+    voiceMode: "female",
+    femaleVoice: DEFAULT_FEMALE_VOICE,
+    maleVoice: DEFAULT_MALE_VOICE,
+    voiceProvider: "gemini",
+    voiceProfileId: "",
+    voiceMood: "calm",
+    voiceStudioStyle: "",
+    videoFile: "",
+    platforms: ["Instagram", "Facebook", "YouTube Shorts"],
+    approvalRequired: true,
+    batchId,
+    batchIndex: index + 1,
+    batchSize: titles.length,
+    createdAt
+  }));
+
+  const jobs = readJobs();
+  jobs.unshift(...newJobs);
+  writeJobs(jobs);
+  res.status(201).json({ ok: true, batchId, count: newJobs.length, jobs: newJobs });
+});
+
 app.put("/api/jobs/:id/rendered-video", express.raw({ type: "video/*", limit: "250mb" }), async (req, res) => {
   const { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });
