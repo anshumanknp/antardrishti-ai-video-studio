@@ -1480,7 +1480,7 @@
   }
 
   function refreshBufferPublishControls() {
-    const approved = activeJob?.status === "approved";
+    const approved = ["approved", "exported"].includes(activeJob?.status);
     const savedCopy = isCurrentPlatformCopySaved();
     const selectedChannels = getSelectedBufferChannelIds();
     const hasCurrentRender = Boolean(currentVideoBlob && currentVideoJobId === activeJobId);
@@ -1758,7 +1758,7 @@
     const resultHost = document.getElementById("bufferResult");
     const button = document.getElementById("sendToBufferBtn");
 
-    if (!activeJob || activeJob.status !== "approved") {
+    if (!activeJob || !["approved", "exported"].includes(activeJob.status)) {
       resultHost.textContent = "पहले final video और captions review करें, फिर dashboard में status Approved करें।";
       resultHost.classList.add("error");
       refreshBufferPublishControls();
