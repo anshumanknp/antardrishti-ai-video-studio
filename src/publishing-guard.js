@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-const APPROVED_STATUS = "approved";
+const BUFFER_PUBLISHABLE_STATUSES = new Set(["approved", "exported"]);
 
 function fingerprintVideoUrl(videoUrl) {
   return createHash("sha256").update(String(videoUrl || "").trim()).digest("hex");
@@ -41,8 +41,8 @@ export function assertBufferPublishAllowed(job, { channelId, videoUrl }) {
   if (!job || typeof job !== "object") {
     throw new Error("A valid video job is required before Buffer publishing.");
   }
-  if (job.status !== APPROVED_STATUS) {
-    throw new Error("Buffer publishing blocked: first review the final video and captions, then set this job's dashboard status to Approved.");
+  if (!BUFFER_PUBLISHABLE_STATUSES.has(job.status)) {
+    throw new Error("Buffer publishing blocked: first review the final video and captions, then set this job's dashboard status to Approved or keep its already-exported approval.");
   }
   const safeChannelId = String(channelId || "").trim();
   const safeVideoUrl = String(videoUrl || "").trim();
