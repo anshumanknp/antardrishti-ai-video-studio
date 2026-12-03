@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   assertBufferPublishAllowed,
+  findDailyChannelPostingConflict,
   findExistingBufferQueuePost,
   recordBufferQueuePost,
   resetBufferApprovalIfContentChanged
@@ -145,4 +146,34 @@ test("social-copy edits can reset approval without deleting an unchanged render"
   assert.equal(resetBufferApprovalIfContentChanged(job),true);
   assert.equal(job.status,"review");
   assert.equal(job.renderedVideoFile,"antardrishti-job-1-final.mp4");
+});
+
+
+test("daily posting limit is per channel and uses the channel calendar date", () => {
+  const jobs = [{
+    topic: "First reel",
+    bufferQueuedPosts: [{
+      postId: "post-1",
+      channelId: "fb-1",
+      channelName: "Facebook",
+      dueAt: "2026-12-04T05:00:00.000Z",
+      dailyLimitDate: "2026-12-04T05:00:00.000Z",
+      queuedAt: "2026-12-03T12:00:00.000Z"
+    }]
+  }];
+  assert.ok(findDailyChannelPostingConflict(jobs, {
+    channelId: "fb-1",
+    scheduledAt: "2026-12-04T12:00:00.000Z",
+    timeZone: "Asia/Kolkata"
+  }));
+  assert.equal(findDailyChannelPostingConflict(jobs, {
+    channelId: "ig-1",
+    scheduledAt: "2026-12-04T12:00:00.000Z",
+    timeZone: "Asia/Kolkata"
+  }), null);
+  assert.equal(findDailyChannelPostingConflict(jobs, {
+    channelId: "fb-1",
+    scheduledAt: "2026-12-05T12:00:00.000Z",
+    timeZone: "Asia/Kolkata"
+  }), null);
 });
