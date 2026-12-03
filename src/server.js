@@ -1288,12 +1288,30 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
           error
         });
       } else {
-        Object.assign(attempt || {}, {
-          channelName: channel.name,
-          platform: channel.service,
-          attemptStatus: "processing"
+        const dailyConflict = findDailyChannelPostingConflict(jobs, {
+          channelId: channel.id,
+          scheduledAt: channelSchedules[channel.id],
+          timeZone: channel.timezone || "Asia/Kolkata"
         });
-        selectedChannels.push(channel);
+        if (dailyConflict) {
+          const error = "Daily limit reached: this Buffer channel already has a post recorded for " +
+            dailyConflict.date + " (" + (dailyConflict.topic || dailyConflict.channelName || "another post") +
+            "). Choose another date.";
+          failures.push({ channelId, channelName: channel.name, platform: channel.service, error });
+          Object.assign(attempt || {}, {
+            channelName: channel.name,
+            platform: channel.service,
+            attemptStatus: "failed",
+            error
+          });
+        } else {
+          Object.assign(attempt || {}, {
+            channelName: channel.name,
+            platform: channel.service,
+            attemptStatus: "processing"
+          });
+          selectedChannels.push(channel);
+        }
       }
     }
 
