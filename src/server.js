@@ -1401,7 +1401,7 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
             channelName: channel.name,
             platform: channel.service,
             dueAt: action.post.dueAt || null,
-            scheduleMode: scheduledAt ? "custom" : "queue",
+            scheduleMode: "automatic_daily",
             requestedDueAt: scheduledAt
           },
           failure: null
