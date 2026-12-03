@@ -1199,7 +1199,7 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
   if (!BUFFER_API_KEY) {
     return res.status(503).json({ error: "पहले local .env में BUFFER_API_KEY जोड़ें और server restart करें।" });
   }
-  if (job.status !== "approved") {
+  if (!["approved", "exported"].includes(job.status)) {
     return res.status(409).json({ error: "Publishing blocked: final video और captions review करके status Approved करें।" });
   }
 
