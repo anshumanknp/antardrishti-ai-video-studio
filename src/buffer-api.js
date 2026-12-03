@@ -94,8 +94,7 @@ export function buildBufferVideoPostInput({
     input.text = String(copy.facebookCaption || "").trim();
     input.metadata = {
       facebook: {
-        type: "reel",
-        ...(safeVideoTitle ? { title: safeVideoTitle } : {})
+        type: "reel"
       }
     };
   } else if (service === "instagram") {
