@@ -1323,7 +1323,9 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
         channelId: channel.id,
         timeZone: channel.timezone || "Asia/Kolkata",
         bufferPosts: existingBufferPosts,
-        jobs,
+        jobs: jobs.map(candidate => candidate.id === job.id
+          ? { ...candidate, bufferQueueBatches: (candidate.bufferQueueBatches || []).filter(batch => batch.batchId !== queueBatch.batchId) }
+          : candidate),
         now: new Date().toISOString(),
         preferredHour: 10,
         preferredMinute: 0
