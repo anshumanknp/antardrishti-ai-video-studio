@@ -136,3 +136,100 @@ export function recordBufferQueuePost(job, {
   if (job.bufferQueuedPosts.length > 50) job.bufferQueuedPosts.splice(0, job.bufferQueuedPosts.length - 50);
   return record;
 }
+
+
+function getZonedDateParts(value, timeZone) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) throw new Error("Could not determine the publishing date.");
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timeZone || "Asia/Kolkata",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(date);
+  return Object.fromEntries(parts.filter(part => part.type !== "literal").map(part => [part.type, part.value]));
+}
+
+function zonedLocalDateTimeToIso(year, month, day, hour, minute, timeZone) {
+  const target = Date.UTC(year, month - 1, day, hour, minute);
+  let guess = target;
+  for (let index = 0; index < 5; index += 1) {
+    const local = getZonedDateParts(guess, timeZone);
+    const represented = Date.UTC(Number(local.year), Number(local.month) - 1, Number(local.day),
+      Number(local.hour), Number(local.minute));
+    guess += target - represented;
+  }
+  const confirmed = getZonedDateParts(guess, timeZone);
+  if (Number(confirmed.year) !== year || Number(confirmed.month) !== month ||
+      Number(confirmed.day) !== day || Number(confirmed.hour) !== hour ||
+      Number(confirmed.minute) !== minute) {
+    throw new Error("Could not convert the selected channel's local publishing time.");
+  }
+  return new Date(guess).toISOString();
+}
+
+export function findNextAvailableChannelSchedule({
+  channelId,
+  timeZone = "Asia/Kolkata",
+  bufferPosts = [],
+  jobs = [],
+  now = new Date().toISOString(),
+  preferredHour = 10,
+  preferredMinute = 0,
+  maxDays = 365
+}) {
+  const zone = timeZone || "Asia/Kolkata";
+  const nowDate = new Date(now);
+  if (!Number.isFinite(nowDate.getTime())) throw new Error("Current time is invalid.");
+  const occupiedDates = new Set();
+  const activeStatuses = new Set(["scheduled", "sent", "pending", "processing"]);
+  const postsById = new Map((Array.isArray(bufferPosts) ? bufferPosts : [])
+    .filter(post => post?.id).map(post => [String(post.id), post]));
+
+  for (const post of Array.isArray(bufferPosts) ? bufferPosts : []) {
+    if (String(post?.channelId) !== String(channelId)) continue;
+    if (!activeStatuses.has(String(post.status || "").toLowerCase())) continue;
+    const date = calendarDateInZone(post.dueAt || post.sentAt || post.createdAt, zone);
+    if (date) occupiedDates.add(date);
+  }
+  for (const job of Array.isArray(jobs) ? jobs : []) {
+    for (const post of Array.isArray(job?.bufferQueuedPosts) ? job.bufferQueuedPosts : []) {
+      if (String(post.channelId) !== String(channelId)) continue;
+      const livePost = post.postId ? postsById.get(String(post.postId)) : null;
+      if (livePost && !activeStatuses.has(String(livePost.status || "").toLowerCase())) continue;
+      const date = calendarDateInZone(post.dailyLimitDate || post.dueAt || post.queuedAt, zone);
+      if (date) occupiedDates.add(date);
+    }
+    for (const batch of Array.isArray(job?.bufferQueueBatches) ? job.bufferQueueBatches : []) {
+      for (const item of Array.isArray(batch?.items) ? batch.items : []) {
+        if (String(item.channelId) !== String(channelId)) continue;
+        if (["failed", "cancelled"].includes(String(item.attemptStatus || "").toLowerCase())) continue;
+        const date = calendarDateInZone(item.dueAt || item.requestedDueAt || item.submittedAt || batch.createdAt, zone);
+        if (date) occupiedDates.add(date);
+      }
+    }
+  }
+
+  const localNow = getZonedDateParts(nowDate, zone);
+  let year = Number(localNow.year), month = Number(localNow.month), day = Number(localNow.day);
+  const todaySlot = zonedLocalDateTimeToIso(year, month, day, preferredHour, preferredMinute, zone);
+  if (Date.parse(todaySlot) <= nowDate.getTime() + 60000) {
+    const tomorrow = new Date(Date.UTC(year, month - 1, day + 1));
+    year = tomorrow.getUTCFullYear();
+    month = tomorrow.getUTCMonth() + 1;
+    day = tomorrow.getUTCDate();
+  }
+
+  for (let offset = 0; offset < maxDays; offset += 1) {
+    const candidate = new Date(Date.UTC(year, month - 1, day + offset));
+    const candidateYear = candidate.getUTCFullYear();
+    const candidateMonth = candidate.getUTCMonth() + 1;
+    const candidateDay = candidate.getUTCDate();
+    const dateKey = String(candidateYear).padStart(4, "0") + "-" +
+      String(candidateMonth).padStart(2, "0") + "-" + String(candidateDay).padStart(2, "0");
+    if (occupiedDates.has(dateKey)) continue;
+    const dueAt = zonedLocalDateTimeToIso(candidateYear, candidateMonth, candidateDay,
+      preferredHour, preferredMinute, zone);
+    if (Date.parse(dueAt) > nowDate.getTime() + 60000) return { dueAt, date: dateKey, timeZone: zone };
+  }
+  throw new Error("अगले 365 दिनों में इस account के लिए कोई खाली publishing date नहीं मिली।");
+}
