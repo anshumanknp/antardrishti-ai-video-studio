@@ -2844,7 +2844,7 @@
     renderBufferScheduleInputs();
     refreshBufferPublishControls();
   });
-  document.getElementById("bufferScheduleList").addEventListener("input", event => {
+  document.getElementById("bufferScheduleList")?.addEventListener("input", event => {
     const input = event.target.closest("[data-channel-schedule]");
     if (!input) return;
     bufferScheduleValues[input.dataset.channelSchedule] = input.value;
