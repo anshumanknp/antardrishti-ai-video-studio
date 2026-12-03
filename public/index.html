@@ -673,11 +673,7 @@
             <input id="bufferAiDisclosure" type="checkbox" checked style="width:auto;min-height:0">
             Mark this post as AI-generated where the channel supports disclosure
           </label>
-          <div class="buffer-schedule-panel">
-            <div class="buffer-schedule-head"><span>DATE-WISE SCHEDULING · PER CHANNEL</span><span>Optional</span></div>
-            <p class="buffer-help">किसी channel के सामने date और time चुनें। खाली छोड़ने पर Buffer उस channel के अगले available queue slot का उपयोग करेगा। Time उसी Buffer channel की timezone में माना जाएगा।</p>
-            <div class="buffer-schedule-list" id="bufferScheduleList"><p class="buffer-help">पहले Buffer channels connect करें।</p></div>
-          </div>
+          <p class="buffer-help">Automatic daily scheduling ON · हर Buffer account पर एक calendar date में अधिकतम 1 post। अगली खाली तारीख अपने-आप चुनी जाएगी (channel के local time में सुबह 10:00 बजे)।</p>
           <div class="buffer-actions">
             <button class="secondary-btn" id="refreshBufferChannelsBtn" type="button">Connect / Refresh Buffer</button>
             <button class="primary-btn" id="sendToBufferBtn" type="button" disabled>Queue / Schedule Selected Channels</button>
@@ -1769,14 +1765,7 @@
       resultHost.classList.add("error");
       return;
     }
-    let channelSchedules;
-    try {
-      channelSchedules = getSelectedBufferChannelSchedules(channelIds);
-    } catch (error) {
-      resultHost.textContent = error.message || "Publishing date/time सही नहीं है।";
-      resultHost.classList.add("error");
-      return;
-    }
+    const channelSchedules = {}; // Server assigns dates automatically, one per channel per day.
     if (!isCurrentPlatformCopySaved()) {
       resultHost.textContent = "Captions या YouTube SEO keywords में unsaved बदलाव हैं। पहले Save Social Copy करें और फिर job को दोबारा Approved करें।";
       resultHost.classList.add("error");
@@ -1793,9 +1782,8 @@
       button.textContent = alreadyHosted ? "Checking Buffer…" : "Uploading video…";
       const videoUrl = await getHostedBufferVideoUrl();
 
-      const customScheduleCount = Object.values(channelSchedules).filter(Boolean).length;
-      resultHost.textContent = channelIds.length + " selected channel(s) पर Buffer publishing request भेजी जा रही है…";
-      button.textContent = (customScheduleCount ? "Scheduling " : "Queueing ") + channelIds.length + " channel(s)…";
+      resultHost.textContent = channelIds.length + " selected channel(s) के लिए अगली खाली तारीखें तय की जा रही हैं…";
+      button.textContent = "Auto-scheduling " + channelIds.length + " channel(s)…";
       const response = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/buffer/queue-all", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1825,12 +1813,8 @@
       const failedNames = (result.failures || []).map(item =>
         (item.channelName || item.platform || "Channel") + ": " + item.error
       );
-      const customScheduledCount = (result.results || []).filter(item => item.scheduleMode === "custom").length;
-      const queueCount = Number(result.queuedCount || 0) - customScheduledCount;
       resultHost.textContent = Number(result.queuedCount || 0) +
-        " post(s) Buffer ने accept कीं" +
-        (customScheduledCount ? " · " + customScheduledCount + " fixed date/time पर schedule हुईं" : "") +
-        (queueCount > 0 ? " · " + queueCount + " Buffer के अगले queue slot में गईं" : "") +
+        " post(s) Buffer ने accept कीं और हर account की अगली खाली तारीख पर schedule हुईं" +
         (queuedNames.length ? " — " + queuedNames.join(", ") : "") +
         (Number(result.failedCount || 0) ? ". Failed: " + failedNames.join(" | ") : ".");
       resultHost.classList.toggle("error", Number(result.failedCount || 0) > 0);
