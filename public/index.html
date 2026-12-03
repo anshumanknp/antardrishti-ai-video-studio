@@ -395,6 +395,18 @@
         <span class="panel-kicker">STEP 1 · CONTENT PLANNING</span>
       </div>
       <form id="briefForm">
+        <div style="max-width:320px;margin-bottom:13px">
+          <label for="creationMode">CREATION MODE</label>
+          <select id="creationMode" name="creationMode">
+            <option value="single">One by One · एक वीडियो</option>
+            <option value="bulk">Bulk Creation · एक साथ कई वीडियो (अधिकतम 10)</option>
+          </select>
+        </div>
+        <div id="bulkTitlesField" hidden style="margin-bottom:13px">
+          <label for="bulkTitles">VIDEO TITLES · हर लाइन में एक title (1–10)</label>
+          <textarea id="bulkTitles" name="bulkTitles" maxlength="3500" rows="6" placeholder="पहला वीडियो टाइटल&#10;दूसरा वीडियो टाइटल&#10;तीसरा वीडियो टाइटल" style="width:100%;padding:11px;color:var(--text);background:#0f1928;border:1px solid #34465e;border-radius:7px;font:inherit;font-size:12px;resize:vertical"></textarea>
+          <div class="panel-kicker" style="margin-top:6px">हर title से अलग video project बनेगा। सभी projects पहले approval queue में आएँगे।</div>
+        </div>
         <div class="form-grid">
           <div class="topic-field">
             <label for="topic">VIDEO TOPIC</label>
@@ -2867,12 +2879,58 @@
   document.getElementById("autoCreateVideoBtn").addEventListener("click", autoCreateVideo);
   document.getElementById("renderVideoBtn").addEventListener("click", createSlideVideo);
 
+  const creationMode = document.getElementById("creationMode");
+  const bulkTitlesField = document.getElementById("bulkTitlesField");
+  const topicField = document.querySelector("#briefForm .topic-field");
+  function updateCreationMode() {
+    const bulk = creationMode.value === "bulk";
+    bulkTitlesField.hidden = !bulk;
+    topicField.hidden = bulk;
+    document.getElementById("topic").required = !bulk;
+    document.getElementById("bulkTitles").required = bulk;
+  }
+  creationMode.addEventListener("change", updateCreationMode);
+  updateCreationMode();
+
   document.getElementById("briefForm").addEventListener("submit", async event => {
     event.preventDefault();
 
-    // Keep a direct reference: event.currentTarget becomes null after an await.
     const formElement = event.currentTarget;
     const formData = new FormData(formElement);
+    const isBulk = creationMode.value === "bulk";
+    const commonOptions = {
+      format: formData.get("format"),
+      duration: Number(formData.get("duration"))
+    };
+
+    if (isBulk) {
+      const titles = String(formData.get("bulkTitles") || "")
+        .split(/\\r?\\n/)
+        .map(title => title.trim())
+        .filter(Boolean);
+      if (!titles.length) return setMessage("कम से कम एक video title डालें।", true);
+      if (titles.length > 10) return setMessage("एक बार में अधिकतम 10 titles डालें।", true);
+      if (titles.some(title => title.length > 300)) return setMessage("हर title अधिकतम 300 characters का रखें।", true);
+
+      setMessage(titles.length + " video briefs बनाए जा रहे हैं…");
+      try {
+        const response = await fetch("/api/jobs/batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...commonOptions, titles })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Bulk briefs could not be saved.");
+        formElement.reset();
+        updateCreationMode();
+        setMessage(result.count + " video briefs queue में add हो गए। अब हर project को अलग-अलग review और approve करें।");
+        await loadJobs();
+      } catch (error) {
+        setMessage(error.message || "Something went wrong.", true);
+      }
+      return;
+    }
+
     const topic = String(formData.get("topic") || "").trim();
     if (!topic) return;
 
@@ -2881,16 +2939,13 @@
       const response = await fetch("/api/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          topic,
-          format: formData.get("format"),
-          duration: Number(formData.get("duration"))
-        })
+        body: JSON.stringify({ topic, ...commonOptions })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Brief could not be saved.");
 
       formElement.reset();
+      updateCreationMode();
       setMessage("Video brief queue में add हो गया।");
       await loadJobs();
     } catch (error) {
