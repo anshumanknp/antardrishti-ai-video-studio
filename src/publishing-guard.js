@@ -2,6 +2,49 @@ import { createHash } from "node:crypto";
 
 const BUFFER_PUBLISHABLE_STATUSES = new Set(["approved", "exported"]);
 
+
+function calendarDateInZone(value, timeZone) {
+  const timestamp = Date.parse(String(value || ""));
+  if (!Number.isFinite(timestamp)) return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timeZone || "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(new Date(timestamp));
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return values.year + "-" + values.month + "-" + values.day;
+  } catch {
+    throw new Error("Buffer channel timezone is invalid.");
+  }
+}
+
+export function findDailyChannelPostingConflict(jobs, {
+  channelId,
+  scheduledAt = null,
+  timeZone = "Asia/Kolkata",
+  now = new Date().toISOString()
+}) {
+  const targetDate = calendarDateInZone(scheduledAt || now, timeZone);
+  if (!targetDate) throw new Error("Could not determine the selected publishing date.");
+  for (const job of Array.isArray(jobs) ? jobs : []) {
+    for (const post of Array.isArray(job?.bufferQueuedPosts) ? job.bufferQueuedPosts : []) {
+      if (String(post.channelId) !== String(channelId)) continue;
+      const existingDate = calendarDateInZone(post.dueAt || post.queuedAt, timeZone);
+      if (existingDate === targetDate) {
+        return {
+          date: targetDate,
+          channelName: post.channelName || "",
+          topic: job.topic || "",
+          postId: post.postId || ""
+        };
+      }
+    }
+  }
+  return null;
+}
+
 function fingerprintVideoUrl(videoUrl) {
   return createHash("sha256").update(String(videoUrl || "").trim()).digest("hex");
 }
