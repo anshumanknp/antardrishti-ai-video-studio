@@ -15,7 +15,7 @@ import { buildBufferVideoPostInput, validatePublicVideoUrl, validateScheduledAt 
 import { buildRenderedVideoFileName, getRenderedVideoExtension } from "./rendered-video.js";
 import { enqueueRenderTask, readRenderQueue, recoverInterruptedRenderTasks, claimNextRenderTask, updateRenderTask } from "./render-queue.js";
 import { renderServerVideo } from "./server-renderer.js";
-import { assertBufferPublishAllowed, findDailyChannelPostingConflict, findExistingBufferQueuePost, recordBufferQueuePost, resetBufferApprovalIfContentChanged } from "./publishing-guard.js";
+import { assertBufferPublishAllowed, findDailyChannelPostingConflict, findExistingBufferQueuePost, findNextAvailableChannelSchedule, recordBufferQueuePost, resetBufferApprovalIfContentChanged } from "./publishing-guard.js";
 import { generateVoiceStudioSpeech, getVoiceStudioStatus, listVoiceStudioProfiles } from "./voice-studio-api.js";
 import { readPerformanceEntries, writePerformanceEntries, validatePerformanceEntry, buildPerformanceSummary } from "./reel-performance.js";
 
@@ -1102,6 +1102,47 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       videoTitle: job.scriptData?.title || job.topic
     });
 
+    // Read Buffer's existing scheduled/published posts before assigning dates.
+    // If the history query is incomplete, fail safely rather than risk two posts
+    // on the same channel calendar date.
+    const selectedIdsByOrganization = new Map();
+    for (const channel of selectedChannels) {
+      const organization = bufferData.organizations.find(item =>
+        (item.channels || []).some(candidate => candidate.id === channel.id)
+      );
+      if (!organization) throw new Error("Selected Buffer channel का organization नहीं मिला।");
+      if (!selectedIdsByOrganization.has(organization.id)) selectedIdsByOrganization.set(organization.id, []);
+      selectedIdsByOrganization.get(organization.id).push(channel.id);
+    }
+    const scheduleStartDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const scheduleLookups = await Promise.all([...selectedIdsByOrganization.entries()].map(async ([organizationId, ids]) => {
+      const organization = bufferData.organizations.find(item => item.id === organizationId);
+      return fetchBufferPostsForOrganization(organization, ids, scheduleStartDate);
+    }));
+    if (scheduleLookups.some(result => result.hasMore)) {
+      throw new Error("Buffer की existing posts पूरी तरह नहीं पढ़ी जा सकीं। Duplicate daily scheduling से बचने के लिए queue रोक दी गई है। Publishing Centre sync करके फिर कोशिश करें।");
+    }
+    const existingBufferPosts = scheduleLookups.flatMap(result => result.posts);
+    for (const channel of selectedChannels) {
+      const schedule = findNextAvailableChannelSchedule({
+        channelId: channel.id,
+        timeZone: channel.timezone || "Asia/Kolkata",
+        bufferPosts: existingBufferPosts,
+        jobs,
+        now: new Date().toISOString(),
+        preferredHour: 10,
+        preferredMinute: 0
+      });
+      channelSchedules[channel.id] = schedule.dueAt;
+      const attempt = queueBatch.items.find(item => item.channelId === channel.id);
+      Object.assign(attempt || {}, {
+        scheduleMode: "automatic_daily",
+        requestedDueAt: schedule.dueAt,
+        scheduledLocalDate: schedule.date,
+        channelTimezone: schedule.timeZone
+      });
+    }
+
     const mutation = `mutation CreatePost($input: CreatePostInput!) {
       createPost(input: $input) {
         ... on PostActionSuccess {
@@ -1288,9 +1329,7 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
           error
         });
       } else {
-        // Let Buffer choose the next available queue slot. The channel's Buffer
-        // posting schedule controls the daily cadence; do not fail a post merely
-        // because an earlier post already occupies today's slot.
+        // The app assigns a confirmed free local calendar date per channel.
         Object.assign(attempt || {}, {
           channelName: channel.name,
           platform: channel.service,
@@ -1339,11 +1378,11 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
           dailyLimitDate: action.post.dueAt || null
         });
         savedPost.batchId = queueBatch.batchId;
-        savedPost.scheduleMode = scheduledAt ? "custom" : "queue";
+        savedPost.scheduleMode = "automatic_daily";
         const attempt = queueBatch.items.find(item => item.channelId === channel.id);
         Object.assign(attempt || {}, {
           attemptStatus: "submitted",
-          scheduleMode: scheduledAt ? "custom" : "queue",
+          scheduleMode: "automatic_daily",
           requestedDueAt: scheduledAt,
           postId: action.post.id,
           dueAt: action.post.dueAt || null,
@@ -1392,7 +1431,7 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
               channelName: channel.name,
               platform: channel.service,
               dueAt: existingPost?.dueAt || existing.dueAt || null,
-              scheduleMode: channelSchedules[channel.id] ? "custom" : "queue",
+              scheduleMode: "automatic_daily",
               requestedDueAt: channelSchedules[channel.id] || null
             },
             failure: null
