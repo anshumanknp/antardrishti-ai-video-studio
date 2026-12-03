@@ -2905,7 +2905,7 @@
 
     if (isBulk) {
       const titles = String(formData.get("bulkTitles") || "")
-        .split(/\\r?\\n/)
+        .split(/\r?\n/)
         .map(title => title.trim())
         .filter(Boolean);
       if (!titles.length) return setMessage("कम से कम एक video title डालें।", true);
