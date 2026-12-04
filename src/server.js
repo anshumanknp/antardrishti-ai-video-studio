@@ -649,6 +649,8 @@ async function fetchBufferPostsForOrganization(organization, channelIds, startDa
           channelId
           channelService
           externalLink
+          metrics { type name value unit }
+          metricsUpdatedAt
           error { message supportUrl }
         }
       }
@@ -1092,6 +1094,26 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       .find(item => item.id === channelId);
     if (!channel) return res.status(400).json({ error: "Selected Buffer channel आपके connected account में नहीं मिला।" });
 
+    // Single-channel Queue follows the same one-post-per-channel-per-local-day rule as Queue All.
+    const organization = bufferData.organizations.find(item =>
+      (item.channels || []).some(candidate => candidate.id === channel.id)
+    );
+    if (!organization) throw new Error("Selected Buffer channel का organization नहीं मिला।");
+    const scheduleStartDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const scheduleLookup = await fetchBufferPostsForOrganization(organization, [channel.id], scheduleStartDate);
+    if (scheduleLookup.hasMore) {
+      throw new Error("Buffer की existing posts पूरी तरह नहीं पढ़ी जा सकीं। Duplicate daily scheduling से बचने के लिए Queue रोक दी गई है। Publishing Centre sync करके फिर कोशिश करें।");
+    }
+    const schedule = findNextAvailableChannelSchedule({
+      channelId: channel.id,
+      timeZone: channel.timezone || "Asia/Kolkata",
+      bufferPosts: scheduleLookup.posts,
+      jobs,
+      now: new Date().toISOString(),
+      preferredHour: 10,
+      preferredMinute: 0
+    });
+
     // Always publish the saved copy that was reviewed and approved; ignore unsaved browser edits.
     const platformCopy = job.platformCopy;
     const input = buildBufferVideoPostInput({
@@ -1099,6 +1121,7 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       videoUrl,
       platformCopy,
       isAiGenerated: req.body?.isAiGenerated !== false,
+      scheduledAt: schedule.dueAt,
       videoTitle: job.scriptData?.title || job.topic
     });
 
@@ -1120,7 +1143,8 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       channelId: channel.id,
       channelName: channel.name,
       platform: channel.service,
-      dueAt: action.post.dueAt || null
+      dueAt: action.post.dueAt || schedule.dueAt,
+      dailyLimitDate: action.post.dueAt || schedule.dueAt
     });
     if (platformCopy && typeof platformCopy === "object") {
       const savedCopy = {};
@@ -1138,7 +1162,10 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       queued: true,
       platform: channel.service,
       channelName: channel.name,
-      post: action.post,
+      post: { ...action.post, dueAt: action.post.dueAt || schedule.dueAt },
+      scheduleMode: "automatic_daily",
+      scheduledLocalDate: schedule.date,
+      channelTimezone: schedule.timeZone,
       job
     });
   } catch (error) {
@@ -1655,38 +1682,105 @@ app.get("/api/jobs/:id/render-status", (req, res) => {
 
 const PERFORMANCE_FILE = path.join(DATA_DIR, "reel-performance.json");
 
+function getBufferMetricMap(post) {
+  const map = {};
+  for (const metric of Array.isArray(post.metrics) ? post.metrics : []) {
+    const key = String(metric.type || "").trim();
+    const value = Number(metric.value);
+    if (key && Number.isFinite(value)) map[key] = value;
+  }
+  return map;
+}
+
+function buildBufferPerformanceSummary(entries) {
+  const sum = key => entries.reduce((total, item) => total + (Number.isFinite(Number(item[key])) ? Number(item[key]) : 0), 0);
+  return {
+    reelCount: entries.length,
+    totals: {
+      views: sum("views"),
+      reach: sum("reach"),
+      reactions: sum("reactions"),
+      comments: sum("comments"),
+      shares: sum("shares"),
+      saves: sum("saves")
+    },
+    metricsUpdatedAt: entries.map(item => item.metricsUpdatedAt).filter(Boolean).sort().at(-1) || null,
+    unavailableMetrics: ["3-second views", "average watch time", "hold rate", "WhatsApp enquiries"]
+  };
+}
+
+async function syncBufferReelPerformance() {
+  if (!BUFFER_API_KEY) {
+    const error = new Error("Buffer API key configured नहीं है।");
+    error.status = 503;
+    throw error;
+  }
+  const { organizations } = await fetchBufferOrganizationsAndChannels();
+  const startDate = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString();
+  const results = await Promise.all(organizations.map(async organization => {
+    const channelIds = (organization.channels || [])
+      .filter(channel => ["facebook", "instagram", "youtube"].includes(String(channel.service || "").toLowerCase()))
+      .map(channel => channel.id);
+    if (!channelIds.length) return { posts: [], pageCount: 0, hasMore: false };
+    return fetchBufferPostsForOrganization(organization, channelIds, startDate);
+  }));
+  const posts = results.flatMap(result => result.posts)
+    .filter(post => String(post.status || "").toLowerCase() === "sent");
+
+  const jobs = readJobs();
+  const tracked = new Map();
+  for (const job of jobs) {
+    for (const batch of Array.isArray(job.bufferQueueBatches) ? job.bufferQueueBatches : []) {
+      for (const item of Array.isArray(batch.items) ? batch.items : []) {
+        if (item.postId) tracked.set(String(item.postId), { job, item });
+      }
+    }
+    for (const item of Array.isArray(job.bufferQueuedPosts) ? job.bufferQueuedPosts : []) {
+      if (item.postId && !tracked.has(String(item.postId))) tracked.set(String(item.postId), { job, item });
+    }
+  }
+
+  const entries = [];
+  for (const post of posts) {
+    const match = tracked.get(String(post.id));
+    if (!match) continue;
+    const metrics = getBufferMetricMap(post);
+    entries.push({
+      id: String(post.id),
+      jobId: match.job.id,
+      title: String(match.job.topic || post.text || "Published video").slice(0, 160),
+      platform: String(post.channelService || match.item.platform || "").toLowerCase(),
+      postedAt: post.sentAt || match.item.sentAt || match.item.dueAt || null,
+      externalLink: post.externalLink || null,
+      views: metrics.views ?? metrics.impressions ?? null,
+      reach: metrics.reach ?? null,
+      reactions: metrics.reactions ?? metrics.likes ?? null,
+      comments: metrics.comments ?? null,
+      shares: metrics.shares ?? null,
+      saves: metrics.saves ?? null,
+      engagementRate: metrics.engagementRate ?? null,
+      metricsUpdatedAt: post.metricsUpdatedAt || null,
+      metricsAvailable: Object.keys(metrics)
+    });
+  }
+  entries.sort((a, b) => String(b.postedAt || "").localeCompare(String(a.postedAt || "")));
+  writePerformanceEntries(PERFORMANCE_FILE, entries.slice(0, 500));
+  return { entries, summary: buildBufferPerformanceSummary(entries), syncedAt: new Date().toISOString(), source: "buffer", experimental: true };
+}
+
 app.get("/api/reel-performance", (_req, res) => {
   const entries = readPerformanceEntries(PERFORMANCE_FILE);
-  res.json({ entries, summary: buildPerformanceSummary(entries) });
+  res.json({ entries, summary: buildBufferPerformanceSummary(entries), syncedAt: null, source: "buffer" });
 });
 
-app.post("/api/reel-performance", (req, res) => {
-  const input = req.body || {};
-  const errors = validatePerformanceEntry(input);
-  if (errors.length) return res.status(400).json({ error: errors.join(" ") });
-  const entries = readPerformanceEntries(PERFORMANCE_FILE);
-  const numeric = key => input[key] === "" || input[key] === undefined || input[key] === null ? 0 : Number(input[key]);
-  const entry = {
-    id: randomUUID(),
-    title: input.title.trim().slice(0, 160),
-    platform: input.platform,
-    trafficType: input.trafficType,
-    postedAt: input.postedAt || new Date().toISOString().slice(0, 10),
-    views: numeric("views"),
-    reach: numeric("reach"),
-    threeSecondViews: numeric("threeSecondViews"),
-    averageWatchSeconds: numeric("averageWatchSeconds"),
-    holdRate: numeric("holdRate"),
-    saves: numeric("saves"),
-    shares: numeric("shares"),
-    comments: numeric("comments"),
-    whatsappEnquiries: numeric("whatsappEnquiries"),
-    hookNote: String(input.hookNote || "").trim().slice(0, 300),
-    createdAt: new Date().toISOString()
-  };
-  entries.unshift(entry);
-  writePerformanceEntries(PERFORMANCE_FILE, entries.slice(0, 500));
-  res.status(201).json({ entry, summary: buildPerformanceSummary(entries) });
+app.post("/api/reel-performance/sync", async (_req, res) => {
+  try {
+    const result = await syncBufferReelPerformance();
+    return res.json(result);
+  } catch (error) {
+    console.error("[reel-performance-sync] " + (error.message || "Unknown error"));
+    return res.status(error.status || 502).json({ error: error.message || "Buffer performance sync नहीं हो पाया।" });
+  }
 });
 
 app.get("/api/jobs", (_req, res) => {
@@ -1738,6 +1832,68 @@ app.post("/api/jobs", (req, res) => {
   jobs.unshift(job);
   writeJobs(jobs);
   res.status(201).json(job);
+});
+
+app.post("/api/jobs/batch", (req, res) => {
+  const rawTitles = req.body?.titles;
+  if (!Array.isArray(rawTitles)) {
+    return res.status(400).json({ error: "Titles की list भेजें।" });
+  }
+
+  const titles = rawTitles
+    .map(title => typeof title === "string" ? title.trim() : "")
+    .filter(Boolean);
+
+  if (!titles.length) {
+    return res.status(400).json({ error: "कम से कम एक video title डालें।" });
+  }
+  if (titles.length > 10) {
+    return res.status(400).json({ error: "एक bulk batch में अधिकतम 10 titles स्वीकार हैं। जरूरत हो तो अगला batch बनाएँ।" });
+  }
+  if (titles.some(title => title.length > 300)) {
+    return res.status(400).json({ error: "हर title अधिकतम 300 characters का हो सकता है।" });
+  }
+
+  const allowedFormats = new Set(["mixed", "presenter", "cinematic"]);
+  const format = allowedFormats.has(req.body?.format) ? req.body.format : "mixed";
+  const numericDuration = Number(req.body?.duration || 15);
+  const duration = new Set([15, 20, 25]).has(numericDuration) ? numericDuration : 15;
+  const batchId = randomUUID();
+  const createdAt = new Date().toISOString();
+  const newJobs = titles.map((topic, index) => ({
+    id: randomUUID(),
+    topic,
+    format,
+    duration,
+    language: "Hindi 90%, English 10%",
+    aspectRatio: "9:16",
+    status: "brief_created",
+    script: "",
+    scriptData: null,
+    voiceFile: "",
+    voiceDurationSec: null,
+    voiceDurationMatchesTarget: null,
+    sceneImages: [],
+    voiceMode: "female",
+    femaleVoice: DEFAULT_FEMALE_VOICE,
+    maleVoice: DEFAULT_MALE_VOICE,
+    voiceProvider: "gemini",
+    voiceProfileId: "",
+    voiceMood: "calm",
+    voiceStudioStyle: "",
+    videoFile: "",
+    platforms: ["Instagram", "Facebook", "YouTube Shorts"],
+    approvalRequired: true,
+    batchId,
+    batchIndex: index + 1,
+    batchSize: titles.length,
+    createdAt
+  }));
+
+  const jobs = readJobs();
+  jobs.unshift(...newJobs);
+  writeJobs(jobs);
+  res.status(201).json({ ok: true, batchId, count: newJobs.length, jobs: newJobs });
 });
 
 app.put("/api/jobs/:id/rendered-video", express.raw({ type: "video/*", limit: "250mb" }), async (req, res) => {
@@ -2037,70 +2193,68 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
     return res.json({ ok: true, job, sceneImages: savedImages, generatedImages: 0, visualPlan });
   }
 
+  const failedTargets = [];
   try {
     for (const target of pendingTargets) {
-      const scene = scenes[target.sceneIndex];
-      const visualDirection = String(scene.visual_direction || "").trim();
-      const originalShotType = String(scene.shot_type || "medium shot").trim();
-      const shotType = target.variantIndex === 0
-        ? originalShotType
-        : getAlternateShotType(originalShotType);
-      const cameraMovement = target.variantIndex === 0
-        ? String(scene.camera_movement || "gentle push-in").trim()
-        : "slow pan with a gentle push-in";
-      const dialogueContext = String(scene.dialogue || scene.subtitle || "").trim().slice(0, 500);
-      const imageType = getSceneImageType(scene);
-      const imageTypeSpec = getImageTypeSpec(imageType);
-      const variantDirection = target.variantIndex === 0
-        ? visualDirection || "Create a calm, reflective scene that matches the video topic."
-        : "Create a distinct complementary cutaway for this same scene. Keep the same subject, setting and story, but change camera angle and visual composition. Director's scene direction: " +
-          (visualDirection || "Create a calm, reflective scene that matches the video topic.");
-      const prompt = buildCloudflareScenePrompt({
-        topic: safeTopic,
-        dialogueContext,
-        visualDirection: variantDirection,
-        shotType,
-        cameraMovement,
-        imageType
-      });
-
-      const generated = await generateCloudflareSceneImage(prompt);
-      const extension = generated.mimeType.includes("jpeg") || generated.mimeType.includes("jpg")
-        ? "jpg" : generated.mimeType.includes("webp") ? "webp" : "png";
-      const fileName = job.id + "-scene-" + (target.sceneIndex + 1) +
-        "-variant-" + (target.variantIndex + 1) + "." + extension;
-      fs.writeFileSync(path.join(OUTPUT_DIR, fileName), generated.buffer);
-      const item = {
-        sceneIndex: target.sceneIndex,
-        variantIndex: target.variantIndex,
-        shotType,
-        cameraMovement,
-        imageType,
-        imageTypeLabel: imageTypeSpec.label,
-        url: "/outputs/" + fileName,
-        mimeType: generated.mimeType,
-        model: CLOUDFLARE_IMAGE_MODEL,
-        generatedAt: new Date().toISOString()
-      };
-      const priorIndex = savedImages.findIndex(image =>
-        Number(image.sceneIndex) === target.sceneIndex &&
-        Number(image.variantIndex) === target.variantIndex
-      );
-      if (priorIndex >= 0) {
-        const previousFile = path.basename(String(savedImages[priorIndex].url || ""));
-        if (previousFile && previousFile !== fileName && previousFile.startsWith(job.id + "-scene-")) {
-          fs.rmSync(path.join(OUTPUT_DIR, previousFile), { force: true });
+      try {
+        const scene = scenes[target.sceneIndex];
+        const visualDirection = String(scene.visual_direction || "").trim();
+        const originalShotType = String(scene.shot_type || "medium shot").trim();
+        const shotType = target.variantIndex === 0
+          ? originalShotType
+          : getAlternateShotType(originalShotType);
+        const cameraMovement = target.variantIndex === 0
+          ? String(scene.camera_movement || "gentle push-in").trim()
+          : "slow pan with a gentle push-in";
+        const dialogueContext = String(scene.dialogue || scene.subtitle || "").trim().slice(0, 500);
+        const imageType = getSceneImageType(scene);
+        const imageTypeSpec = getImageTypeSpec(imageType);
+        const variantDirection = target.variantIndex === 0
+          ? visualDirection || "Create a calm, reflective scene that matches the video topic."
+          : "Create a distinct complementary cutaway for this same scene. Keep the same subject, setting and story, but change camera angle and visual composition. Director's scene direction: " +
+            (visualDirection || "Create a calm, reflective scene that matches the video topic.");
+        const prompt = buildCloudflareScenePrompt({
+          topic: safeTopic, dialogueContext, visualDirection: variantDirection, shotType, cameraMovement, imageType
+        });
+        const generated = await generateCloudflareSceneImage(prompt);
+        const extension = generated.mimeType.includes("jpeg") || generated.mimeType.includes("jpg")
+          ? "jpg" : generated.mimeType.includes("webp") ? "webp" : "png";
+        const fileName = job.id + "-scene-" + (target.sceneIndex + 1) +
+          "-variant-" + (target.variantIndex + 1) + "." + extension;
+        fs.writeFileSync(path.join(OUTPUT_DIR, fileName), generated.buffer);
+        const item = {
+          sceneIndex: target.sceneIndex, variantIndex: target.variantIndex, shotType, cameraMovement,
+          imageType, imageTypeLabel: imageTypeSpec.label, url: "/outputs/" + fileName,
+          mimeType: generated.mimeType, model: CLOUDFLARE_IMAGE_MODEL, generatedAt: new Date().toISOString()
+        };
+        const priorIndex = savedImages.findIndex(image =>
+          Number(image.sceneIndex) === target.sceneIndex && Number(image.variantIndex) === target.variantIndex
+        );
+        if (priorIndex >= 0) {
+          const previousFile = path.basename(String(savedImages[priorIndex].url || ""));
+          if (previousFile && previousFile !== fileName && previousFile.startsWith(job.id + "-scene-")) {
+            fs.rmSync(path.join(OUTPUT_DIR, previousFile), { force: true });
+          }
+          savedImages[priorIndex] = item;
+        } else {
+          savedImages.push(item);
         }
-        savedImages[priorIndex] = item;
-      } else {
-        savedImages.push(item);
+        results.push(item);
+        job.sceneImages = savedImages;
+        removeSavedRenderedVideo(job);
+        resetBufferApprovalIfContentChanged(job, { invalidateRenderedVideo: true });
+        job.updatedAt = new Date().toISOString();
+        writeJobs(jobs);
+      } catch (error) {
+        failedTargets.push({
+          sceneIndex: target.sceneIndex,
+          variantIndex: target.variantIndex,
+          error: String(error?.message || "AI image generation failed.").slice(0, 500),
+          cloudflareErrorCode: error.cloudflareErrorCode || null,
+          retryAfterSeconds: error.retryAfterSeconds ?? null,
+          cfRay: error.cfRay || null
+        });
       }
-      job.sceneImages = savedImages;
-      removeSavedRenderedVideo(job);
-      resetBufferApprovalIfContentChanged(job, { invalidateRenderedVideo: true });
-      job.updatedAt = new Date().toISOString();
-      writeJobs(jobs);
-      results.push(item);
     }
 
     job.sceneImages = savedImages.sort((a, b) =>
@@ -2108,12 +2262,14 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
     );
     job.updatedAt = new Date().toISOString();
     writeJobs(jobs);
+    const complete = allTargets.every(target => job.sceneImages.some(image =>
+      Number(image.sceneIndex) === target.sceneIndex &&
+      Number(image.variantIndex ?? 0) === target.variantIndex &&
+      image.url && fs.existsSync(path.join(OUTPUT_DIR, path.basename(image.url)))
+    ));
     res.json({
-      ok: true,
-      job,
-      sceneImages: job.sceneImages,
-      generatedImages: results.length,
-      visualPlan
+      ok: true, job, sceneImages: job.sceneImages, generatedImages: results.length,
+      failedTargets, complete, visualPlan
     });
   } catch (error) {
     job.sceneImages = savedImages;
@@ -2122,12 +2278,11 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
     res.status(error.status || 502).json({
       error: error.message || "AI scene images generate नहीं हो पाईं।",
       generatedImages: results.length,
+      failedTargets,
       cloudflareErrorCode: error.cloudflareErrorCode || null,
       retryAfterSeconds: error.retryAfterSeconds ?? null,
       cfRay: error.cfRay || null,
-      job,
-      sceneImages: savedImages,
-      visualPlan
+      job, sceneImages: savedImages, visualPlan
     });
   }
 });
@@ -2520,6 +2675,26 @@ app.patch("/api/jobs/:id", (req, res) => {
   job.updatedAt = new Date().toISOString();
   writeJobs(jobs);
   res.json(job);
+});
+
+app.delete("/api/jobs/:id", (req, res) => {
+  const jobId = String(req.params.id || "").trim();
+  if (!jobId) return res.status(400).json({ error: "Video brief ID जरूरी है।" });
+
+  const jobs = readJobs();
+  const index = jobs.findIndex(item => item.id === jobId);
+  if (index < 0) return res.status(404).json({ error: "Video brief नहीं मिला या पहले ही delete हो चुका है।" });
+
+  const [deletedJob] = jobs.splice(index, 1);
+  writeJobs(jobs);
+
+  console.log("[job-delete] Removed local video brief " + jobId);
+  return res.json({
+    ok: true,
+    id: jobId,
+    topic: deletedJob.topic,
+    message: "Video brief local dashboard से delete हो गया। पहले से Buffer में scheduled posts इससे cancel नहीं होते।"
+  });
 });
 
 async function syncPublishedBufferStatuses() {

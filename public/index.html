@@ -395,6 +395,18 @@
         <span class="panel-kicker">STEP 1 · CONTENT PLANNING</span>
       </div>
       <form id="briefForm">
+        <div style="max-width:320px;margin-bottom:13px">
+          <label for="creationMode">CREATION MODE</label>
+          <select id="creationMode" name="creationMode">
+            <option value="single">One by One · एक वीडियो</option>
+            <option value="bulk">Bulk Creation · एक साथ कई वीडियो (अधिकतम 10)</option>
+          </select>
+        </div>
+        <div id="bulkTitlesField" hidden style="margin-bottom:13px">
+          <label for="bulkTitles">VIDEO TITLES · हर लाइन में एक title (1–10)</label>
+          <textarea id="bulkTitles" name="bulkTitles" maxlength="3500" rows="6" placeholder="पहला वीडियो टाइटल&#10;दूसरा वीडियो टाइटल&#10;तीसरा वीडियो टाइटल" style="width:100%;padding:11px;color:var(--text);background:#0f1928;border:1px solid #34465e;border-radius:7px;font:inherit;font-size:12px;resize:vertical"></textarea>
+          <div class="panel-kicker" style="margin-top:6px">हर title से अलग video project बनेगा। सभी projects पहले approval queue में आएँगे।</div>
+        </div>
         <div class="form-grid">
           <div class="topic-field">
             <label for="topic">VIDEO TOPIC</label>
@@ -429,6 +441,7 @@
           <div class="panel-kicker" style="margin-top:5px">Manage each video from brief to approval</div>
         </div>
         <div class="queue-tools">
+          <button id="startQueuedProductionBtn" class="primary-btn" type="button" style="min-height:35px;padding:8px 11px">Start Production</button>
           <input id="searchInput" type="search" aria-label="Search videos" placeholder="Search topics…">
           <select id="filterStatus" aria-label="Filter by status">
             <option value="all">All statuses</option>
@@ -691,33 +704,13 @@
     </dialog>
     <section id="performance" class="panel" style="margin:18px 0">
       <div class="panel-heading">
-        <div><h2>Reel Performance Intelligence</h2><div class="panel-kicker">Manual metrics · Organic और Paid अलग-अलग</div></div>
-        <button class="secondary-btn" id="refreshPerformanceBtn" type="button">Refresh</button>
+        <div><h2>Reel Performance Intelligence</h2><div class="panel-kicker">Buffer से automatic metrics sync · Facebook, Instagram और YouTube</div></div>
+        <button class="secondary-btn" id="refreshPerformanceBtn" type="button">Sync Now</button>
       </div>
-      <p class="subtitle" style="margin-bottom:16px">हर प्रकाशित Reel के Insights यहाँ दर्ज करें। खाली metric को zero माना जाएगा; जो metric उपलब्ध न हो उसे खाली छोड़ें।</p>
-      <form id="performanceForm">
-        <div class="form-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px">
-          <div><label for="perfTitle">Reel / विषय</label><input id="perfTitle" required maxlength="160" placeholder="जैसे: 3 बजे अचानक आँख खुलती है?"></div>
-          <div><label for="perfPlatform">Platform</label><select id="perfPlatform"><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="youtube">YouTube</option></select></div>
-          <div><label for="perfTraffic">Traffic type</label><select id="perfTraffic"><option value="organic">Organic</option><option value="paid">Paid</option><option value="mixed">Mixed</option></select></div>
-          <div><label for="perfDate">Post date</label><input id="perfDate" type="date"></div>
-          <div><label for="perfViews">Views</label><input id="perfViews" type="number" min="0" step="1" placeholder="253"></div>
-          <div><label for="perfReach">Reach</label><input id="perfReach" type="number" min="0" step="1" placeholder="246"></div>
-          <div><label for="perf3s">3-second views</label><input id="perf3s" type="number" min="0" step="1"></div>
-          <div><label for="perfWatch">Average watch (seconds)</label><input id="perfWatch" type="number" min="0" step="0.1"></div>
-          <div><label for="perfHold">Hold rate (%)</label><input id="perfHold" type="number" min="0" max="100" step="0.1"></div>
-          <div><label for="perfSaves">Saves</label><input id="perfSaves" type="number" min="0" step="1"></div>
-          <div><label for="perfShares">Shares</label><input id="perfShares" type="number" min="0" step="1"></div>
-          <div><label for="perfComments">Comments</label><input id="perfComments" type="number" min="0" step="1"></div>
-          <div><label for="perfWhatsapp">WhatsApp enquiries</label><input id="perfWhatsapp" type="number" min="0" step="1"></div>
-          <div style="grid-column:span 2"><label for="perfHook">Hook / test note (optional)</label><input id="perfHook" maxlength="300" placeholder="पहले सेकंड का सवाल, voice, visual या duration"></div>
-        </div>
-        <button class="primary-btn" type="submit" id="savePerformanceBtn">Save Reel Insights</button>
-        <span id="performanceMessage" class="panel-kicker" style="margin-left:10px" aria-live="polite"></span>
-      </form>
+      <p class="subtitle" id="performanceMessage" style="margin:10px 0 16px" aria-live="polite">Published posts के metrics Buffer से अपने-आप sync होंगे। Buffer metrics लगभग 24 घंटे पीछे हो सकते हैं।</p>
       <div id="performanceSummary" style="margin-top:20px"></div>
       <div id="performanceRecommendations" style="margin-top:12px"></div>
-      <div style="overflow-x:auto;margin-top:16px"><table style="min-width:680px"><thead><tr><th>Reel</th><th>Platform / Type</th><th>Views</th><th>Avg watch</th><th>Saves</th><th>Shares</th><th>WhatsApp</th></tr></thead><tbody id="performanceRows"><tr><td colspan="7">अभी कोई Insights दर्ज नहीं हैं।</td></tr></tbody></table></div>
+      <div style="overflow-x:auto;margin-top:16px"><table style="min-width:760px"><thead><tr><th>Reel</th><th>Platform</th><th>Published</th><th>Views</th><th>Reach</th><th>Reactions</th><th>Saves</th><th>Shares</th><th>Comments</th></tr></thead><tbody id="performanceRows"><tr><td colspan="9">Buffer से data sync हो रहा है…</td></tr></tbody></table></div>
     </section>
     <p class="footer-note">यह dashboard video briefs और production status manage करता है। Script Studio में Hindi script, voice, scene images, subtitles और cloud-based video rendering उपलब्ध हैं। Buffer Queue में post भेजने से पहले dashboard में status Approved होना जरूरी है।</p>
   </main>
@@ -2832,7 +2825,7 @@
     renderBufferScheduleInputs();
     refreshBufferPublishControls();
   });
-  document.getElementById("bufferScheduleList").addEventListener("input", event => {
+  document.getElementById("bufferScheduleList")?.addEventListener("input", event => {
     const input = event.target.closest("[data-channel-schedule]");
     if (!input) return;
     bufferScheduleValues[input.dataset.channelSchedule] = input.value;
@@ -2867,12 +2860,162 @@
   document.getElementById("autoCreateVideoBtn").addEventListener("click", autoCreateVideo);
   document.getElementById("renderVideoBtn").addEventListener("click", createSlideVideo);
 
+  const creationMode = document.getElementById("creationMode");
+  const bulkTitlesField = document.getElementById("bulkTitlesField");
+  const topicField = document.querySelector("#briefForm .topic-field");
+  function updateCreationMode() {
+    const bulk = creationMode.value === "bulk";
+    bulkTitlesField.hidden = !bulk;
+    topicField.hidden = bulk;
+    document.getElementById("topic").required = !bulk;
+    document.getElementById("bulkTitles").required = bulk;
+  }
+  creationMode.addEventListener("change", updateCreationMode);
+  updateCreationMode();
+
+
+  async function runBulkAutomaticProduction(batchJobs) {
+    const failures = [];
+    let queued = 0;
+    let partial = 0;
+    for (let index = 0; index < batchJobs.length; index++) {
+      const initialJob = batchJobs[index];
+      const prefix = "वीडियो " + (index + 1) + "/" + batchJobs.length + " · " + initialJob.topic;
+      try {
+        let latestJobs = await fetch("/api/jobs", { cache: "no-store" }).then(response => response.json());
+        let job = latestJobs.find(item => item.id === initialJob.id) || initialJob;
+        let scriptData = job.scriptData;
+        if (!scriptData?.scenes?.length) {
+          setMessage(prefix + " — Hindi script तैयार हो रही है…");
+          const response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-script", { method: "POST" });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || "Hindi script generation failed.");
+          job = result.job;
+          scriptData = job?.scriptData;
+        } else {
+          setMessage(prefix + " — saved Hindi script इस्तेमाल हो रही है…");
+        }
+        if (!scriptData?.scenes?.length) throw new Error("Saved Hindi script नहीं मिली।");
+
+        let imageFailures = [];
+        setMessage(prefix + " — सभी planned AI images जाँची/बनाई जा रही हैं…");
+        const imageResponse = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-scene-images", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ force: false })
+        });
+        const imageResult = await imageResponse.json().catch(() => ({}));
+        if (!imageResponse.ok) throw new Error(imageResult.error || "AI image service unavailable.");
+        imageFailures = Array.isArray(imageResult.failedTargets) ? imageResult.failedTargets : [];
+
+        latestJobs = await fetch("/api/jobs", { cache: "no-store" }).then(response => response.json());
+        job = latestJobs.find(item => item.id === job.id) || imageResult.job || job;
+        const expectedImages = Number(imageResult.visualPlan?.totalImages || job.visualPlan?.totalImages || 0);
+        const savedImages = Array.isArray(job.sceneImages) ? job.sceneImages : [];
+        const imagesComplete = expectedImages > 0 && savedImages.length >= expectedImages && imageFailures.length === 0;
+
+        if (!job.voiceFile) {
+          setMessage(prefix + " — Hindi voice तैयार हो रही है…");
+          const response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-voice", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ voiceProvider: "gemini", voiceMode: "female", voiceMood: "calm" })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || "Hindi voice generation failed.");
+          job = result.job || job;
+        } else {
+          setMessage(prefix + " — saved Hindi voice reuse हो रही है…");
+        }
+
+        if (!imagesComplete) {
+          partial++;
+          const detail = imageFailures.map(item => "Scene " + (Number(item.sceneIndex) + 1) + ": " + item.error).join("; ");
+          failures.push(initialJob.topic + ": " + (detail || (savedImages.length + "/" + expectedImages + " images उपलब्ध हैं")));
+          setMessage(prefix + " — voice सुरक्षित है; images अधूरी हैं, इसलिए render रोका गया।");
+          continue;
+        }
+
+        setMessage(prefix + " — video render queue में भेजी जा रही है…");
+        const response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/render", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ videoStyleId: "cinematic-gold" })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "Automatic video rendering is unavailable.");
+        queued++;
+      } catch (error) {
+        failures.push(initialJob.topic + ": " + (error.message || "Production failed."));
+      }
+      await loadJobs().catch(() => {});
+    }
+    const summary = queued + " of " + batchJobs.length + " वीडियो render queue में भेजे गए; " + partial + " में images अधूरी हैं।";
+    setMessage(failures.length ? summary + " समस्याएँ: " + failures.join(" | ") :
+      summary + " Render worker वीडियो तैयार करेगा। सभी वीडियो review/approval में रहेंगे; Buffer पर publish नहीं होगा।",
+      failures.length > 0);
+    await loadJobs();
+  }
+  document.getElementById("startQueuedProductionBtn").addEventListener("click", async event => {
+    const button = event.currentTarget;
+    const pendingJobs = jobs.filter(job => ["brief_created", "script_ready"].includes(job.status));
+    if (!pendingJobs.length) {
+      setMessage("कोई Brief Created या Script Ready project बाकी नहीं है।");
+      return;
+    }
+    const confirmed = window.confirm(
+      pendingJobs.length + " pending projects की automatic production शुरू करें?\\n\\n" +
+      "Saved scripts दोबारा generate नहीं होंगी। Missing AI visuals और Hindi voice तैयार होंगे; existing visuals/voice reuse होंगे। Buffer पर कुछ publish नहीं होगा।"
+    );
+    if (!confirmed) return;
+    button.disabled = true;
+    button.textContent = "Production running…";
+    try {
+      await runBulkAutomaticProduction(pendingJobs);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Start Production";
+      await loadJobs().catch(() => {});
+    }
+  });
+
   document.getElementById("briefForm").addEventListener("submit", async event => {
     event.preventDefault();
 
-    // Keep a direct reference: event.currentTarget becomes null after an await.
     const formElement = event.currentTarget;
     const formData = new FormData(formElement);
+    const isBulk = creationMode.value === "bulk";
+    const commonOptions = {
+      format: formData.get("format"),
+      duration: Number(formData.get("duration"))
+    };
+
+    if (isBulk) {
+      const titles = String(formData.get("bulkTitles") || "")
+        .split(/\r?\n/)
+        .map(title => title.trim())
+        .filter(Boolean);
+      if (!titles.length) return setMessage("कम से कम एक video title डालें।", true);
+      if (titles.length > 10) return setMessage("एक बार में अधिकतम 10 titles डालें।", true);
+      if (titles.some(title => title.length > 300)) return setMessage("हर title अधिकतम 300 characters का रखें।", true);
+
+      setMessage(titles.length + " video briefs बनाए जा रहे हैं…");
+      try {
+        const response = await fetch("/api/jobs/batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...commonOptions, titles })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Bulk briefs could not be saved.");
+        formElement.reset();
+        updateCreationMode();
+        setMessage(result.count + " video briefs बन गए। Automatic production शुरू हो रही है…");
+        await loadJobs();
+        await runBulkAutomaticProduction(result.jobs || []);
+      } catch (error) {
+        setMessage(error.message || "Something went wrong.", true);
+      }
+      return;
+    }
+
     const topic = String(formData.get("topic") || "").trim();
     if (!topic) return;
 
@@ -2881,16 +3024,13 @@
       const response = await fetch("/api/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          topic,
-          format: formData.get("format"),
-          duration: Number(formData.get("duration"))
-        })
+        body: JSON.stringify({ topic, ...commonOptions })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Brief could not be saved.");
 
       formElement.reset();
+      updateCreationMode();
       setMessage("Video brief queue में add हो गया।");
       await loadJobs();
     } catch (error) {
@@ -2948,7 +3088,10 @@
       deleteButton.textContent = "Deleting…";
       try {
         const response = await fetch("/api/jobs/" + encodeURIComponent(deleteId), { method: "DELETE" });
-        const result = await response.json();
+        const responseText = await response.text();
+        let result = {};
+        try { result = responseText ? JSON.parse(responseText) : {}; }
+        catch { throw new Error("Server ने JSON के बजाय HTML/error page लौटाया। Server restart करके फिर कोशिश करें।"); }
         if (!response.ok) throw new Error(result.error || "Video brief could not be deleted.");
         setMessage("Video brief delete कर दिया गया।");
         await loadJobs();
@@ -3004,61 +3147,43 @@
   });
 
   async function loadPerformance() {
-    const response = await fetch("/api/reel-performance");
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Performance data could not be loaded.");
-    const summary = data.summary || {};
-    const totals = summary.totals || {};
-    const avg = summary.averages || {};
-    document.getElementById("performanceSummary").innerHTML = `
-      <div class="stats" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:0">
-        <article class="stat-card"><div class="stat-top">Tracked Reels</div><div class="stat-value">${summary.reelCount || 0}</div><div class="stat-foot">${summary.organicCount || 0} organic · ${summary.paidCount || 0} paid</div></article>
-        <article class="stat-card"><div class="stat-top">Total views</div><div class="stat-value">${totals.views || 0}</div><div class="stat-foot">All recorded traffic</div></article>
-        <article class="stat-card"><div class="stat-top">Organic Hook rate</div><div class="stat-value">${avg.organicHookRate ?? "—"}%</div><div class="stat-foot">Avg watch: ${avg.organicWatchSeconds ?? "—"}s · Paid: ${avg.paidWatchSeconds ?? "—"}s</div></article>
-        <article class="stat-card"><div class="stat-top">WhatsApp enquiries</div><div class="stat-value">${totals.whatsappEnquiries || 0}</div><div class="stat-foot">Saves ${totals.saves || 0} · Shares ${totals.shares || 0}</div></article>
-      </div>`;
-    document.getElementById("performanceRecommendations").innerHTML =
-      '<div class="panel" style="padding:14px"><strong style="font-size:12px;color:var(--gold)">Next Reel recommendations</strong><ul style="margin:10px 0 0;padding-left:18px;color:#c6d2e0;font-size:11px;line-height:1.8">' +
-      (summary.recommendations || []).map(item => '<li>' + escapeHtml(item) + '</li>').join("") + '</ul></div>';
-    document.getElementById("performanceRows").innerHTML = (data.entries || []).map(item =>
-      '<tr><td>' + escapeHtml(item.title) + '<div class="video-meta">' + escapeHtml(item.postedAt || "") + '</div></td><td>' +
-      escapeHtml(item.platform) + ' / ' + escapeHtml(item.trafficType) + '</td><td>' + (item.views || 0) +
-      '</td><td>' + (item.averageWatchSeconds || 0) + 's</td><td>' + (item.saves || 0) +
-      '</td><td>' + (item.shares || 0) + '</td><td>' + (item.whatsappEnquiries || 0) + '</td></tr>'
-    ).join("") || '<tr><td colspan="7">अभी कोई Insights दर्ज नहीं हैं।</td></tr>';
+    const note = document.getElementById("performanceMessage");
+    const button = document.getElementById("refreshPerformanceBtn");
+    button.disabled = true;
+    note.textContent = "Buffer से published posts और metrics sync हो रहे हैं…";
+    try {
+      const response = await fetch("/api/reel-performance/sync", { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Buffer performance sync नहीं हो पाया।");
+      const summary = data.summary || {};
+      const totals = summary.totals || {};
+      const metric = key => totals[key] === null || totals[key] === undefined ? "—" : Number(totals[key]).toLocaleString("en-IN");
+      document.getElementById("performanceSummary").innerHTML = `
+        <div class="stats" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:0">
+          <article class="stat-card"><div class="stat-top">Tracked published posts</div><div class="stat-value">${summary.reelCount || 0}</div><div class="stat-foot">Studio से Buffer पर भेजे गए</div></article>
+          <article class="stat-card"><div class="stat-top">Total views</div><div class="stat-value">${metric("views")}</div><div class="stat-foot">Buffer reported views / impressions</div></article>
+          <article class="stat-card"><div class="stat-top">Total reach</div><div class="stat-value">${metric("reach")}</div><div class="stat-foot">Unique accounts reached</div></article>
+          <article class="stat-card"><div class="stat-top">Shares · Saves</div><div class="stat-value">${metric("shares")} · ${metric("saves")}</div><div class="stat-foot">Available network metrics</div></article>
+        </div>`;
+      document.getElementById("performanceRecommendations").innerHTML =
+        '<div class="panel" style="padding:14px"><strong style="font-size:12px;color:var(--gold)">Data status</strong><p style="margin:8px 0 0;color:#c6d2e0;font-size:11px;line-height:1.7">Buffer से views, reach, reactions, saves, shares और comments उपलब्ध होने पर दिखेंगे। 3-second views, average watch time, hold rate और WhatsApp enquiries Buffer API से इस sync में उपलब्ध नहीं हैं।</p><p style="margin:6px 0 0;color:#91a2b7;font-size:10px">Last sync: ' + escapeHtml(data.syncedAt ? new Date(data.syncedAt).toLocaleString("en-IN") : "—") + ' · Metrics updated: ' + escapeHtml(summary.metricsUpdatedAt ? new Date(summary.metricsUpdatedAt).toLocaleString("en-IN") : "Buffer ने अभी metrics process नहीं किए") + '</p></div>';
+      document.getElementById("performanceRows").innerHTML = (data.entries || []).map(item =>
+        '<tr><td>' + escapeHtml(item.title) + '</td><td>' + escapeHtml(item.platform || "—") +
+        '</td><td>' + escapeHtml(item.postedAt ? new Date(item.postedAt).toLocaleDateString("en-IN") : "—") +
+        '</td><td>' + (item.views ?? "—") + '</td><td>' + (item.reach ?? "—") +
+        '</td><td>' + (item.reactions ?? "—") + '</td><td>' + (item.saves ?? "—") +
+        '</td><td>' + (item.shares ?? "—") + '</td><td>' + (item.comments ?? "—") + '</td></tr>'
+      ).join("") || '<tr><td colspan="9">अभी Studio से कोई post Buffer पर publish नहीं हुई है, या Buffer ने metrics process नहीं किए हैं।</td></tr>';
+      note.textContent = (data.entries || []).length + " published post(s) sync हुईं।";
+    } catch (error) {
+      note.textContent = error.message || "Performance sync failed.";
+    } finally {
+      button.disabled = false;
+    }
   }
 
-  document.getElementById("performanceForm").addEventListener("submit", async event => {
-    event.preventDefault();
-    const formElement = event.currentTarget;
-    const button = document.getElementById("savePerformanceBtn");
-    const note = document.getElementById("performanceMessage");
-    button.disabled = true;
-    note.textContent = "Saving…";
-    const value = id => document.getElementById(id).value;
-    const payload = {
-      title:value("perfTitle"), platform:value("perfPlatform"), trafficType:value("perfTraffic"),
-      postedAt:value("perfDate"), views:value("perfViews"), reach:value("perfReach"),
-      threeSecondViews:value("perf3s"), averageWatchSeconds:value("perfWatch"), holdRate:value("perfHold"),
-      saves:value("perfSaves"), shares:value("perfShares"), comments:value("perfComments"),
-      whatsappEnquiries:value("perfWhatsapp"), hookNote:value("perfHook")
-    };
-    try {
-      const response = await fetch("/api/reel-performance", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Save failed.");
-      formElement.reset();
-      note.textContent = "Insights saved.";
-      await loadPerformance();
-    } catch (error) { note.textContent = error.message || "Save failed."; }
-    finally { button.disabled = false; }
-  });
-  document.getElementById("refreshPerformanceBtn").addEventListener("click", () => loadPerformance().catch(error => {
-    document.getElementById("performanceMessage").textContent = error.message;
-  }));
-  loadPerformance().catch(error => {
-    document.getElementById("performanceMessage").textContent = error.message || "Performance panel unavailable.";
-  });
+  document.getElementById("refreshPerformanceBtn").addEventListener("click", loadPerformance);
+  loadPerformance();
 
 </script>
 </body>
