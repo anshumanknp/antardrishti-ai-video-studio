@@ -1092,6 +1092,26 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       .find(item => item.id === channelId);
     if (!channel) return res.status(400).json({ error: "Selected Buffer channel आपके connected account में नहीं मिला।" });
 
+    // Single-channel Queue follows the same one-post-per-channel-per-local-day rule as Queue All.
+    const organization = bufferData.organizations.find(item =>
+      (item.channels || []).some(candidate => candidate.id === channel.id)
+    );
+    if (!organization) throw new Error("Selected Buffer channel का organization नहीं मिला।");
+    const scheduleStartDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const scheduleLookup = await fetchBufferPostsForOrganization(organization, [channel.id], scheduleStartDate);
+    if (scheduleLookup.hasMore) {
+      throw new Error("Buffer की existing posts पूरी तरह नहीं पढ़ी जा सकीं। Duplicate daily scheduling से बचने के लिए Queue रोक दी गई है। Publishing Centre sync करके फिर कोशिश करें।");
+    }
+    const schedule = findNextAvailableChannelSchedule({
+      channelId: channel.id,
+      timeZone: channel.timezone || "Asia/Kolkata",
+      bufferPosts: scheduleLookup.posts,
+      jobs,
+      now: new Date().toISOString(),
+      preferredHour: 10,
+      preferredMinute: 0
+    });
+
     // Always publish the saved copy that was reviewed and approved; ignore unsaved browser edits.
     const platformCopy = job.platformCopy;
     const input = buildBufferVideoPostInput({
@@ -1099,6 +1119,7 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       videoUrl,
       platformCopy,
       isAiGenerated: req.body?.isAiGenerated !== false,
+      scheduledAt: schedule.dueAt,
       videoTitle: job.scriptData?.title || job.topic
     });
 
@@ -1120,7 +1141,8 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       channelId: channel.id,
       channelName: channel.name,
       platform: channel.service,
-      dueAt: action.post.dueAt || null
+      dueAt: action.post.dueAt || schedule.dueAt,
+      dailyLimitDate: action.post.dueAt || schedule.dueAt
     });
     if (platformCopy && typeof platformCopy === "object") {
       const savedCopy = {};
@@ -1138,7 +1160,10 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       queued: true,
       platform: channel.service,
       channelName: channel.name,
-      post: action.post,
+      post: { ...action.post, dueAt: action.post.dueAt || schedule.dueAt },
+      scheduleMode: "automatic_daily",
+      scheduledLocalDate: schedule.date,
+      channelTimezone: schedule.timeZone,
       job
     });
   } catch (error) {
