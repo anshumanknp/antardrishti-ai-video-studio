@@ -2901,36 +2901,47 @@
       const job = batchJobs[index];
       const prefix = "वीडियो " + (index + 1) + "/" + batchJobs.length + " · " + job.topic;
       try {
-        setMessage(prefix + " — Hindi script तैयार हो रही है…");
-        let response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-script", { method: "POST" });
-        let result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || "Hindi script generation failed.");
+        let scriptData = job.scriptData;
+        if (!scriptData?.scenes?.length) {
+          setMessage(prefix + " — Hindi script तैयार हो रही है…");
+          let response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-script", { method: "POST" });
+          let result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || "Hindi script generation failed.");
+          scriptData = result.job?.scriptData;
+        } else {
+          setMessage(prefix + " — पहले से बनी Hindi script इस्तेमाल हो रही है…");
+        }
+        if (!scriptData?.scenes?.length) throw new Error("Saved Hindi script नहीं मिली।");
 
-        const sceneCount = result.job?.scriptData?.scenes?.length || 3;
+        const sceneCount = scriptData.scenes.length;
         for (let sceneIndex = 0; sceneIndex < sceneCount; sceneIndex++) {
-          setMessage(prefix + " — AI visual " + (sceneIndex + 1) + "/" + sceneCount + " तैयार हो रहा है…");
-          response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-scene-images", {
+          setMessage(prefix + " — AI visual " + (sceneIndex + 1) + "/" + sceneCount + " तैयार/जाँच हो रहा है…");
+          const response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-scene-images", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sceneIndex, variantIndex: 0 })
+            body: JSON.stringify({ sceneIndex, variantIndex: 0, force: false })
           });
-          result = await response.json().catch(() => ({}));
+          const result = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(result.error || "AI visual generation failed.");
         }
 
-        setMessage(prefix + " — Hindi voice तैयार हो रही है…");
-        response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-voice", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ voiceProvider: "gemini", voiceMode: "female", voiceMood: "calm" })
-        });
-        result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || "Hindi voice generation failed.");
+        if (!job.voiceFile) {
+          setMessage(prefix + " — Hindi voice तैयार हो रही है…");
+          const response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-voice", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ voiceProvider: "gemini", voiceMode: "female", voiceMood: "calm" })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || "Hindi voice generation failed.");
+        } else {
+          setMessage(prefix + " — पहले से बनी Hindi voice इस्तेमाल हो रही है…");
+        }
 
         setMessage(prefix + " — video render queue में भेजी जा रही है…");
-        response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/render", {
+        const response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/render", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ videoStyleId: "cinematic-gold" })
         });
-        result = await response.json().catch(() => ({}));
+        const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || "Automatic video rendering is unavailable.");
         queued++;
         await loadJobs();
@@ -2948,14 +2959,14 @@
 
   document.getElementById("startQueuedProductionBtn").addEventListener("click", async event => {
     const button = event.currentTarget;
-    const pendingJobs = jobs.filter(job => job.status === "brief_created");
+    const pendingJobs = jobs.filter(job => ["brief_created", "script_ready"].includes(job.status));
     if (!pendingJobs.length) {
-      setMessage("कोई Brief Created project बाकी नहीं है।");
+      setMessage("कोई Brief Created या Script Ready project बाकी नहीं है।");
       return;
     }
     const confirmed = window.confirm(
-      pendingJobs.length + " Brief Created projects की automatic production शुरू करें?\\n\\n" +
-      "इसमें Gemini script/voice और Cloudflare AI visuals की API usage होगी। लगभग 3 visuals प्रति video बनेंगे। Buffer पर कुछ publish नहीं होगा।"
+      pendingJobs.length + " pending projects की automatic production शुरू करें?\\n\\n" +
+      "Saved scripts दोबारा generate नहीं होंगी। Missing AI visuals और Hindi voice तैयार होंगे; existing visuals/voice reuse होंगे। Buffer पर कुछ publish नहीं होगा।"
     );
     if (!confirmed) return;
     button.disabled = true;
