@@ -704,33 +704,13 @@
     </dialog>
     <section id="performance" class="panel" style="margin:18px 0">
       <div class="panel-heading">
-        <div><h2>Reel Performance Intelligence</h2><div class="panel-kicker">Manual metrics · Organic और Paid अलग-अलग</div></div>
-        <button class="secondary-btn" id="refreshPerformanceBtn" type="button">Refresh</button>
+        <div><h2>Reel Performance Intelligence</h2><div class="panel-kicker">Buffer से automatic metrics sync · Facebook, Instagram और YouTube</div></div>
+        <button class="secondary-btn" id="refreshPerformanceBtn" type="button">Sync Now</button>
       </div>
-      <p class="subtitle" style="margin-bottom:16px">हर प्रकाशित Reel के Insights यहाँ दर्ज करें। खाली metric को zero माना जाएगा; जो metric उपलब्ध न हो उसे खाली छोड़ें।</p>
-      <form id="performanceForm">
-        <div class="form-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px">
-          <div><label for="perfTitle">Reel / विषय</label><input id="perfTitle" required maxlength="160" placeholder="जैसे: 3 बजे अचानक आँख खुलती है?"></div>
-          <div><label for="perfPlatform">Platform</label><select id="perfPlatform"><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="youtube">YouTube</option></select></div>
-          <div><label for="perfTraffic">Traffic type</label><select id="perfTraffic"><option value="organic">Organic</option><option value="paid">Paid</option><option value="mixed">Mixed</option></select></div>
-          <div><label for="perfDate">Post date</label><input id="perfDate" type="date"></div>
-          <div><label for="perfViews">Views</label><input id="perfViews" type="number" min="0" step="1" placeholder="253"></div>
-          <div><label for="perfReach">Reach</label><input id="perfReach" type="number" min="0" step="1" placeholder="246"></div>
-          <div><label for="perf3s">3-second views</label><input id="perf3s" type="number" min="0" step="1"></div>
-          <div><label for="perfWatch">Average watch (seconds)</label><input id="perfWatch" type="number" min="0" step="0.1"></div>
-          <div><label for="perfHold">Hold rate (%)</label><input id="perfHold" type="number" min="0" max="100" step="0.1"></div>
-          <div><label for="perfSaves">Saves</label><input id="perfSaves" type="number" min="0" step="1"></div>
-          <div><label for="perfShares">Shares</label><input id="perfShares" type="number" min="0" step="1"></div>
-          <div><label for="perfComments">Comments</label><input id="perfComments" type="number" min="0" step="1"></div>
-          <div><label for="perfWhatsapp">WhatsApp enquiries</label><input id="perfWhatsapp" type="number" min="0" step="1"></div>
-          <div style="grid-column:span 2"><label for="perfHook">Hook / test note (optional)</label><input id="perfHook" maxlength="300" placeholder="पहले सेकंड का सवाल, voice, visual या duration"></div>
-        </div>
-        <button class="primary-btn" type="submit" id="savePerformanceBtn">Save Reel Insights</button>
-        <span id="performanceMessage" class="panel-kicker" style="margin-left:10px" aria-live="polite"></span>
-      </form>
+      <p class="subtitle" id="performanceMessage" style="margin:10px 0 16px" aria-live="polite">Published posts के metrics Buffer से अपने-आप sync होंगे। Buffer metrics लगभग 24 घंटे पीछे हो सकते हैं।</p>
       <div id="performanceSummary" style="margin-top:20px"></div>
       <div id="performanceRecommendations" style="margin-top:12px"></div>
-      <div style="overflow-x:auto;margin-top:16px"><table style="min-width:680px"><thead><tr><th>Reel</th><th>Platform / Type</th><th>Views</th><th>Avg watch</th><th>Saves</th><th>Shares</th><th>WhatsApp</th></tr></thead><tbody id="performanceRows"><tr><td colspan="7">अभी कोई Insights दर्ज नहीं हैं।</td></tr></tbody></table></div>
+      <div style="overflow-x:auto;margin-top:16px"><table style="min-width:760px"><thead><tr><th>Reel</th><th>Platform</th><th>Published</th><th>Views</th><th>Reach</th><th>Reactions</th><th>Saves</th><th>Shares</th><th>Comments</th></tr></thead><tbody id="performanceRows"><tr><td colspan="9">Buffer से data sync हो रहा है…</td></tr></tbody></table></div>
     </section>
     <p class="footer-note">यह dashboard video briefs और production status manage करता है। Script Studio में Hindi script, voice, scene images, subtitles और cloud-based video rendering उपलब्ध हैं। Buffer Queue में post भेजने से पहले dashboard में status Approved होना जरूरी है।</p>
   </main>
@@ -3167,61 +3147,43 @@
   });
 
   async function loadPerformance() {
-    const response = await fetch("/api/reel-performance");
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Performance data could not be loaded.");
-    const summary = data.summary || {};
-    const totals = summary.totals || {};
-    const avg = summary.averages || {};
-    document.getElementById("performanceSummary").innerHTML = `
-      <div class="stats" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:0">
-        <article class="stat-card"><div class="stat-top">Tracked Reels</div><div class="stat-value">${summary.reelCount || 0}</div><div class="stat-foot">${summary.organicCount || 0} organic · ${summary.paidCount || 0} paid</div></article>
-        <article class="stat-card"><div class="stat-top">Total views</div><div class="stat-value">${totals.views || 0}</div><div class="stat-foot">All recorded traffic</div></article>
-        <article class="stat-card"><div class="stat-top">Organic Hook rate</div><div class="stat-value">${avg.organicHookRate ?? "—"}%</div><div class="stat-foot">Avg watch: ${avg.organicWatchSeconds ?? "—"}s · Paid: ${avg.paidWatchSeconds ?? "—"}s</div></article>
-        <article class="stat-card"><div class="stat-top">WhatsApp enquiries</div><div class="stat-value">${totals.whatsappEnquiries || 0}</div><div class="stat-foot">Saves ${totals.saves || 0} · Shares ${totals.shares || 0}</div></article>
-      </div>`;
-    document.getElementById("performanceRecommendations").innerHTML =
-      '<div class="panel" style="padding:14px"><strong style="font-size:12px;color:var(--gold)">Next Reel recommendations</strong><ul style="margin:10px 0 0;padding-left:18px;color:#c6d2e0;font-size:11px;line-height:1.8">' +
-      (summary.recommendations || []).map(item => '<li>' + escapeHtml(item) + '</li>').join("") + '</ul></div>';
-    document.getElementById("performanceRows").innerHTML = (data.entries || []).map(item =>
-      '<tr><td>' + escapeHtml(item.title) + '<div class="video-meta">' + escapeHtml(item.postedAt || "") + '</div></td><td>' +
-      escapeHtml(item.platform) + ' / ' + escapeHtml(item.trafficType) + '</td><td>' + (item.views || 0) +
-      '</td><td>' + (item.averageWatchSeconds || 0) + 's</td><td>' + (item.saves || 0) +
-      '</td><td>' + (item.shares || 0) + '</td><td>' + (item.whatsappEnquiries || 0) + '</td></tr>'
-    ).join("") || '<tr><td colspan="7">अभी कोई Insights दर्ज नहीं हैं।</td></tr>';
+    const note = document.getElementById("performanceMessage");
+    const button = document.getElementById("refreshPerformanceBtn");
+    button.disabled = true;
+    note.textContent = "Buffer से published posts और metrics sync हो रहे हैं…";
+    try {
+      const response = await fetch("/api/reel-performance/sync", { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Buffer performance sync नहीं हो पाया।");
+      const summary = data.summary || {};
+      const totals = summary.totals || {};
+      const metric = key => totals[key] === null || totals[key] === undefined ? "—" : Number(totals[key]).toLocaleString("en-IN");
+      document.getElementById("performanceSummary").innerHTML = `
+        <div class="stats" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:0">
+          <article class="stat-card"><div class="stat-top">Tracked published posts</div><div class="stat-value">${summary.reelCount || 0}</div><div class="stat-foot">Studio से Buffer पर भेजे गए</div></article>
+          <article class="stat-card"><div class="stat-top">Total views</div><div class="stat-value">${metric("views")}</div><div class="stat-foot">Buffer reported views / impressions</div></article>
+          <article class="stat-card"><div class="stat-top">Total reach</div><div class="stat-value">${metric("reach")}</div><div class="stat-foot">Unique accounts reached</div></article>
+          <article class="stat-card"><div class="stat-top">Shares · Saves</div><div class="stat-value">${metric("shares")} · ${metric("saves")}</div><div class="stat-foot">Available network metrics</div></article>
+        </div>`;
+      document.getElementById("performanceRecommendations").innerHTML =
+        '<div class="panel" style="padding:14px"><strong style="font-size:12px;color:var(--gold)">Data status</strong><p style="margin:8px 0 0;color:#c6d2e0;font-size:11px;line-height:1.7">Buffer से views, reach, reactions, saves, shares और comments उपलब्ध होने पर दिखेंगे। 3-second views, average watch time, hold rate और WhatsApp enquiries Buffer API से इस sync में उपलब्ध नहीं हैं।</p><p style="margin:6px 0 0;color:#91a2b7;font-size:10px">Last sync: ' + escapeHtml(data.syncedAt ? new Date(data.syncedAt).toLocaleString("en-IN") : "—") + ' · Metrics updated: ' + escapeHtml(summary.metricsUpdatedAt ? new Date(summary.metricsUpdatedAt).toLocaleString("en-IN") : "Buffer ने अभी metrics process नहीं किए") + '</p></div>';
+      document.getElementById("performanceRows").innerHTML = (data.entries || []).map(item =>
+        '<tr><td>' + escapeHtml(item.title) + '</td><td>' + escapeHtml(item.platform || "—") +
+        '</td><td>' + escapeHtml(item.postedAt ? new Date(item.postedAt).toLocaleDateString("en-IN") : "—") +
+        '</td><td>' + (item.views ?? "—") + '</td><td>' + (item.reach ?? "—") +
+        '</td><td>' + (item.reactions ?? "—") + '</td><td>' + (item.saves ?? "—") +
+        '</td><td>' + (item.shares ?? "—") + '</td><td>' + (item.comments ?? "—") + '</td></tr>'
+      ).join("") || '<tr><td colspan="9">अभी Studio से कोई post Buffer पर publish नहीं हुई है, या Buffer ने metrics process नहीं किए हैं।</td></tr>';
+      note.textContent = (data.entries || []).length + " published post(s) sync हुईं।";
+    } catch (error) {
+      note.textContent = error.message || "Performance sync failed.";
+    } finally {
+      button.disabled = false;
+    }
   }
 
-  document.getElementById("performanceForm").addEventListener("submit", async event => {
-    event.preventDefault();
-    const formElement = event.currentTarget;
-    const button = document.getElementById("savePerformanceBtn");
-    const note = document.getElementById("performanceMessage");
-    button.disabled = true;
-    note.textContent = "Saving…";
-    const value = id => document.getElementById(id).value;
-    const payload = {
-      title:value("perfTitle"), platform:value("perfPlatform"), trafficType:value("perfTraffic"),
-      postedAt:value("perfDate"), views:value("perfViews"), reach:value("perfReach"),
-      threeSecondViews:value("perf3s"), averageWatchSeconds:value("perfWatch"), holdRate:value("perfHold"),
-      saves:value("perfSaves"), shares:value("perfShares"), comments:value("perfComments"),
-      whatsappEnquiries:value("perfWhatsapp"), hookNote:value("perfHook")
-    };
-    try {
-      const response = await fetch("/api/reel-performance", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Save failed.");
-      formElement.reset();
-      note.textContent = "Insights saved.";
-      await loadPerformance();
-    } catch (error) { note.textContent = error.message || "Save failed."; }
-    finally { button.disabled = false; }
-  });
-  document.getElementById("refreshPerformanceBtn").addEventListener("click", () => loadPerformance().catch(error => {
-    document.getElementById("performanceMessage").textContent = error.message;
-  }));
-  loadPerformance().catch(error => {
-    document.getElementById("performanceMessage").textContent = error.message || "Performance panel unavailable.";
-  });
+  document.getElementById("refreshPerformanceBtn").addEventListener("click", loadPerformance);
+  loadPerformance();
 
 </script>
 </body>
