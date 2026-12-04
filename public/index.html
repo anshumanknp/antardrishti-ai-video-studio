@@ -441,6 +441,7 @@
           <div class="panel-kicker" style="margin-top:5px">Manage each video from brief to approval</div>
         </div>
         <div class="queue-tools">
+          <button id="startQueuedProductionBtn" class="primary-btn" type="button" style="min-height:35px;padding:8px 11px">Start Production</button>
           <input id="searchInput" type="search" aria-label="Search videos" placeholder="Search topics…">
           <select id="filterStatus" aria-label="Filter by status">
             <option value="all">All statuses</option>
@@ -2944,6 +2945,29 @@
       failures.length > 0);
     await loadJobs();
   }
+
+  document.getElementById("startQueuedProductionBtn").addEventListener("click", async event => {
+    const button = event.currentTarget;
+    const pendingJobs = jobs.filter(job => job.status === "brief_created");
+    if (!pendingJobs.length) {
+      setMessage("कोई Brief Created project बाकी नहीं है।");
+      return;
+    }
+    const confirmed = window.confirm(
+      pendingJobs.length + " Brief Created projects की automatic production शुरू करें?\\n\\n" +
+      "इसमें Gemini script/voice और Cloudflare AI visuals की API usage होगी। लगभग 3 visuals प्रति video बनेंगे। Buffer पर कुछ publish नहीं होगा।"
+    );
+    if (!confirmed) return;
+    button.disabled = true;
+    button.textContent = "Production running…";
+    try {
+      await runBulkAutomaticProduction(pendingJobs);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Start Production";
+      await loadJobs().catch(() => {});
+    }
+  });
 
   document.getElementById("briefForm").addEventListener("submit", async event => {
     event.preventDefault();
