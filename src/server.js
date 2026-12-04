@@ -2608,6 +2608,26 @@ app.patch("/api/jobs/:id", (req, res) => {
   res.json(job);
 });
 
+app.delete("/api/jobs/:id", (req, res) => {
+  const jobId = String(req.params.id || "").trim();
+  if (!jobId) return res.status(400).json({ error: "Video brief ID जरूरी है।" });
+
+  const jobs = readJobs();
+  const index = jobs.findIndex(item => item.id === jobId);
+  if (index < 0) return res.status(404).json({ error: "Video brief नहीं मिला या पहले ही delete हो चुका है।" });
+
+  const [deletedJob] = jobs.splice(index, 1);
+  writeJobs(jobs);
+
+  console.log("[job-delete] Removed local video brief " + jobId);
+  return res.json({
+    ok: true,
+    id: jobId,
+    topic: deletedJob.topic,
+    message: "Video brief local dashboard से delete हो गया। पहले से Buffer में scheduled posts इससे cancel नहीं होते।"
+  });
+});
+
 async function syncPublishedBufferStatuses() {
   if (!BUFFER_API_KEY) return;
   const jobs = readJobs();
