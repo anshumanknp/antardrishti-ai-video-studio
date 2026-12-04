@@ -2892,6 +2892,55 @@
   creationMode.addEventListener("change", updateCreationMode);
   updateCreationMode();
 
+
+  async function runBulkAutomaticProduction(batchJobs) {
+    const failures = [];
+    let queued = 0;
+    for (let index = 0; index < batchJobs.length; index++) {
+      const job = batchJobs[index];
+      const prefix = "वीडियो " + (index + 1) + "/" + batchJobs.length + " · " + job.topic;
+      try {
+        setMessage(prefix + " — Hindi script तैयार हो रही है…");
+        let response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-script", { method: "POST" });
+        let result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "Hindi script generation failed.");
+
+        setMessage(prefix + " — AI visuals तैयार हो रहे हैं…");
+        response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-scene-images", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({})
+        });
+        result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "AI visual generation failed.");
+
+        setMessage(prefix + " — Hindi voice तैयार हो रही है…");
+        response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-voice", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ voiceProvider: "gemini", voiceMode: "female", voiceMood: "calm" })
+        });
+        result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "Hindi voice generation failed.");
+
+        setMessage(prefix + " — video render queue में भेजी जा रही है…");
+        response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/render", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ videoStyleId: "cinematic-gold" })
+        });
+        result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "Automatic video rendering is unavailable.");
+        queued++;
+        await loadJobs();
+      } catch (error) {
+        failures.push(job.topic + ": " + (error.message || "Production failed."));
+        await loadJobs().catch(() => {});
+      }
+    }
+    const summary = queued + " of " + batchJobs.length + " वीडियो render queue में भेजे गए।";
+    setMessage(failures.length ? summary + " समस्याएँ: " + failures.join(" | ") :
+      summary + " Render worker वीडियो तैयार करेगा। वीडियो आपकी review/approval queue में रहेंगे; Buffer पर कुछ publish नहीं होगा।",
+      failures.length > 0);
+    await loadJobs();
+  }
+
   document.getElementById("briefForm").addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -2923,8 +2972,9 @@
         if (!response.ok) throw new Error(result.error || "Bulk briefs could not be saved.");
         formElement.reset();
         updateCreationMode();
-        setMessage(result.count + " video briefs queue में add हो गए। अब हर project को अलग-अलग review और approve करें।");
+        setMessage(result.count + " video briefs बन गए। Automatic production शुरू हो रही है…");
         await loadJobs();
+        await runBulkAutomaticProduction(result.jobs || []);
       } catch (error) {
         setMessage(error.message || "Something went wrong.", true);
       }
