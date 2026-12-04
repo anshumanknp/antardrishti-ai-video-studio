@@ -649,6 +649,8 @@ async function fetchBufferPostsForOrganization(organization, channelIds, startDa
           channelId
           channelService
           externalLink
+          metrics { type name value unit }
+          metricsUpdatedAt
           error { message supportUrl }
         }
       }
@@ -1680,38 +1682,105 @@ app.get("/api/jobs/:id/render-status", (req, res) => {
 
 const PERFORMANCE_FILE = path.join(DATA_DIR, "reel-performance.json");
 
+function getBufferMetricMap(post) {
+  const map = {};
+  for (const metric of Array.isArray(post.metrics) ? post.metrics : []) {
+    const key = String(metric.type || "").trim();
+    const value = Number(metric.value);
+    if (key && Number.isFinite(value)) map[key] = value;
+  }
+  return map;
+}
+
+function buildBufferPerformanceSummary(entries) {
+  const sum = key => entries.reduce((total, item) => total + (Number.isFinite(Number(item[key])) ? Number(item[key]) : 0), 0);
+  return {
+    reelCount: entries.length,
+    totals: {
+      views: sum("views"),
+      reach: sum("reach"),
+      reactions: sum("reactions"),
+      comments: sum("comments"),
+      shares: sum("shares"),
+      saves: sum("saves")
+    },
+    metricsUpdatedAt: entries.map(item => item.metricsUpdatedAt).filter(Boolean).sort().at(-1) || null,
+    unavailableMetrics: ["3-second views", "average watch time", "hold rate", "WhatsApp enquiries"]
+  };
+}
+
+async function syncBufferReelPerformance() {
+  if (!BUFFER_API_KEY) {
+    const error = new Error("Buffer API key configured नहीं है।");
+    error.status = 503;
+    throw error;
+  }
+  const { organizations } = await fetchBufferOrganizationsAndChannels();
+  const startDate = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString();
+  const results = await Promise.all(organizations.map(async organization => {
+    const channelIds = (organization.channels || [])
+      .filter(channel => ["facebook", "instagram", "youtube"].includes(String(channel.service || "").toLowerCase()))
+      .map(channel => channel.id);
+    if (!channelIds.length) return { posts: [], pageCount: 0, hasMore: false };
+    return fetchBufferPostsForOrganization(organization, channelIds, startDate);
+  }));
+  const posts = results.flatMap(result => result.posts)
+    .filter(post => String(post.status || "").toLowerCase() === "sent");
+
+  const jobs = readJobs();
+  const tracked = new Map();
+  for (const job of jobs) {
+    for (const batch of Array.isArray(job.bufferQueueBatches) ? job.bufferQueueBatches : []) {
+      for (const item of Array.isArray(batch.items) ? batch.items : []) {
+        if (item.postId) tracked.set(String(item.postId), { job, item });
+      }
+    }
+    for (const item of Array.isArray(job.bufferQueuedPosts) ? job.bufferQueuedPosts : []) {
+      if (item.postId && !tracked.has(String(item.postId))) tracked.set(String(item.postId), { job, item });
+    }
+  }
+
+  const entries = [];
+  for (const post of posts) {
+    const match = tracked.get(String(post.id));
+    if (!match) continue;
+    const metrics = getBufferMetricMap(post);
+    entries.push({
+      id: String(post.id),
+      jobId: match.job.id,
+      title: String(match.job.topic || post.text || "Published video").slice(0, 160),
+      platform: String(post.channelService || match.item.platform || "").toLowerCase(),
+      postedAt: post.sentAt || match.item.sentAt || match.item.dueAt || null,
+      externalLink: post.externalLink || null,
+      views: metrics.views ?? metrics.impressions ?? null,
+      reach: metrics.reach ?? null,
+      reactions: metrics.reactions ?? metrics.likes ?? null,
+      comments: metrics.comments ?? null,
+      shares: metrics.shares ?? null,
+      saves: metrics.saves ?? null,
+      engagementRate: metrics.engagementRate ?? null,
+      metricsUpdatedAt: post.metricsUpdatedAt || null,
+      metricsAvailable: Object.keys(metrics)
+    });
+  }
+  entries.sort((a, b) => String(b.postedAt || "").localeCompare(String(a.postedAt || "")));
+  writePerformanceEntries(PERFORMANCE_FILE, entries.slice(0, 500));
+  return { entries, summary: buildBufferPerformanceSummary(entries), syncedAt: new Date().toISOString(), source: "buffer", experimental: true };
+}
+
 app.get("/api/reel-performance", (_req, res) => {
   const entries = readPerformanceEntries(PERFORMANCE_FILE);
-  res.json({ entries, summary: buildPerformanceSummary(entries) });
+  res.json({ entries, summary: buildBufferPerformanceSummary(entries), syncedAt: null, source: "buffer" });
 });
 
-app.post("/api/reel-performance", (req, res) => {
-  const input = req.body || {};
-  const errors = validatePerformanceEntry(input);
-  if (errors.length) return res.status(400).json({ error: errors.join(" ") });
-  const entries = readPerformanceEntries(PERFORMANCE_FILE);
-  const numeric = key => input[key] === "" || input[key] === undefined || input[key] === null ? 0 : Number(input[key]);
-  const entry = {
-    id: randomUUID(),
-    title: input.title.trim().slice(0, 160),
-    platform: input.platform,
-    trafficType: input.trafficType,
-    postedAt: input.postedAt || new Date().toISOString().slice(0, 10),
-    views: numeric("views"),
-    reach: numeric("reach"),
-    threeSecondViews: numeric("threeSecondViews"),
-    averageWatchSeconds: numeric("averageWatchSeconds"),
-    holdRate: numeric("holdRate"),
-    saves: numeric("saves"),
-    shares: numeric("shares"),
-    comments: numeric("comments"),
-    whatsappEnquiries: numeric("whatsappEnquiries"),
-    hookNote: String(input.hookNote || "").trim().slice(0, 300),
-    createdAt: new Date().toISOString()
-  };
-  entries.unshift(entry);
-  writePerformanceEntries(PERFORMANCE_FILE, entries.slice(0, 500));
-  res.status(201).json({ entry, summary: buildPerformanceSummary(entries) });
+app.post("/api/reel-performance/sync", async (_req, res) => {
+  try {
+    const result = await syncBufferReelPerformance();
+    return res.json(result);
+  } catch (error) {
+    console.error("[reel-performance-sync] " + (error.message || "Unknown error"));
+    return res.status(error.status || 502).json({ error: error.message || "Buffer performance sync नहीं हो पाया।" });
+  }
 });
 
 app.get("/api/jobs", (_req, res) => {
