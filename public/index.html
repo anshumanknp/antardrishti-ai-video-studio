@@ -3108,7 +3108,10 @@
       deleteButton.textContent = "Deleting…";
       try {
         const response = await fetch("/api/jobs/" + encodeURIComponent(deleteId), { method: "DELETE" });
-        const result = await response.json();
+        const responseText = await response.text();
+        let result = {};
+        try { result = responseText ? JSON.parse(responseText) : {}; }
+        catch { throw new Error("Server ने JSON के बजाय HTML/error page लौटाया। Server restart करके फिर कोशिश करें।"); }
         if (!response.ok) throw new Error(result.error || "Video brief could not be deleted.");
         setMessage("Video brief delete कर दिया गया।");
         await loadJobs();
