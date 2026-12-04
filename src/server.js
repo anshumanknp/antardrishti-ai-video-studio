@@ -2099,70 +2099,68 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
     return res.json({ ok: true, job, sceneImages: savedImages, generatedImages: 0, visualPlan });
   }
 
+  const failedTargets = [];
   try {
     for (const target of pendingTargets) {
-      const scene = scenes[target.sceneIndex];
-      const visualDirection = String(scene.visual_direction || "").trim();
-      const originalShotType = String(scene.shot_type || "medium shot").trim();
-      const shotType = target.variantIndex === 0
-        ? originalShotType
-        : getAlternateShotType(originalShotType);
-      const cameraMovement = target.variantIndex === 0
-        ? String(scene.camera_movement || "gentle push-in").trim()
-        : "slow pan with a gentle push-in";
-      const dialogueContext = String(scene.dialogue || scene.subtitle || "").trim().slice(0, 500);
-      const imageType = getSceneImageType(scene);
-      const imageTypeSpec = getImageTypeSpec(imageType);
-      const variantDirection = target.variantIndex === 0
-        ? visualDirection || "Create a calm, reflective scene that matches the video topic."
-        : "Create a distinct complementary cutaway for this same scene. Keep the same subject, setting and story, but change camera angle and visual composition. Director's scene direction: " +
-          (visualDirection || "Create a calm, reflective scene that matches the video topic.");
-      const prompt = buildCloudflareScenePrompt({
-        topic: safeTopic,
-        dialogueContext,
-        visualDirection: variantDirection,
-        shotType,
-        cameraMovement,
-        imageType
-      });
-
-      const generated = await generateCloudflareSceneImage(prompt);
-      const extension = generated.mimeType.includes("jpeg") || generated.mimeType.includes("jpg")
-        ? "jpg" : generated.mimeType.includes("webp") ? "webp" : "png";
-      const fileName = job.id + "-scene-" + (target.sceneIndex + 1) +
-        "-variant-" + (target.variantIndex + 1) + "." + extension;
-      fs.writeFileSync(path.join(OUTPUT_DIR, fileName), generated.buffer);
-      const item = {
-        sceneIndex: target.sceneIndex,
-        variantIndex: target.variantIndex,
-        shotType,
-        cameraMovement,
-        imageType,
-        imageTypeLabel: imageTypeSpec.label,
-        url: "/outputs/" + fileName,
-        mimeType: generated.mimeType,
-        model: CLOUDFLARE_IMAGE_MODEL,
-        generatedAt: new Date().toISOString()
-      };
-      const priorIndex = savedImages.findIndex(image =>
-        Number(image.sceneIndex) === target.sceneIndex &&
-        Number(image.variantIndex) === target.variantIndex
-      );
-      if (priorIndex >= 0) {
-        const previousFile = path.basename(String(savedImages[priorIndex].url || ""));
-        if (previousFile && previousFile !== fileName && previousFile.startsWith(job.id + "-scene-")) {
-          fs.rmSync(path.join(OUTPUT_DIR, previousFile), { force: true });
+      try {
+        const scene = scenes[target.sceneIndex];
+        const visualDirection = String(scene.visual_direction || "").trim();
+        const originalShotType = String(scene.shot_type || "medium shot").trim();
+        const shotType = target.variantIndex === 0
+          ? originalShotType
+          : getAlternateShotType(originalShotType);
+        const cameraMovement = target.variantIndex === 0
+          ? String(scene.camera_movement || "gentle push-in").trim()
+          : "slow pan with a gentle push-in";
+        const dialogueContext = String(scene.dialogue || scene.subtitle || "").trim().slice(0, 500);
+        const imageType = getSceneImageType(scene);
+        const imageTypeSpec = getImageTypeSpec(imageType);
+        const variantDirection = target.variantIndex === 0
+          ? visualDirection || "Create a calm, reflective scene that matches the video topic."
+          : "Create a distinct complementary cutaway for this same scene. Keep the same subject, setting and story, but change camera angle and visual composition. Director's scene direction: " +
+            (visualDirection || "Create a calm, reflective scene that matches the video topic.");
+        const prompt = buildCloudflareScenePrompt({
+          topic: safeTopic, dialogueContext, visualDirection: variantDirection, shotType, cameraMovement, imageType
+        });
+        const generated = await generateCloudflareSceneImage(prompt);
+        const extension = generated.mimeType.includes("jpeg") || generated.mimeType.includes("jpg")
+          ? "jpg" : generated.mimeType.includes("webp") ? "webp" : "png";
+        const fileName = job.id + "-scene-" + (target.sceneIndex + 1) +
+          "-variant-" + (target.variantIndex + 1) + "." + extension;
+        fs.writeFileSync(path.join(OUTPUT_DIR, fileName), generated.buffer);
+        const item = {
+          sceneIndex: target.sceneIndex, variantIndex: target.variantIndex, shotType, cameraMovement,
+          imageType, imageTypeLabel: imageTypeSpec.label, url: "/outputs/" + fileName,
+          mimeType: generated.mimeType, model: CLOUDFLARE_IMAGE_MODEL, generatedAt: new Date().toISOString()
+        };
+        const priorIndex = savedImages.findIndex(image =>
+          Number(image.sceneIndex) === target.sceneIndex && Number(image.variantIndex) === target.variantIndex
+        );
+        if (priorIndex >= 0) {
+          const previousFile = path.basename(String(savedImages[priorIndex].url || ""));
+          if (previousFile && previousFile !== fileName && previousFile.startsWith(job.id + "-scene-")) {
+            fs.rmSync(path.join(OUTPUT_DIR, previousFile), { force: true });
+          }
+          savedImages[priorIndex] = item;
+        } else {
+          savedImages.push(item);
         }
-        savedImages[priorIndex] = item;
-      } else {
-        savedImages.push(item);
+        results.push(item);
+        job.sceneImages = savedImages;
+        removeSavedRenderedVideo(job);
+        resetBufferApprovalIfContentChanged(job, { invalidateRenderedVideo: true });
+        job.updatedAt = new Date().toISOString();
+        writeJobs(jobs);
+      } catch (error) {
+        failedTargets.push({
+          sceneIndex: target.sceneIndex,
+          variantIndex: target.variantIndex,
+          error: String(error?.message || "AI image generation failed.").slice(0, 500),
+          cloudflareErrorCode: error.cloudflareErrorCode || null,
+          retryAfterSeconds: error.retryAfterSeconds ?? null,
+          cfRay: error.cfRay || null
+        });
       }
-      job.sceneImages = savedImages;
-      removeSavedRenderedVideo(job);
-      resetBufferApprovalIfContentChanged(job, { invalidateRenderedVideo: true });
-      job.updatedAt = new Date().toISOString();
-      writeJobs(jobs);
-      results.push(item);
     }
 
     job.sceneImages = savedImages.sort((a, b) =>
@@ -2170,12 +2168,14 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
     );
     job.updatedAt = new Date().toISOString();
     writeJobs(jobs);
+    const complete = allTargets.every(target => job.sceneImages.some(image =>
+      Number(image.sceneIndex) === target.sceneIndex &&
+      Number(image.variantIndex ?? 0) === target.variantIndex &&
+      image.url && fs.existsSync(path.join(OUTPUT_DIR, path.basename(image.url)))
+    ));
     res.json({
-      ok: true,
-      job,
-      sceneImages: job.sceneImages,
-      generatedImages: results.length,
-      visualPlan
+      ok: true, job, sceneImages: job.sceneImages, generatedImages: results.length,
+      failedTargets, complete, visualPlan
     });
   } catch (error) {
     job.sceneImages = savedImages;
@@ -2184,12 +2184,11 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
     res.status(error.status || 502).json({
       error: error.message || "AI scene images generate नहीं हो पाईं।",
       generatedImages: results.length,
+      failedTargets,
       cloudflareErrorCode: error.cloudflareErrorCode || null,
       retryAfterSeconds: error.retryAfterSeconds ?? null,
       cfRay: error.cfRay || null,
-      job,
-      sceneImages: savedImages,
-      visualPlan
+      job, sceneImages: savedImages, visualPlan
     });
   }
 });
