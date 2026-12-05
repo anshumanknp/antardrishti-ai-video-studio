@@ -44,6 +44,7 @@ const PORT = Number(process.env.PORT || 3460);
 const DATA_DIR = path.join(__dirname, "..", "data");
 const OUTPUT_DIR = path.join(__dirname, "..", "outputs");
 const JOBS_FILE = path.join(DATA_DIR, "jobs.json");
+const BUFFER_AUTO_REFILL_FILE = path.join(DATA_DIR, "buffer-auto-refill.json");
 const RENDER_QUEUE_FILE = path.join(DATA_DIR, "render-queue.json");
 const FFMPEG_PATH = process.env.FFMPEG_PATH || "ffmpeg";
 const ANTARDRISHTI_FONT_FILE = process.env.ANTARDRISHTI_FONT_FILE || "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf";
@@ -115,6 +116,22 @@ app.use("/api", authSecurity.apiMiddleware);
 app.use("/outputs", authSecurity.outputsMiddleware, express.static(OUTPUT_DIR));
 
 function readJobs() { return readJobStore(JOBS_FILE); }
+function readBufferAutoRefillSettings() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(BUFFER_AUTO_REFILL_FILE, "utf8"));
+    return {
+      enabled: saved.enabled === true,
+      lastRunAt: saved.lastRunAt || null,
+      lastRunStatus: saved.lastRunStatus || "idle",
+      lastRunMessage: saved.lastRunMessage || ""
+    };
+  } catch {
+    return { enabled: false, lastRunAt: null, lastRunStatus: "idle", lastRunMessage: "" };
+  }
+}
+function writeBufferAutoRefillSettings(settings) {
+  fs.writeFileSync(BUFFER_AUTO_REFILL_FILE, JSON.stringify(settings, null, 2) + "\\n", "utf8");
+}
 function writeJobs(jobs) { return writeJobStore(JOBS_FILE, jobs); }
 function removeSavedRenderedVideo(job) {
   if (!job?.renderedVideoFile) return;
@@ -809,6 +826,22 @@ function buildPublishingTrackerSnapshot(jobs, bufferPosts, channels, syncInfo) {
   };
 }
 
+
+app.get("/api/buffer/auto-refill", (_req, res) => {
+  res.json(readBufferAutoRefillSettings());
+});
+
+app.put("/api/buffer/auto-refill", (req, res) => {
+  if (typeof req.body?.enabled !== "boolean") {
+    return res.status(400).json({ error: "enabled must be true or false." });
+  }
+  const current = readBufferAutoRefillSettings();
+  const next = { ...current, enabled: req.body.enabled, lastRunMessage: req.body.enabled
+    ? "Auto-Refill enabled. It checks once per 24 hours."
+    : "Auto-Refill is paused. Existing Buffer posts are unchanged." };
+  writeBufferAutoRefillSettings(next);
+  res.json(next);
+});
 
 app.get("/api/buffer/publishing-tracker", async (_req, res) => {
   if (!BUFFER_API_KEY) {
@@ -2763,6 +2796,136 @@ async function syncPublishedBufferStatuses() {
   }
   if (changed) writeJobs(jobs);
 }
+
+let bufferAutoRefillRunning = false;
+
+async function runBufferAutoRefill() {
+  const settings = readBufferAutoRefillSettings();
+  if (!settings.enabled || !BUFFER_API_KEY || bufferAutoRefillRunning) return;
+  if (settings.lastRunAt && Date.now() - Date.parse(settings.lastRunAt) < 24 * 60 * 60 * 1000) return;
+  bufferAutoRefillRunning = true;
+  const startedAt = new Date().toISOString();
+  let queuedCount = 0;
+  const failures = [];
+  try {
+    const bufferData = await fetchBufferOrganizationsAndChannels();
+    const channels = bufferData.organizations.flatMap(organization =>
+      (organization.channels || []).map(channel => ({ ...channel, organizationId: organization.id }))
+    ).filter(channel => ["facebook", "instagram", "youtube"].includes(String(channel.service || "").toLowerCase()) &&
+      !channel.isDisconnected && !channel.isQueuePaused);
+    const jobs = readJobs();
+    const organizations = new Map(bufferData.organizations.map(item => [item.id, item]));
+    const postsByOrganization = new Map();
+    const startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+    for (const channel of channels) {
+      const organization = organizations.get(channel.organizationId);
+      if (!postsByOrganization.has(organization.id)) {
+        const lookup = await fetchBufferPostsForOrganization(organization, (organization.channels || []).map(item => item.id), startDate);
+        if (lookup.hasMore) throw new Error("Buffer history is incomplete; Auto-Refill paused to prevent duplicate posts.");
+        postsByOrganization.set(organization.id, lookup.posts);
+      }
+    }
+
+    for (const channel of channels) {
+      const existingPosts = postsByOrganization.get(channel.organizationId) || [];
+      const currentJobs = readJobs();
+      const candidate = currentJobs.find(job => {
+        if (!["approved", "exported"].includes(String(job.status || "").toLowerCase())) return false;
+        const url = job.bufferVideoUrl;
+        if (!url || !job.platformCopy) return false;
+        return !findExistingBufferQueuePost(job, { channelId: channel.id, videoUrl: url });
+      });
+      if (!candidate) continue;
+
+      try {
+        const videoFingerprint = assertBufferPublishAllowed(candidate, {
+          channelId: channel.id,
+          videoUrl: candidate.bufferVideoUrl
+        });
+        const schedule = findNextAvailableChannelSchedule({
+          channelId: channel.id,
+          timeZone: channel.timezone || "Asia/Kolkata",
+          bufferPosts: existingPosts,
+          jobs: currentJobs,
+          now: new Date().toISOString(),
+          preferredHour: 10,
+          preferredMinute: 0
+        });
+        const input = buildBufferVideoPostInput({
+          channel,
+          videoUrl: candidate.bufferVideoUrl,
+          platformCopy: candidate.platformCopy,
+          isAiGenerated: true,
+          scheduledAt: schedule.dueAt,
+          videoTitle: candidate.scriptData?.title || candidate.topic
+        });
+        const mutation = `mutation AutoRefillCreatePost($input: CreatePostInput!) {
+          createPost(input: $input) {
+            ... on PostActionSuccess { post { id text dueAt status channelId } }
+            ... on MutationError { message }
+          }
+        }`;
+        const result = await callBufferApi(mutation, { input });
+        const action = result.createPost;
+        if (action?.message) throw new Error(action.message);
+        if (!action?.post?.id) throw new Error("Buffer did not return a post ID.");
+        const freshJobs = readJobs();
+        const freshCandidate = freshJobs.find(job => job.id === candidate.id);
+        if (!freshCandidate) throw new Error("Video job disappeared before Auto-Refill could save its Buffer record.");
+        const confirmedDueAt = action.post.dueAt || schedule.dueAt;
+        const record = recordBufferQueuePost(freshCandidate, {
+          videoFingerprint,
+          postId: action.post.id,
+          channelId: channel.id,
+          channelName: channel.name,
+          platform: channel.service,
+          dueAt: confirmedDueAt,
+          dailyLimitDate: confirmedDueAt
+        });
+        record.scheduleMode = "auto_refill";
+        freshCandidate.bufferVideoUrl = candidate.bufferVideoUrl;
+        freshCandidate.status = "exported";
+        freshCandidate.bufferExportedAt = freshCandidate.bufferExportedAt || new Date().toISOString();
+        freshCandidate.updatedAt = new Date().toISOString();
+        writeJobs(freshJobs);
+        existingPosts.push({
+          id: action.post.id, channelId: channel.id,
+          status: action.post.status || "scheduled", dueAt: confirmedDueAt
+        });
+        queuedCount += 1;
+      } catch (error) {
+        failures.push(channel.name + ": " + (error.message || "queue failed"));
+      }
+    }
+
+    const finishedAt = new Date().toISOString();
+    const latest = readBufferAutoRefillSettings();
+    writeBufferAutoRefillSettings({
+      ...latest,
+      lastRunAt: queuedCount ? finishedAt : latest.lastRunAt,
+      lastRunStatus: failures.length ? (queuedCount ? "partial" : "failed") : (queuedCount ? "completed" : "no_eligible_video"),
+      lastRunMessage: queuedCount + " post(s) queued" + (failures.length ? "; " + failures.join(" | ").slice(0, 700) : failures.length === 0 ? ". No errors." : "")
+    });
+    if (queuedCount) console.info("[buffer-auto-refill] queued=" + queuedCount);
+  } catch (error) {
+    const latest = readBufferAutoRefillSettings();
+    writeBufferAutoRefillSettings({
+      ...latest,
+      lastRunStatus: "failed",
+      lastRunMessage: String(error.message || "Auto-Refill failed.").slice(0, 800)
+    });
+    console.error("[buffer-auto-refill] " + (error.message || "Unknown error"));
+  } finally {
+    bufferAutoRefillRunning = false;
+  }
+}
+
+const bufferAutoRefillInterval = setInterval(() => {
+  runBufferAutoRefill().catch(error => console.error("[buffer-auto-refill] " + (error?.message || "Unknown error")));
+}, 15 * 60 * 1000);
+bufferAutoRefillInterval.unref?.();
+runBufferAutoRefill().catch(error => console.error("[buffer-auto-refill] " + (error?.message || "Unknown error")));
 
 const renderWorkerInterval = setInterval(() => {
   processNextRenderTask().catch(error => console.error("[server-render-worker] " + (error?.message || "Unknown error")));
