@@ -59,6 +59,21 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
 
   <div class="notice" id="notice"></div>
 
+  <section class="panel" aria-labelledby="autoRefillTitle">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <div>
+        <h2 id="autoRefillTitle">Auto-Refill</h2>
+        <p class="help" style="margin:5px 0 0">Approved videos से Facebook, Instagram और YouTube के खाली daily slots भरें। Buffer की पूरी schedule sync न हो तो refill रुक जाएगा।</p>
+        <p class="help" id="autoRefillStatus" aria-live="polite" style="margin:7px 0 0">Auto-Refill बंद है।</p>
+      </div>
+      <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer">
+        <input id="autoRefillToggle" type="checkbox" style="width:20px;height:20px;accent-color:var(--green)">
+        Enable Auto-Refill
+      </label>
+    </div>
+    <p class="help" style="margin:10px 0 0">यह सुविधा default रूप से बंद है। ON करने पर अधिकतम एक बार प्रति 24 घंटे प्रत्येक connected supported channel के लिए एक approved video queue होगा। मौजूदा Buffer posts edit या delete नहीं होंगी।</p>
+  </section>
+
   <section class="cards" aria-label="आज की publishing स्थिति">
     <article class="card"><div class="num" id="todayPostCount">—</div><div class="label">आज की Scheduled / Published posts</div></article>
     <article class="card"><div class="num" id="todayEmptySlots">—</div><div class="label">आज के खाली slots (प्रति channel 1 post)</div></article>
@@ -139,6 +154,39 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
   var selectedCalendarDate="";
   var syncBtn=document.getElementById("syncBtn");
   var notice=document.getElementById("notice");
+  var autoRefillToggle=document.getElementById("autoRefillToggle");
+  var autoRefillStatus=document.getElementById("autoRefillStatus");
+
+  async function loadAutoRefillSettings(){
+    try{
+      var response=await fetch("/api/buffer/auto-refill",{cache:"no-store"});
+      var settings=await response.json();
+      if(!response.ok)throw new Error(settings.error||"Auto-Refill settings load नहीं हुईं।");
+      autoRefillToggle.checked=settings.enabled===true;
+      autoRefillStatus.textContent=(settings.enabled?"ON":"OFF")+" · "+(settings.lastRunMessage||"अभी कोई run नहीं हुआ।");
+    }catch(error){
+      autoRefillToggle.checked=false;
+      autoRefillToggle.disabled=true;
+      autoRefillStatus.textContent=error.message||"Auto-Refill settings unavailable.";
+    }
+  }
+  autoRefillToggle.addEventListener("change",async function(){
+    var requested=autoRefillToggle.checked;
+    autoRefillToggle.disabled=true;
+    try{
+      var response=await fetch("/api/buffer/auto-refill",{
+        method:"PUT",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({enabled:requested})
+      });
+      var result=await response.json().catch(function(){return {};});
+      if(!response.ok)throw new Error(result.error||"Auto-Refill setting save नहीं हुई।");
+      autoRefillStatus.textContent=(result.enabled?"ON":"OFF")+" · "+(result.lastRunMessage||"Settings saved.");
+      showNotice(result.enabled?"Auto-Refill चालू है। अगला check server worker करेगा।":"Auto-Refill बंद है। Existing Buffer posts unchanged हैं।",false);
+    }catch(error){
+      autoRefillToggle.checked=!requested;
+      showNotice(error.message||"Auto-Refill setting save नहीं हुई।",true);
+    }finally{autoRefillToggle.disabled=false;}
+  });
 
   function escapeHtml(value){
     return String(value==null?"":value).replace(/[&<>"']/g,function(char){
@@ -505,6 +553,7 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
   document.getElementById("recordsBody").addEventListener("click",handlePostAction);
   syncBtn.addEventListener("click",sync);
   renderCalendar();
+  loadAutoRefillSettings();
   sync();
 })();
 </script>
