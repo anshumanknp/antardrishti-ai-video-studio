@@ -1062,6 +1062,34 @@ app.get("/api/buffer/status", async (_req, res) => {
   }
 });
 
+
+app.post("/api/monitoring/check", async (_req, res) => {
+  if (!BUFFER_API_KEY) {
+    return res.status(503).json({ ok: false, connected: false, message: "BUFFER_API_KEY local .env में configure नहीं है।" });
+  }
+  try {
+    const data = await fetchBufferOrganizationsAndChannels();
+    const channels = (data.organizations || []).flatMap(item => item.channels || []);
+    return res.json({ ok: true, connected: true, channelCount: channels.length, message: "Buffer connected · " + channels.length + " channel(s) found" });
+  } catch (error) {
+    return res.status(error.status || 502).json({ ok: false, connected: false, message: error.message || "Buffer connection check failed" });
+  }
+});
+
+app.post("/api/monitoring/test-email", async (_req, res) => {
+  try {
+    const result = await sendAutoRefillEmail({
+      subject: "[Antardrishti] Test email",
+      text: "This is a test email from Antardrishti AI Video Studio.\nTime: " + new Date().toISOString(),
+      to: process.env.EMAIL_TO || "anshumanknp@gmail.com"
+    });
+    if (!result.sent) return res.status(503).json({ ok: false, error: result.reason || "Email is not configured." });
+    return res.json({ ok: true, message: "Test email sent to " + (process.env.EMAIL_TO || "anshumanknp@gmail.com") + ".", id: result.id || null });
+  } catch (error) {
+    return res.status(502).json({ ok: false, error: error.message || "Test email failed." });
+  }
+});
+
 app.post("/api/jobs/:id/generate-social-copy", async (req, res) => {
   const { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });
