@@ -840,16 +840,24 @@ app.get("/api/buffer/auto-refill", (_req, res) => {
   res.json({ ...readBufferAutoRefillSettings(), emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM) });
 });
 
-app.put("/api/buffer/auto-refill", (req, res) => {
+app.put("/api/buffer/auto-refill", async (req, res) => {
   if (typeof req.body?.enabled !== "boolean") {
     return res.status(400).json({ error: "enabled must be true or false." });
   }
   const current = readBufferAutoRefillSettings();
   const next = { ...current, enabled: req.body.enabled, lastRunMessage: req.body.enabled
-    ? "Auto-Refill enabled. It checks once daily; use Refill Now for an immediate check."
+    ? "Auto-Refill enabled. Starting the initial refill now."
     : "Auto-Refill is paused. Existing Buffer posts are unchanged." };
   writeBufferAutoRefillSettings(next);
-  res.json({ ...next, emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM) });
+  if (req.body.enabled) {
+    const result = await runBufferAutoRefill({ force: true });
+    return res.status(result.ok === false && !result.skipped ? 502 : 200).json({
+      ...readBufferAutoRefillSettings(),
+      ...result,
+      emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM)
+    });
+  }
+  return res.json({ ...next, emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM) });
 });
 
 app.post("/api/buffer/auto-refill/run", async (_req, res) => {
