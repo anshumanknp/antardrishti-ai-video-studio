@@ -130,7 +130,7 @@ function readBufferAutoRefillSettings() {
   }
 }
 function writeBufferAutoRefillSettings(settings) {
-  fs.writeFileSync(BUFFER_AUTO_REFILL_FILE, JSON.stringify(settings, null, 2) + "\\n", "utf8");
+  fs.writeFileSync(BUFFER_AUTO_REFILL_FILE, JSON.stringify(settings, null, 2) + "\n", "utf8");
 }
 function writeJobs(jobs) { return writeJobStore(JOBS_FILE, jobs); }
 function removeSavedRenderedVideo(job) {
