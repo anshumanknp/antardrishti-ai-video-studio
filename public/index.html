@@ -357,6 +357,22 @@
         </article>
       </div>
 
+      <section class="panel" id="bufferDashboardPanel" style="margin:18px 0">
+        <div class="panel-heading">
+          <div><h2>Buffer Publishing · Live status</h2><div class="panel-kicker" id="bufferDashboardSync">Buffer से वास्तविक scheduled posts पढ़े जा रहे हैं…</div></div>
+          <button class="secondary-btn" id="refreshBufferDashboardBtn" type="button">↻ Refresh Buffer</button>
+        </div>
+        <div class="stats" style="grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0">
+          <article class="stat-card"><div class="stat-top">Scheduled in Buffer</div><div class="stat-value" id="bufferScheduledCount">—</div><div class="stat-foot">Buffer का live count</div></article>
+          <article class="stat-card"><div class="stat-top">Published today</div><div class="stat-value" id="bufferPublishedToday">—</div><div class="stat-foot">Buffer sent status</div></article>
+          <article class="stat-card"><div class="stat-top">Publishing errors</div><div class="stat-value" id="bufferErrorCount">—</div><div class="stat-foot">Buffer error status</div></article>
+          <article class="stat-card"><div class="stat-top">Connected channels</div><div class="stat-value" id="bufferChannelCount">—</div><div class="stat-foot">Buffer accounts/channels</div></article>
+        </div>
+        <div class="panel-kicker" style="margin:10px 0">Upcoming posts already scheduled in Buffer</div>
+        <div class="table-wrap"><table><thead><tr><th>Scheduled date</th><th>Channel</th><th>Post</th><th>Status</th><th>Source</th></tr></thead><tbody id="bufferUpcomingRows"><tr><td colspan="5">Buffer sync pending…</td></tr></tbody></table></div>
+        <p class="panel-kicker" id="bufferDashboardMessage" style="margin:10px 0 0">Dashboard publishing numbers will use Buffer as the source of truth.</p>
+      </section>
+
       <div class="overview-grid">
         <section class="panel">
           <div class="panel-heading">
@@ -865,6 +881,55 @@
           <td><button class="delete-job" type="button">Delete</button></td>
         </tr>`;
     }).join("");
+  }
+
+  let bufferDashboardRefreshBusy = false;
+  function bufferDashboardDate(value) {
+    if (!value) return "—";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("en-IN", {day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}).format(date);
+  }
+  function escapeBufferDashboard(value) {
+    return String(value || "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;',"'":"&#39;"}[char]));
+  }
+  async function loadBufferDashboard() {
+    if (bufferDashboardRefreshBusy) return;
+    bufferDashboardRefreshBusy = true;
+    const syncLabel = document.getElementById("bufferDashboardSync");
+    const message = document.getElementById("bufferDashboardMessage");
+    try {
+      const response = await fetch("/api/buffer/publishing-tracker", {cache:"no-store",signal:AbortSignal.timeout(180000)});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Buffer data sync failed.");
+      const posts = Array.isArray(data.posts) ? data.posts : [];
+      const scheduled = posts.filter(post => String(post.status || "").toLowerCase() === "scheduled")
+        .sort((a,b) => new Date(a.dueAt || 0) - new Date(b.dueAt || 0));
+      const sentToday = posts.filter(post => {
+        if (!["sent","published"].includes(String(post.status || "").toLowerCase())) return false;
+        const sentAt = new Date(post.sentAt || post.updatedAt || post.createdAt);
+        const now = new Date();
+        return !Number.isNaN(sentAt.getTime()) && sentAt.getFullYear()===now.getFullYear() && sentAt.getMonth()===now.getMonth() && sentAt.getDate()===now.getDate();
+      }).length;
+      const errors = posts.filter(post => ["error","failed"].includes(String(post.status || "").toLowerCase()));
+      document.getElementById("bufferScheduledCount").textContent = scheduled.length;
+      document.getElementById("bufferPublishedToday").textContent = sentToday;
+      document.getElementById("bufferErrorCount").textContent = errors.length;
+      document.getElementById("bufferChannelCount").textContent = (data.channels || []).length;
+      const rows = scheduled.slice(0,12).map(post => {
+        const channel = post.channelName || post.channelService || "Buffer channel";
+        const text = String(post.text || post.topic || "Scheduled post").replace(/\s+/g," ").slice(0,150);
+        return '<tr><td>'+escapeBufferDashboard(bufferDashboardDate(post.dueAt))+'</td><td>'+escapeBufferDashboard(channel)+'</td><td>'+escapeBufferDashboard(text)+'</td><td>Scheduled</td><td>'+(post.isStudioTracked ? "Antardrishti" : "Buffer")+'</td></tr>';
+      }).join("");
+      document.getElementById("bufferUpcomingRows").innerHTML = rows || '<tr><td colspan="5">Buffer में अभी कोई scheduled post नहीं मिली।</td></tr>';
+      syncLabel.textContent = "Last Buffer sync: " + bufferDashboardDate(data.syncedAt) + " · " + posts.length + " Buffer record(s)";
+      message.textContent = data.hasMore ? "Buffer ने और records उपलब्ध बताए हैं; इस sync में अधिकतम records की सीमा तक data आया है।" : "Counts and upcoming schedule are read directly from Buffer. Studio briefs are shown separately.";
+    } catch (error) {
+      syncLabel.textContent = "Buffer sync failed";
+      message.textContent = error.message || "Buffer dashboard data load नहीं हो पाया।";
+      document.getElementById("bufferUpcomingRows").innerHTML = '<tr><td colspan="5">'+escapeBufferDashboard(error.message || "Buffer sync failed")+'</td></tr>';
+    } finally {
+      bufferDashboardRefreshBusy = false;
+    }
   }
 
   async function loadJobs() {
@@ -3159,6 +3224,10 @@
 
   refreshImageGenerationStatus();
   loadBrandLogo();
+  loadBufferDashboard();
+  document.getElementById("refreshBufferDashboardBtn").addEventListener("click", loadBufferDashboard);
+  window.setInterval(loadBufferDashboard, 60000);
+
   loadJobs().catch(error => {
     jobsBody.innerHTML = "";
     emptyState.hidden = false;
