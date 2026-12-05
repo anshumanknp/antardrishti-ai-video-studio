@@ -269,6 +269,8 @@
       <div class="top-actions">
         <span class="connection"><span class="dot"></span>Local workspace</span>
         <a class="primary-btn" href="#create">＋ New video brief</a>
+        <button class="secondary-btn" id="runBufferCheckBtn" type="button">Check Buffer now</button>
+        <button class="secondary-btn" id="testEmailBtn" type="button">Test email</button>
       </div>
     </header>
 
@@ -2245,6 +2247,30 @@
     month: "long", year: "numeric"
   }).format(new Date()).toUpperCase() + " PLAN";
 
+  document.getElementById("runBufferCheckBtn")?.addEventListener("click", async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    button.textContent = "Checking…";
+    try {
+      const response = await fetch("/api/monitoring/check", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Buffer check failed.");
+      setMessage("Buffer connected. " + result.organizations + " organization(s), " + result.channels + " channel(s).");
+    } catch (error) { setMessage(error.message || "Buffer check failed.", true); }
+    finally { button.disabled = false; button.textContent = "Check Buffer now"; }
+  });
+  document.getElementById("testEmailBtn")?.addEventListener("click", async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    button.textContent = "Sending…";
+    try {
+      const response = await fetch("/api/monitoring/test-email", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Test email failed.");
+      setMessage("Test email sent to " + (result.emailRecipient || "configured recipient") + ".");
+    } catch (error) { setMessage(error.message || "Test email failed.", true); }
+    finally { button.disabled = false; button.textContent = "Test email"; }
+  });
   refreshImageGenerationStatus();
   loadBrandLogo();
   loadJobs().catch(error => {
