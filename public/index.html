@@ -316,6 +316,8 @@
     <header class="topbar">
       <div class="crumb">Workspace&nbsp; / &nbsp;Dashboard</div>
       <div class="top-actions">
+        <button class="secondary-btn" id="checkBufferNowBtn" type="button">Check Buffer now</button>
+        <button class="secondary-btn" id="testEmailBtn" type="button">Test email</button>
         <span class="connection"><span class="dot"></span>Local workspace</span>
         <a class="secondary-btn" href="/publishing.html">Publishing Centre</a>
         <a class="primary-btn" href="#create">＋ New video brief</a>
@@ -723,6 +725,44 @@
   const emptyState = document.getElementById("emptyState");
   const messageEl = document.getElementById("message");
   const searchInput = document.getElementById("searchInput");
+
+  document.getElementById("checkBufferNowBtn")?.addEventListener("click", async () => {
+    const button = document.getElementById("checkBufferNowBtn");
+    button.disabled = true;
+    const previous = button.textContent;
+    button.textContent = "Checking...";
+    try {
+      const response = await fetch("/api/monitoring/check", { method: "POST" });
+      const result = await response.json();
+      messageEl.textContent = result.message || result.error || "Buffer check complete.";
+      messageEl.style.color = result.ok ? "var(--green)" : "var(--red)";
+    } catch (error) {
+      messageEl.textContent = error.message || "Buffer check failed.";
+      messageEl.style.color = "var(--red)";
+    } finally {
+      button.disabled = false;
+      button.textContent = previous;
+    }
+  });
+
+  document.getElementById("testEmailBtn")?.addEventListener("click", async () => {
+    const button = document.getElementById("testEmailBtn");
+    button.disabled = true;
+    const previous = button.textContent;
+    button.textContent = "Sending...";
+    try {
+      const response = await fetch("/api/monitoring/test-email", { method: "POST" });
+      const result = await response.json();
+      messageEl.textContent = result.message || result.error || "Email test complete.";
+      messageEl.style.color = result.ok ? "var(--green)" : "var(--red)";
+    } catch (error) {
+      messageEl.textContent = error.message || "Email test failed.";
+      messageEl.style.color = "var(--red)";
+    } finally {
+      button.disabled = false;
+      button.textContent = previous;
+    }
+  });
   const filterStatus = document.getElementById("filterStatus");
   let jobs = [];
 
