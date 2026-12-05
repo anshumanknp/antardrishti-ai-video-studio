@@ -66,12 +66,16 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
         <p class="help" style="margin:5px 0 0">Approved videos से Facebook, Instagram और YouTube के खाली daily slots भरें। Buffer की पूरी schedule sync न हो तो refill रुक जाएगा।</p>
         <p class="help" id="autoRefillStatus" aria-live="polite" style="margin:7px 0 0">Auto-Refill बंद है।</p>
       </div>
-      <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer">
-        <input id="autoRefillToggle" type="checkbox" style="width:20px;height:20px;accent-color:var(--green)">
-        Enable Auto-Refill
-      </label>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer">
+          <input id="autoRefillToggle" type="checkbox" style="width:20px;height:20px;accent-color:var(--green)">
+          Enable Auto-Refill
+        </label>
+        <button class="btn primary" id="refillNowBtn" type="button">↻ Refill Now</button>
+      </div>
     </div>
-    <p class="help" style="margin:10px 0 0">यह सुविधा default रूप से बंद है। ON करने पर अधिकतम एक बार प्रति 24 घंटे प्रत्येक connected supported channel के लिए एक approved video queue होगा। मौजूदा Buffer posts edit या delete नहीं होंगी।</p>
+    <p class="help" style="margin:10px 0 0">Auto-Refill दिन में एक बार अपने आप check करेगा। Refill Now दबाकर तुरंत check कर सकते हैं। Approved backlog में से Buffer के खाली slots भरे जाएंगे; Buffer limit full होने पर बाकी posts waiting रहेंगी। Existing Buffer posts edit या delete नहीं होंगी।</p>
+    <p class="help" id="autoRefillEmailStatus" style="margin:7px 0 0">Email alerts configuration जाँची जा रही है…</p>
   </section>
 
   <section class="cards" aria-label="आज की publishing स्थिति">
@@ -156,6 +160,8 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
   var notice=document.getElementById("notice");
   var autoRefillToggle=document.getElementById("autoRefillToggle");
   var autoRefillStatus=document.getElementById("autoRefillStatus");
+  var refillNowBtn=document.getElementById("refillNowBtn");
+  var autoRefillEmailStatus=document.getElementById("autoRefillEmailStatus");
 
   async function loadAutoRefillSettings(){
     try{
@@ -163,11 +169,40 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
       var settings=await response.json();
       if(!response.ok)throw new Error(settings.error||"Auto-Refill settings load नहीं हुईं।");
       autoRefillToggle.checked=settings.enabled===true;
-      autoRefillStatus.textContent=(settings.enabled?"ON":"OFF")+" · "+(settings.lastRunMessage||"अभी कोई run नहीं हुआ।");
+      autoRefillStatus.textContent=(settings.enabled?"ON":"OFF")+" · "+(settings.lastRunStatus||"idle")+" · "+(settings.lastRunMessage||"अभी कोई run नहीं हुआ।");
+      autoRefillEmailStatus.textContent=settings.emailConfigured
+        ?"Email alerts configured: anshumanknp@gmail.com"+(settings.lastEmailAt?" · Last email: "+new Date(settings.lastEmailAt).toLocaleString():"")
+        :"Email alerts pending setup: .env में RESEND_API_KEY और EMAIL_FROM configure करें।";
+      if(settings.lastEmailError)autoRefillEmailStatus.textContent+=" · Email issue: "+settings.lastEmailError;
     }catch(error){
       autoRefillToggle.checked=false;
       autoRefillToggle.disabled=true;
       autoRefillStatus.textContent=error.message||"Auto-Refill settings unavailable.";
+    }
+  }
+
+  async function runAutoRefillNow(){
+    if(!autoRefillToggle.checked){
+      showNotice("पहले Enable Auto-Refill ON करें।",true);
+      return;
+    }
+    refillNowBtn.disabled=true;
+    refillNowBtn.textContent="Checking…";
+    try{
+      var response=await fetch("/api/buffer/auto-refill/run",{
+        method:"POST",headers:{"Content-Type":"application/json"},body:"{}",
+        signal:AbortSignal.timeout(180000)
+      });
+      var result=await response.json().catch(function(){return {};});
+      if(!response.ok)throw new Error(result.error||result.lastRunMessage||"Auto-Refill failed.");
+      showNotice(result.lastRunMessage||"Auto-Refill check complete.",result.ok===false);
+      await loadAutoRefillSettings();
+      await sync();
+    }catch(error){
+      showNotice(error.message||"Auto-Refill could not run.",true);
+    }finally{
+      refillNowBtn.disabled=false;
+      refillNowBtn.textContent="↻ Refill Now";
     }
   }
   autoRefillToggle.addEventListener("change",async function(){
@@ -552,6 +587,8 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
   });
   document.getElementById("recordsBody").addEventListener("click",handlePostAction);
   syncBtn.addEventListener("click",sync);
+  refillNowBtn.addEventListener("click",runAutoRefillNow);
+  window.setInterval(loadAutoRefillSettings,60000);
   renderCalendar();
   loadAutoRefillSettings();
   sync();
