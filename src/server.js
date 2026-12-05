@@ -2794,67 +2794,64 @@ async function syncPublishedBufferStatuses() {
   let changed = false;
   for (const job of jobs) {
     const batches = Array.isArray(job.bufferQueueBatches) ? job.bufferQueueBatches : [];
-    const latestBatch = batches.filter(batch => Array.isArray(batch.items) && batch.items.some(item => item.postId)).at(-1);
-    if (!latestBatch) continue;
-    for (const item of latestBatch.items) {
-      if (!item.postId || ["published", "sent"].includes(String(item.bufferStatus || "").toLowerCase())) continue;
+    const legacy = Array.isArray(job.bufferQueuedPosts) ? job.bufferQueuedPosts : [];
+    const records = new Map();
+    for (const batch of batches) {
+      for (const item of Array.isArray(batch.items) ? batch.items : []) {
+        if (item?.postId) records.set(String(item.postId), item);
+      }
+    }
+    for (const item of legacy) {
+      if (item?.postId && !records.has(String(item.postId))) records.set(String(item.postId), item);
+    }
+    for (const [postId, item] of records) {
       try {
-        const post = await fetchBufferPostById(item.postId);
+        const post = await fetchBufferPostById(postId);
         if (!post) continue;
-        const status = String(post.status || "").toLowerCase();
+        const status = String(post.status || item.bufferStatus || "").toLowerCase();
+        const syncedAt = new Date().toISOString();
         item.bufferStatus = status || item.bufferStatus;
-        item.lastSyncedAt = new Date().toISOString();
-        if (["published", "sent"].includes(status)) {
+        item.lastSyncedAt = syncedAt;
+        if (["sent", "published"].includes(status)) {
           item.attemptStatus = "published";
-          item.publishedAt = item.publishedAt || new Date().toISOString();
-        } else if (["failed", "error"].includes(status)) {
+          item.publishedAt = item.publishedAt || syncedAt;
+        } else if (["error", "failed"].includes(status)) {
           item.attemptStatus = "failed";
-          item.error = item.error || "Buffer post status: " + status;
+          item.error = item.error || post.error?.message || "Buffer post status: " + status;
         } else if (["scheduled", "pending"].includes(status)) {
           item.attemptStatus = "submitted";
         }
-        for (const history of Array.isArray(job.bufferQueuedPosts) ? job.bufferQueuedPosts : []) {
-          if (String(history.postId) === String(item.postId)) {
-            history.bufferStatus = status || history.bufferStatus;
-            history.lastSyncedAt = item.lastSyncedAt;
-            if (item.publishedAt) history.publishedAt = item.publishedAt;
-            if (item.attemptStatus === "failed") history.error = item.error;
-          }
-        }
         changed = true;
       } catch (error) {
-        console.warn("[buffer-status-sync] post=" + item.postId + ": " + (error?.message || "sync failed"));
+        console.warn("[buffer-status-sync] post=" + postId + ": " + (error?.message || "sync failed"));
       }
     }
-    const submittedItems = latestBatch.items.filter(item => item.postId);
-    const publishedItems = submittedItems.filter(item =>
-      ["published", "sent"].includes(String(item.bufferStatus || "").toLowerCase())
+    for (const batch of batches) {
+      const items = (Array.isArray(batch.items) ? batch.items : []).filter(item => item.postId);
+      if (!items.length) continue;
+      const published = items.filter(item => ["sent", "published"].includes(String(item.bufferStatus || "").toLowerCase()));
+      const failed = items.filter(item => ["error", "failed"].includes(String(item.bufferStatus || "").toLowerCase()));
+      const next = published.length === items.length ? "published"
+        : failed.length === items.length ? "failed"
+        : published.length || failed.length ? "partial" : "submitted";
+      if (batch.status !== next) {
+        batch.status = next;
+        changed = true;
+      }
+    }
+    const allItems = [...records.values()];
+    const allPublished = allItems.length > 0 && allItems.every(item =>
+      ["sent", "published"].includes(String(item.bufferStatus || "").toLowerCase())
     );
-    if (submittedItems.length && publishedItems.length) {
-      const allPublished = publishedItems.length === submittedItems.length;
-      const nextStatus = allPublished ? "published" : "partially_published";
-      if (job.status !== nextStatus) {
-        job.status = nextStatus;
-        if (allPublished) {
-          job.publishedAt = job.publishedAt || new Date().toISOString();
-        } else {
-          job.partiallyPublishedAt = job.partiallyPublishedAt || new Date().toISOString();
-        }
-        job.updatedAt = new Date().toISOString();
-        changed = true;
-      }
-      if (latestBatch.status !== nextStatus) {
-        latestBatch.status = nextStatus;
-        changed = true;
-      }
-      if (allPublished) {
-        latestBatch.publishedAt = latestBatch.publishedAt || new Date().toISOString();
-      }
+    if (allPublished && job.status !== "published") {
+      job.status = "published";
+      job.publishedAt = job.publishedAt || new Date().toISOString();
+      job.updatedAt = new Date().toISOString();
+      changed = true;
     }
   }
   if (changed) writeJobs(jobs);
 }
-
 let bufferAutoRefillRunning = false;
 
 function getIndiaCalendarDate(date = new Date()) {
