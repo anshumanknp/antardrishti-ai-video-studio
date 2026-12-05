@@ -22,6 +22,8 @@ A separate, local-first workspace for planning and tracking Antardrishti short-v
 - Hindi-first content settings
 - Mixed Presenter + Cinematic format option
 - Explicit human approval workflow status
+- Optional Buffer Auto-Refill for connected Facebook, Instagram and YouTube channels. It is OFF by default, uses only approved/exported jobs with a hosted public video URL and saved platform copy, and attempts at most one refill cycle per 24 hours.
+- Auto-Refill reads the existing Buffer schedule before assigning dates. Incomplete Buffer pagination stops the cycle; existing scheduled posts are never edited or deleted.
 
 ## Gemini-powered script, voice and slide workflow
 
