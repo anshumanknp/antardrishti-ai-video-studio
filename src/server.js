@@ -9,6 +9,7 @@ import { buildCloudflareScenePrompt } from "./image-prompt.js";
 import { getAlternateShotType, getVideoVisualPlan, getVisualImageTargets } from "./visual-plan.js";
 import { classifyCloudflareImageError } from "./cloudflare-errors.js";
 import { buildBufferVideoPostInput } from "./buffer-api.js";
+import { createEmailAlerts } from "./email-alerts.js";
 import { assertBufferPublishAllowed, recordBufferQueuePost, resetBufferApprovalIfContentChanged } from "./publishing-guard.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -48,6 +49,8 @@ const IMAGE_USAGE_FILE = path.join(DATA_DIR, "cloudflare-image-usage.json");
 const CLOUDFLARE_IMAGE_ENABLED = process.env.CLOUDFLARE_IMAGE_ENABLED === "true" &&
   Boolean(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN);
 const BUFFER_API_KEY = process.env.BUFFER_API_KEY || "";
+const emailAlerts = createEmailAlerts();
+const BUFFER_CHECK_STATE_FILE = path.join(DATA_DIR, "buffer-check-state.json");
 const FEMALE_TTS_VOICES = new Set(["Kore", "Aoede", "Leda", "Zephyr", "Gacrux"]);
 const MALE_TTS_VOICES = new Set(["Orus", "Puck", "Charon", "Algieba", "Sadaltager"]);
 const DEFAULT_FEMALE_VOICE = "Kore";
@@ -450,6 +453,94 @@ app.get("/api/buffer/status", async (_req, res) => {
   }
 });
 
+
+function readBufferCheckState() {
+  try { return JSON.parse(fs.readFileSync(BUFFER_CHECK_STATE_FILE, "utf8")); }
+  catch { return { lastDailyCheckDate: null, lastCheckAt: null, lastCheckStatus: "never", lastCheckMessage: "" }; }
+}
+function writeBufferCheckState(state) {
+  fs.writeFileSync(BUFFER_CHECK_STATE_FILE, JSON.stringify(state, null, 2) + "\n", "utf8");
+}
+function indiaDateKey() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(new Date());
+}
+async function runBufferConnectionCheck(source = "manual") {
+  const checkedAt = new Date().toISOString();
+  try {
+    const data = await fetchBufferOrganizationsAndChannels();
+    const channelCount = data.organizations.reduce((sum, item) => sum + item.channels.length, 0);
+    const state = {
+      ...readBufferCheckState(),
+      lastCheckAt: checkedAt,
+      lastCheckStatus: "ok",
+      lastCheckMessage: "Buffer connected; " + data.organizations.length + " organization(s), " + channelCount + " channel(s).",
+      ...(source === "daily" ? { lastDailyCheckDate: indiaDateKey() } : {})
+    };
+    writeBufferCheckState(state);
+    return { ok: true, source, checkedAt, organizations: data.organizations.length, channels: channelCount, state };
+  } catch (error) {
+    const state = {
+      ...readBufferCheckState(),
+      lastCheckAt: checkedAt,
+      lastCheckStatus: "failed",
+      lastCheckMessage: String(error.message || "Buffer check failed.").slice(0, 700),
+      ...(source === "daily" ? { lastDailyCheckDate: indiaDateKey() } : {})
+    };
+    writeBufferCheckState(state);
+    try {
+      await emailAlerts.send({
+        subject: "Antardrishti Studio: Buffer check failed",
+        text: "Buffer " + source + " check failed at " + checkedAt + " (IST).\n\nError: " + state.lastCheckMessage
+      });
+    } catch (mailError) {
+      console.error("[email-alert] " + (mailError.message || "Could not send Buffer failure alert."));
+    }
+    throw error;
+  }
+}
+function scheduleDailyBufferCheck() {
+  const now = new Date();
+  const indiaNow = new Date(now.getTime() + 330 * 60 * 1000);
+  const target = new Date(indiaNow);
+  target.setUTCHours(8, 0, 0, 0);
+  if (target <= indiaNow) target.setUTCDate(target.getUTCDate() + 1);
+  const delay = Math.max(1000, target.getTime() - indiaNow.getTime());
+  const timer = setTimeout(async () => {
+    if (readBufferCheckState().lastDailyCheckDate !== indiaDateKey()) {
+      try { await runBufferConnectionCheck("daily"); }
+      catch (error) { console.error("[buffer-daily-check] " + (error.message || "Check failed.")); }
+    }
+    scheduleDailyBufferCheck();
+  }, delay);
+  timer.unref?.();
+}
+app.get("/api/monitoring/status", (_req, res) => {
+  res.json({
+    emailConfigured: emailAlerts.configured,
+    emailRecipient: emailAlerts.recipient,
+    dailyCheckTime: "08:00 Asia/Kolkata",
+    state: readBufferCheckState()
+  });
+});
+app.post("/api/monitoring/check", async (_req, res) => {
+  try { res.json(await runBufferConnectionCheck("manual")); }
+  catch (error) { res.status(error.status || 502).json({ ok: false, error: error.message || "Buffer check failed." }); }
+});
+app.post("/api/monitoring/test-email", async (_req, res) => {
+  try {
+    if (!emailAlerts.configured) {
+      return res.status(503).json({ ok: false, error: "Set RESEND_API_KEY and a verified EMAIL_FROM in the local .env file." });
+    }
+    const result = await emailAlerts.send({
+      subject: "Antardrishti Studio: Test email",
+      text: "Test email sent successfully from Antardrishti AI Video Studio.\nRecipient: " + emailAlerts.recipient + "\nTime: " + new Date().toISOString()
+    });
+    res.json({ ok: true, ...result });
+  } catch (error) { res.status(502).json({ ok: false, error: error.message || "Test email failed." }); }
+});
+
 app.post("/api/jobs/:id/generate-social-copy", async (req, res) => {
   const { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });
@@ -586,6 +677,12 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       job
     });
   } catch (error) {
+    if (/scheduled posts limit reached|scheduled post limit|limit reached/i.test(String(error.message || ""))) {
+      emailAlerts.send({
+        subject: "Antardrishti Studio: Buffer scheduled-post limit reached",
+        text: "Buffer rejected a queue request because its scheduled-post limit appears to be full.\n\n" + String(error.message || "").slice(0, 700)
+      }).catch(mailError => console.error("[email-alert] " + (mailError.message || "Could not send Buffer limit alert.")));
+    }
     res.status(error.status || 502).json({
       error: error.message || "Buffer Queue में post नहीं जा पाया।"
     });
