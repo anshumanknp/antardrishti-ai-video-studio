@@ -837,7 +837,7 @@ function buildPublishingTrackerSnapshot(jobs, bufferPosts, channels, syncInfo) {
 
 
 app.get("/api/buffer/auto-refill", (_req, res) => {
-  res.json(readBufferAutoRefillSettings());
+  res.json({ ...readBufferAutoRefillSettings(), emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM) });
 });
 
 app.put("/api/buffer/auto-refill", (req, res) => {
