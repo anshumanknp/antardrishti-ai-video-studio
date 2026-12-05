@@ -34,7 +34,9 @@ loadLocalEnv();
 
 const app = express();
 const PORT = Number(process.env.PORT || 3460);
+const BUFFER_MONITOR_STATE_FILE = path.join(__dirname, "..", "data", "buffer-monitor-state.json");
 const DATA_DIR = path.join(__dirname, "..", "data");
+const BUFFER_MONITOR_STATE_FILE = path.join(DATA_DIR, "buffer-monitor-state.json");
 const OUTPUT_DIR = path.join(__dirname, "..", "outputs");
 const JOBS_FILE = path.join(DATA_DIR, "jobs.json");
 const BRAND_LOGO_META_FILE = path.join(DATA_DIR, "brand-logo.json");
@@ -65,7 +67,111 @@ app.use(express.static(path.join(__dirname, "..", "public")));
 app.use("/outputs", express.static(OUTPUT_DIR));
 
 function readJobs() { return readJobStore(JOBS_FILE); }
+
+const EMAIL_TO = process.env.EMAIL_TO || "anshumanknp@gmail.com";
+const EMAIL_CONFIGURED = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+async function sendOperationalEmail(subject, text) {
+  if (!EMAIL_CONFIGURED) return { sent: false, reason: "email_not_configured" };
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [EMAIL_TO], subject, text }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload?.message || payload?.error || "Resend email failed (HTTP " + response.status + ").");
+  return { sent: true, id: payload.id || null };
+}
+function readBufferMonitorState() {
+  try { return JSON.parse(fs.readFileSync(BUFFER_MONITOR_STATE_FILE, "utf8")); }
+  catch { return { lastCheckedAt: null, lastStatus: "not_checked", lastMessage: "" }; }
+}
+function writeBufferMonitorState(state) {
+  fs.writeFileSync(BUFFER_MONITOR_STATE_FILE, JSON.stringify(state, null, 2), "utf8");
+}
+async function runBufferConnectionCheck(source = "manual") {
+  const checkedAt = new Date().toISOString();
+  try {
+    const data = await fetchBufferOrganizationsAndChannels();
+    const channels = (data.organizations || []).flatMap(item => item.channels || []);
+    const state = { lastCheckedAt: checkedAt, lastStatus: "ok", lastMessage: "Buffer connected · " + channels.length + " channel(s) found", channelCount: channels.length, source };
+    writeBufferMonitorState(state);
+    return state;
+  } catch (error) {
+    const state = { lastCheckedAt: checkedAt, lastStatus: "failed", lastMessage: error.message || "Buffer connection check failed", source };
+    writeBufferMonitorState(state);
+    try { await sendOperationalEmail("[Antardrishti] Buffer connection check failed", "Time: " + checkedAt + "\nSource: " + source + "\nError: " + state.lastMessage); }
+    catch (mailError) { console.error("[email-alert] " + mailError.message); }
+    return state;
+  }
+}
+function scheduleDailyBufferCheck() {
+  const now = new Date();
+  const indiaNow = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  const nextCheck = new Date(indiaNow);
+  nextCheck.setHours(8, 0, 0, 0);
+  if (nextCheck <= indiaNow) nextCheck.setDate(nextCheck.getDate() + 1);
+  setTimeout(() => {
+    runBufferConnectionCheck("daily 08:00 Asia/Kolkata").catch(error => console.error("[buffer-monitor] " + error.message));
+    setInterval(() => runBufferConnectionCheck("daily 08:00 Asia/Kolkata")
+      .catch(error => console.error("[buffer-monitor] " + error.message)), 24 * 60 * 60 * 1000);
+  }, Math.max(1000, nextCheck.getTime() - indiaNow.getTime()));
+}
 function writeJobs(jobs) { return writeJobStore(JOBS_FILE, jobs); }
+
+const EMAIL_TO = process.env.EMAIL_TO || "anshumanknp@gmail.com";
+const EMAIL_CONFIGURED = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+async function sendOperationalEmail(subject, text) {
+  if (!EMAIL_CONFIGURED) return { sent: false, reason: "email_not_configured" };
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [EMAIL_TO], subject, text }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload?.message || payload?.error || "Resend email failed (HTTP " + response.status + ").");
+  return { sent: true, id: payload.id || null };
+}
+function readBufferMonitorState() {
+  try { return JSON.parse(fs.readFileSync(BUFFER_MONITOR_STATE_FILE, "utf8")); }
+  catch { return { lastCheckedAt: null, lastStatus: "not_checked", lastMessage: "" }; }
+}
+function writeBufferMonitorState(state) {
+  fs.writeFileSync(BUFFER_MONITOR_STATE_FILE, JSON.stringify(state, null, 2), "utf8");
+}
+async function runBufferConnectionCheck(source = "manual") {
+  const checkedAt = new Date().toISOString();
+  try {
+    const data = await fetchBufferOrganizationsAndChannels();
+    const channels = (data.organizations || []).flatMap(item => item.channels || []);
+    const state = { lastCheckedAt: checkedAt, lastStatus: "ok",
+      lastMessage: "Buffer connected · " + channels.length + " channel(s) found", channelCount: channels.length, source };
+    writeBufferMonitorState(state);
+    return state;
+  } catch (error) {
+    const state = { lastCheckedAt: checkedAt, lastStatus: "failed",
+      lastMessage: error.message || "Buffer connection check failed", source };
+    writeBufferMonitorState(state);
+    try {
+      await sendOperationalEmail("[Antardrishti] Buffer connection check failed",
+        "Buffer connection check failed.\nTime: " + checkedAt + "\nSource: " + source + "\nError: " + state.lastMessage);
+    } catch (emailError) { console.error("[email-alert] " + (emailError.message || "Email alert failed")); }
+    return state;
+  }
+}
+function scheduleDailyBufferCheck() {
+  const now = new Date();
+  const indiaNow = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  const nextCheck = new Date(indiaNow);
+  nextCheck.setHours(8, 0, 0, 0);
+  if (nextCheck <= indiaNow) nextCheck.setDate(nextCheck.getDate() + 1);
+  setTimeout(() => {
+    runBufferConnectionCheck("daily 08:00 Asia/Kolkata").catch(error => console.error("[buffer-monitor] " + error.message));
+    setInterval(() => runBufferConnectionCheck("daily 08:00 Asia/Kolkata")
+      .catch(error => console.error("[buffer-monitor] " + error.message)), 24 * 60 * 60 * 1000);
+  }, Math.max(1000, nextCheck.getTime() - indiaNow.getTime()));
+}
 function removeSavedRenderedVideo(job) {
   if (!job?.renderedVideoFile) return;
   fs.rmSync(path.join(OUTPUT_DIR, path.basename(job.renderedVideoFile)), { force: true });
@@ -366,6 +472,37 @@ function findJob(id) {
   }
   return { jobs, job };
 }
+
+app.get("/api/monitoring/status", (_req, res) => {
+  res.json({ emailConfigured: EMAIL_CONFIGURED, emailRecipient: EMAIL_TO, buffer: readBufferMonitorState() });
+});
+app.post("/api/monitoring/check", async (_req, res) => {
+  const state = await runBufferConnectionCheck("manual");
+  res.status(state.lastStatus === "ok" ? 200 : 502).json(state);
+});
+app.post("/api/monitoring/test-email", async (_req, res) => {
+  try {
+    const result = await sendOperationalEmail("[Antardrishti] Test email",
+      "Test email from Antardrishti AI Video Studio.\nTime: " + new Date().toISOString());
+    if (!result.sent) return res.status(503).json({ error: "Set RESEND_API_KEY and EMAIL_FROM in local .env." });
+    res.json({ ok: true, sent: true, recipient: EMAIL_TO });
+  } catch (error) { res.status(502).json({ error: error.message || "Test email could not be sent." }); }
+});
+
+app.get("/api/monitoring/status", (_req, res) => {
+  res.json({ emailConfigured: EMAIL_CONFIGURED, emailRecipient: EMAIL_TO, buffer: readBufferMonitorState() });
+});
+app.post("/api/monitoring/check", async (_req, res) => {
+  const state = await runBufferConnectionCheck("manual");
+  res.status(state.lastStatus === "ok" ? 200 : 502).json(state);
+});
+app.post("/api/monitoring/test-email", async (_req, res) => {
+  try {
+    const result = await sendOperationalEmail("[Antardrishti] Test email", "Test email from Antardrishti AI Video Studio.\nTime: " + new Date().toISOString());
+    if (!result.sent) return res.status(503).json({ error: "Set RESEND_API_KEY and EMAIL_FROM in local .env." });
+    res.json({ ok: true, sent: true, recipient: EMAIL_TO });
+  } catch (error) { res.status(502).json({ error: error.message || "Test email could not be sent." }); }
+});
 
 app.get("/api/health", (_req, res) => {
   const imageUsageToday = readImageUsage().count;
@@ -953,6 +1090,12 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       job
     });
   } catch (error) {
+    void sendOperationalEmail("[Antardrishti] Buffer publishing failed",
+      "Job: " + (job.topic || job.id) + "\nTime: " + new Date().toISOString() + "\nError: " + (error.message || "Unknown error"))
+      .catch(emailError => console.error("[email-alert] " + emailError.message));
+    void sendOperationalEmail("[Antardrishti] Buffer publishing failed",
+      "Job: " + (job.topic || job.id) + "\nTime: " + new Date().toISOString() + "\nError: " + (error.message || "Unknown error"))
+      .catch(mailError => console.error("[email-alert] " + mailError.message));
     res.status(error.status || 502).json({
       error: error.message || "Buffer Queue में post नहीं जा पाया।"
     });
@@ -1211,6 +1354,16 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
     writeJobs(jobs);
     console.error("[buffer-queue-all] failed after " + (Date.now() - queueStartedAt) +
       "ms: " + (error.message || "Unknown queue error"));
+    void sendOperationalEmail("[Antardrishti] Buffer multi-channel publishing failed",
+      "Job: " + (job.topic || job.id) + "\nTime: " + queueBatch.completedAt +
+      "\nChannels: " + queueBatch.items.map(item => item.channelName || item.channelId).join(", ") +
+      "\nError: " + (error.message || "Unknown queue error"))
+      .catch(emailError => console.error("[email-alert] " + emailError.message));
+    void sendOperationalEmail("[Antardrishti] Buffer multi-channel publishing failed",
+      "Job: " + (job.topic || job.id) + "\nTime: " + queueBatch.completedAt +
+      "\nChannels: " + queueBatch.items.map(item => item.channelName || item.channelId).join(", ") +
+      "\nError: " + (error.message || "Unknown queue error"))
+      .catch(mailError => console.error("[email-alert] " + mailError.message));
     res.status(error.status || 502).json({
       error: error.message || "Buffer से channel list या queue request पूरी नहीं हो सकी।",
       job
@@ -2094,4 +2247,5 @@ app.patch("/api/jobs/:id", (req, res) => {
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log("Antardrishti Studio running on port " + PORT + " (local network enabled)");
+  scheduleDailyBufferCheck();
 });

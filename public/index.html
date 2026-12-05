@@ -282,7 +282,11 @@
     <header class="topbar">
       <div class="crumb">Workspace&nbsp; / &nbsp;Dashboard</div>
       <div class="top-actions">
-        <span class="connection"><span class="dot"></span>Local workspace</span>
+
+        <button class="secondary-btn" id="checkBufferNowBtn" type="button">Check Buffer now</button>
+        <button class="secondary-btn" id="testEmailBtn" type="button">Test email</button>        <span class="connection"><span class="dot"></span>Local workspace</span>
+        <button class="secondary-btn" id="checkBufferNowBtn" type="button">Check Buffer now</button>
+        <button class="secondary-btn" id="testEmailBtn" type="button">Test email</button>
         <a class="secondary-btn" href="/publishing.html">Publishing Centre</a>
         <a class="primary-btn" href="#create">＋ New video brief</a>
       </div>
@@ -2470,6 +2474,47 @@
   document.getElementById("copyYoutubeTitleBtn").addEventListener("click", () => copySocialField("youtubeTitle", "YouTube title"));
   document.getElementById("copyYoutubeDescriptionBtn").addEventListener("click", () => copySocialField("youtubeDescription", "YouTube description"));
   document.getElementById("copyYoutubeTagsBtn").addEventListener("click", () => copySocialField("youtubeTags", "YouTube SEO keywords"));
+  document.getElementById("checkBufferNowBtn").addEventListener("click", async event => {
+    const button = event.currentTarget; button.disabled = true; button.textContent = "Checking…";
+    try {
+      const response = await fetch("/api/monitoring/check", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.lastMessage || result.error || "Buffer check failed.");
+      setMessage(result.lastMessage || "Buffer connection is healthy.");
+    } catch (error) { setMessage(error.message || "Buffer check failed.", true); }
+    finally { button.disabled = false; button.textContent = "Check Buffer now"; }
+  });
+  document.getElementById("testEmailBtn").addEventListener("click", async event => {
+    const button = event.currentTarget; button.disabled = true; button.textContent = "Sending…";
+    try {
+      const response = await fetch("/api/monitoring/test-email", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Test email failed.");
+      setMessage("Test email sent to " + result.recipient + ".");
+    } catch (error) { setMessage(error.message || "Test email failed.", true); }
+    finally { button.disabled = false; button.textContent = "Test email"; }
+  });
+
+  document.getElementById("checkBufferNowBtn").addEventListener("click", async event => {
+    const button = event.currentTarget; button.disabled = true; button.textContent = "Checking…";
+    try {
+      const response = await fetch("/api/monitoring/check", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.lastMessage || result.error || "Buffer check failed.");
+      setMessage(result.lastMessage || "Buffer connection is healthy.");
+    } catch (error) { setMessage(error.message || "Buffer check failed.", true); }
+    finally { button.disabled = false; button.textContent = "Check Buffer now"; }
+  });
+  document.getElementById("testEmailBtn").addEventListener("click", async event => {
+    const button = event.currentTarget; button.disabled = true; button.textContent = "Sending…";
+    try {
+      const response = await fetch("/api/monitoring/test-email", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Test email failed.");
+      setMessage("Test email sent to " + result.recipient + ".");
+    } catch (error) { setMessage(error.message || "Test email failed.", true); }
+    finally { button.disabled = false; button.textContent = "Test email"; }
+  });
   document.getElementById("refreshBufferChannelsBtn").addEventListener("click", refreshBufferChannels);
   document.getElementById("bufferChannelList").addEventListener("change", () => {
     renderBufferScheduleInputs();
