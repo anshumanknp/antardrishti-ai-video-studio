@@ -216,7 +216,7 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
       var result=await response.json().catch(function(){return {};});
       if(!response.ok)throw new Error(result.error||"Auto-Refill setting save नहीं हुई।");
       autoRefillStatus.textContent=(result.enabled?"ON":"OFF")+" · "+(result.lastRunMessage||"Settings saved.");
-      showNotice(result.enabled?"Auto-Refill चालू है। अगला check server worker करेगा।":"Auto-Refill बंद है। Existing Buffer posts unchanged हैं।",false);
+      showNotice(result.lastRunMessage||(result.enabled?"Auto-Refill चालू है।":"Auto-Refill बंद है। Existing Buffer posts unchanged हैं।"),result.ok===false);
     }catch(error){
       autoRefillToggle.checked=!requested;
       showNotice(error.message||"Auto-Refill setting save नहीं हुई।",true);
