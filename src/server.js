@@ -34,7 +34,6 @@ loadLocalEnv();
 
 const app = express();
 const PORT = Number(process.env.PORT || 3460);
-const BUFFER_MONITOR_STATE_FILE = path.join(__dirname, "..", "data", "buffer-monitor-state.json");
 const DATA_DIR = path.join(__dirname, "..", "data");
 const BUFFER_MONITOR_STATE_FILE = path.join(DATA_DIR, "buffer-monitor-state.json");
 const OUTPUT_DIR = path.join(__dirname, "..", "outputs");
@@ -68,55 +67,6 @@ app.use("/outputs", express.static(OUTPUT_DIR));
 
 function readJobs() { return readJobStore(JOBS_FILE); }
 
-const EMAIL_TO = process.env.EMAIL_TO || "anshumanknp@gmail.com";
-const EMAIL_CONFIGURED = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
-async function sendOperationalEmail(subject, text) {
-  if (!EMAIL_CONFIGURED) return { sent: false, reason: "email_not_configured" };
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [EMAIL_TO], subject, text }),
-    signal: AbortSignal.timeout(15000)
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload?.message || payload?.error || "Resend email failed (HTTP " + response.status + ").");
-  return { sent: true, id: payload.id || null };
-}
-function readBufferMonitorState() {
-  try { return JSON.parse(fs.readFileSync(BUFFER_MONITOR_STATE_FILE, "utf8")); }
-  catch { return { lastCheckedAt: null, lastStatus: "not_checked", lastMessage: "" }; }
-}
-function writeBufferMonitorState(state) {
-  fs.writeFileSync(BUFFER_MONITOR_STATE_FILE, JSON.stringify(state, null, 2), "utf8");
-}
-async function runBufferConnectionCheck(source = "manual") {
-  const checkedAt = new Date().toISOString();
-  try {
-    const data = await fetchBufferOrganizationsAndChannels();
-    const channels = (data.organizations || []).flatMap(item => item.channels || []);
-    const state = { lastCheckedAt: checkedAt, lastStatus: "ok", lastMessage: "Buffer connected · " + channels.length + " channel(s) found", channelCount: channels.length, source };
-    writeBufferMonitorState(state);
-    return state;
-  } catch (error) {
-    const state = { lastCheckedAt: checkedAt, lastStatus: "failed", lastMessage: error.message || "Buffer connection check failed", source };
-    writeBufferMonitorState(state);
-    try { await sendOperationalEmail("[Antardrishti] Buffer connection check failed", "Time: " + checkedAt + "\nSource: " + source + "\nError: " + state.lastMessage); }
-    catch (mailError) { console.error("[email-alert] " + mailError.message); }
-    return state;
-  }
-}
-function scheduleDailyBufferCheck() {
-  const now = new Date();
-  const indiaNow = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
-  const nextCheck = new Date(indiaNow);
-  nextCheck.setHours(8, 0, 0, 0);
-  if (nextCheck <= indiaNow) nextCheck.setDate(nextCheck.getDate() + 1);
-  setTimeout(() => {
-    runBufferConnectionCheck("daily 08:00 Asia/Kolkata").catch(error => console.error("[buffer-monitor] " + error.message));
-    setInterval(() => runBufferConnectionCheck("daily 08:00 Asia/Kolkata")
-      .catch(error => console.error("[buffer-monitor] " + error.message)), 24 * 60 * 60 * 1000);
-  }, Math.max(1000, nextCheck.getTime() - indiaNow.getTime()));
-}
 function writeJobs(jobs) { return writeJobStore(JOBS_FILE, jobs); }
 
 const EMAIL_TO = process.env.EMAIL_TO || "anshumanknp@gmail.com";
