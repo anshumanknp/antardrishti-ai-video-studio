@@ -18,6 +18,7 @@ import { renderServerVideo } from "./server-renderer.js";
 import { assertBufferPublishAllowed, findDailyChannelPostingConflict, findExistingBufferQueuePost, findNextAvailableChannelSchedule, recordBufferQueuePost, resetBufferApprovalIfContentChanged } from "./publishing-guard.js";
 import { generateVoiceStudioSpeech, getVoiceStudioStatus, listVoiceStudioProfiles } from "./voice-studio-api.js";
 import { readPerformanceEntries, writePerformanceEntries, validatePerformanceEntry, buildPerformanceSummary } from "./reel-performance.js";
+import { sendAutoRefillEmail } from "./email-alerts.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -44,6 +45,7 @@ const PORT = Number(process.env.PORT || 3460);
 const DATA_DIR = path.join(__dirname, "..", "data");
 const OUTPUT_DIR = path.join(__dirname, "..", "outputs");
 const JOBS_FILE = path.join(DATA_DIR, "jobs.json");
+const BUFFER_AUTO_REFILL_FILE = path.join(DATA_DIR, "buffer-auto-refill.json");
 const RENDER_QUEUE_FILE = path.join(DATA_DIR, "render-queue.json");
 const FFMPEG_PATH = process.env.FFMPEG_PATH || "ffmpeg";
 const ANTARDRISHTI_FONT_FILE = process.env.ANTARDRISHTI_FONT_FILE || "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf";
@@ -115,6 +117,30 @@ app.use("/api", authSecurity.apiMiddleware);
 app.use("/outputs", authSecurity.outputsMiddleware, express.static(OUTPUT_DIR));
 
 function readJobs() { return readJobStore(JOBS_FILE); }
+function readBufferAutoRefillSettings() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(BUFFER_AUTO_REFILL_FILE, "utf8"));
+    return {
+      enabled: saved.enabled === true,
+      lastRunAt: saved.lastRunAt || null,
+      lastCheckedDate: saved.lastCheckedDate || null,
+      lastRunStatus: saved.lastRunStatus || "idle",
+      lastRunMessage: saved.lastRunMessage || "",
+      lastEmailAt: saved.lastEmailAt || null,
+      lastEmailError: saved.lastEmailError || "",
+      lastAlertFingerprint: saved.lastAlertFingerprint || ""
+    };
+  } catch {
+    return {
+      enabled: false, lastRunAt: null, lastCheckedDate: null,
+      lastRunStatus: "idle", lastRunMessage: "", lastEmailAt: null,
+      lastEmailError: "", lastAlertFingerprint: ""
+    };
+  }
+}
+function writeBufferAutoRefillSettings(settings) {
+  fs.writeFileSync(BUFFER_AUTO_REFILL_FILE, JSON.stringify(settings, null, 2) + "\n", "utf8");
+}
 function writeJobs(jobs) { return writeJobStore(JOBS_FILE, jobs); }
 function removeSavedRenderedVideo(job) {
   if (!job?.renderedVideoFile) return;
@@ -809,6 +835,43 @@ function buildPublishingTrackerSnapshot(jobs, bufferPosts, channels, syncInfo) {
   };
 }
 
+
+app.get("/api/buffer/auto-refill", (_req, res) => {
+  res.json({ ...readBufferAutoRefillSettings(), emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM) });
+});
+
+app.put("/api/buffer/auto-refill", async (req, res) => {
+  if (typeof req.body?.enabled !== "boolean") {
+    return res.status(400).json({ error: "enabled must be true or false." });
+  }
+  const current = readBufferAutoRefillSettings();
+  const next = { ...current, enabled: req.body.enabled, lastRunMessage: req.body.enabled
+    ? "Auto-Refill enabled. Starting the initial refill now."
+    : "Auto-Refill is paused. Existing Buffer posts are unchanged." };
+  writeBufferAutoRefillSettings(next);
+  if (req.body.enabled) {
+    const result = await runBufferAutoRefill({ force: true });
+    return res.status(result.ok === false && !result.skipped ? 502 : 200).json({
+      ...readBufferAutoRefillSettings(),
+      ...result,
+      emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM)
+    });
+  }
+  return res.json({ ...next, emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM) });
+});
+
+app.post("/api/buffer/auto-refill/run", async (_req, res) => {
+  try {
+    const result = await runBufferAutoRefill({ force: true });
+    return res.status(result.ok === false && !result.skipped ? 502 : 200).json({
+      ...readBufferAutoRefillSettings(),
+      ...result,
+      emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM)
+    });
+  } catch (error) {
+    return res.status(502).json({ error: error.message || "Auto-Refill could not run." });
+  }
+});
 
 app.get("/api/buffer/publishing-tracker", async (_req, res) => {
   if (!BUFFER_API_KEY) {
@@ -2763,6 +2826,264 @@ async function syncPublishedBufferStatuses() {
   }
   if (changed) writeJobs(jobs);
 }
+
+let bufferAutoRefillRunning = false;
+
+function getIndiaCalendarDate(date = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(date);
+}
+
+async function deliverAutoRefillEmail(subject, text) {
+  try {
+    const result = await sendAutoRefillEmail({ subject, text, to: "anshumanknp@gmail.com" });
+    return result.sent ? { sent: true, error: "" } : { sent: false, error: result.reason };
+  } catch (error) {
+    return { sent: false, error: String(error.message || "Email delivery failed.").slice(0, 400) };
+  }
+}
+
+async function runBufferAutoRefill({ force = false } = {}) {
+  const settings = readBufferAutoRefillSettings();
+  if (!settings.enabled) return { ok: false, skipped: true, message: "Auto-Refill is OFF." };
+  if (!BUFFER_API_KEY) throw new Error("BUFFER_API_KEY local .env में configure नहीं है।");
+  if (bufferAutoRefillRunning) return { ok: false, skipped: true, message: "Auto-Refill is already running." };
+  const today = getIndiaCalendarDate();
+  if (!force && settings.lastCheckedDate === today) {
+    return { ok: true, skipped: true, message: "आज का automatic check पहले ही पूरा हो चुका है।" };
+  }
+
+  bufferAutoRefillRunning = true;
+  const startedAt = new Date().toISOString();
+  let queuedCount = 0;
+  let waitingForSlot = false;
+  const failures = [];
+  const channelResults = [];
+  try {
+    const bufferData = await fetchBufferOrganizationsAndChannels();
+    const channels = bufferData.organizations.flatMap(organization =>
+      (organization.channels || []).map(channel => ({ ...channel, organizationId: organization.id }))
+    ).filter(channel =>
+      ["facebook", "instagram", "youtube"].includes(String(channel.service || "").toLowerCase()) &&
+      !channel.isDisconnected && !channel.isQueuePaused
+    );
+    const organizations = new Map(bufferData.organizations.map(item => [item.id, item]));
+    const postsByOrganization = new Map();
+    const startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+    for (const channel of channels) {
+      const organization = organizations.get(channel.organizationId);
+      if (!organization) continue;
+      if (!postsByOrganization.has(organization.id)) {
+        const lookup = await fetchBufferPostsForOrganization(
+          organization, (organization.channels || []).map(item => item.id), startDate
+        );
+        if (lookup.hasMore) {
+          throw new Error("Buffer history is incomplete; Auto-Refill stopped to prevent duplicate scheduling.");
+        }
+        postsByOrganization.set(organization.id, lookup.posts);
+      }
+    }
+
+    for (const channel of channels) {
+      const existingPosts = postsByOrganization.get(channel.organizationId) || [];
+      let channelQueued = 0;
+      let channelWaiting = false;
+      // Fill every available Buffer slot, preserving one post per channel-local calendar day.
+      for (let attempt = 0; attempt < readJobs().length + 1; attempt++) {
+        const currentJobs = readJobs();
+        const candidate = currentJobs.find(job => {
+          if (!["approved", "exported"].includes(String(job.status || "").toLowerCase())) return false;
+          if (!job.bufferVideoUrl || !job.platformCopy) return false;
+          return !findExistingBufferQueuePost(job, {
+            channelId: channel.id, videoUrl: job.bufferVideoUrl
+          });
+        });
+        if (!candidate) break;
+
+        try {
+          const videoFingerprint = assertBufferPublishAllowed(candidate, {
+            channelId: channel.id, videoUrl: candidate.bufferVideoUrl
+          });
+          const schedule = findNextAvailableChannelSchedule({
+            channelId: channel.id,
+            timeZone: channel.timezone || "Asia/Kolkata",
+            bufferPosts: existingPosts,
+            jobs: currentJobs,
+            now: new Date().toISOString(),
+            preferredHour: 10,
+            preferredMinute: 0
+          });
+          const input = buildBufferVideoPostInput({
+            channel,
+            videoUrl: candidate.bufferVideoUrl,
+            platformCopy: candidate.platformCopy,
+            isAiGenerated: true,
+            scheduledAt: schedule.dueAt,
+            videoTitle: candidate.scriptData?.title || candidate.topic
+          });
+          const mutation = `mutation AutoRefillCreatePost($input: CreatePostInput!) {
+            createPost(input: $input) {
+              ... on PostActionSuccess { post { id text dueAt status channelId } }
+              ... on MutationError { message }
+            }
+          }`;
+          const result = await callBufferApi(mutation, { input });
+          const action = result.createPost;
+          if (action?.message) throw new Error(action.message);
+          if (!action?.post?.id) throw new Error("Buffer did not return a post ID.");
+
+          const freshJobs = readJobs();
+          const freshCandidate = freshJobs.find(job => job.id === candidate.id);
+          if (!freshCandidate) throw new Error("Video job disappeared before its Buffer record could be saved.");
+          const confirmedDueAt = action.post.dueAt || schedule.dueAt;
+          const record = recordBufferQueuePost(freshCandidate, {
+            videoFingerprint,
+            postId: action.post.id,
+            channelId: channel.id,
+            channelName: channel.name,
+            platform: channel.service,
+            dueAt: confirmedDueAt,
+            dailyLimitDate: confirmedDueAt
+          });
+          record.scheduleMode = "auto_refill";
+          freshCandidate.bufferVideoUrl = candidate.bufferVideoUrl;
+          freshCandidate.status = "exported";
+          freshCandidate.bufferExportedAt = freshCandidate.bufferExportedAt || new Date().toISOString();
+          freshCandidate.updatedAt = new Date().toISOString();
+          writeJobs(freshJobs);
+          existingPosts.push({
+            id: action.post.id, channelId: channel.id,
+            status: action.post.status || "scheduled", dueAt: confirmedDueAt
+          });
+          queuedCount += 1;
+          channelQueued += 1;
+        } catch (error) {
+          const message = String(error.message || "Buffer queue failed.");
+          if (/(scheduled posts limit|limit reached|queue.*full|quota|too many scheduled|maximum.*scheduled)/i.test(message)) {
+            waitingForSlot = true;
+            channelWaiting = true;
+            break;
+          }
+          failures.push(channel.name + ": " + message.slice(0, 300));
+          break;
+        }
+      }
+      channelResults.push({
+        channel: channel.name,
+        queued: channelQueued,
+        status: channelWaiting ? "waiting_for_buffer_slot" : channelQueued ? "queued" : "no_eligible_content"
+      });
+    }
+
+    const finishedAt = new Date().toISOString();
+    const latest = readBufferAutoRefillSettings();
+    const lastRunStatus = failures.length
+      ? (queuedCount ? "partial" : "failed")
+      : waitingForSlot ? (queuedCount ? "partially_filled" : "waiting_for_buffer_slot")
+      : queuedCount ? "completed" : "no_eligible_content";
+    const message = queuedCount + " post(s) queued." +
+      (waitingForSlot ? " Buffer scheduled-post limit reached; remaining approved content is waiting for a slot." : "") +
+      (failures.length ? " Errors: " + failures.join(" | ").slice(0, 700) : "");
+    const nextSettings = {
+      ...latest,
+      lastRunAt: finishedAt,
+      lastCheckedDate: today,
+      lastRunStatus,
+      lastRunMessage: message,
+      lastAlertFingerprint: failures.length ? latest.lastAlertFingerprint : ""
+    };
+    writeBufferAutoRefillSettings(nextSettings);
+
+    if (failures.length) {
+      const fingerprint = failures.join("|").slice(0, 500);
+      if (fingerprint !== latest.lastAlertFingerprint) {
+        const email = await deliverAutoRefillEmail(
+          "Antardrishti Auto-Refill error",
+          "Auto-Refill में समस्या आई।\nसमय: " + finishedAt + "\nQueued: " + queuedCount +
+          "\nErrors: " + failures.join("\n") + "\nPublishing Centre में details देखें।"
+        );
+        const afterEmail = readBufferAutoRefillSettings();
+        writeBufferAutoRefillSettings({
+          ...afterEmail,
+          lastEmailAt: email.sent ? new Date().toISOString() : afterEmail.lastEmailAt,
+          lastEmailError: email.error,
+          lastAlertFingerprint: fingerprint
+        });
+      }
+    }
+
+    // Send one daily summary for the scheduled daily check. Manual Refill Now runs do not send routine mail.
+    if (!force) {
+      const email = await deliverAutoRefillEmail(
+        "Antardrishti daily publishing status",
+        "Daily Auto-Refill report\nDate: " + today + "\nStatus: " + lastRunStatus +
+        "\nQueued posts: " + queuedCount + "\nBuffer slot waiting: " + (waitingForSlot ? "Yes" : "No") +
+        "\n\nChannels:\n" + channelResults.map(item =>
+          item.channel + ": " + item.queued + " queued (" + item.status + ")"
+        ).join("\n") +
+        (failures.length ? "\n\nErrors:\n" + failures.join("\n") : "") +
+        "\n\nOpen Antardrishti Publishing Centre for details."
+      );
+      const afterEmail = readBufferAutoRefillSettings();
+      writeBufferAutoRefillSettings({
+        ...afterEmail,
+        lastEmailAt: email.sent ? new Date().toISOString() : afterEmail.lastEmailAt,
+        lastEmailError: email.error
+      });
+    }
+
+    console.info("[buffer-auto-refill] " + message);
+    return {
+      ok: failures.length === 0,
+      queuedCount,
+      waitingForSlot,
+      failures,
+      channels: channelResults,
+      lastRunStatus,
+      lastRunMessage: message
+    };
+  } catch (error) {
+    const finishedAt = new Date().toISOString();
+    const message = String(error.message || "Auto-Refill failed.").slice(0, 800);
+    const latest = readBufferAutoRefillSettings();
+    writeBufferAutoRefillSettings({
+      ...latest,
+      lastRunAt: finishedAt,
+      lastCheckedDate: today,
+      lastRunStatus: "failed",
+      lastRunMessage: message
+    });
+    const fingerprint = message.slice(0, 500);
+    if (fingerprint !== latest.lastAlertFingerprint) {
+      const email = await deliverAutoRefillEmail(
+        "Antardrishti Auto-Refill stopped",
+        "Auto-Refill रुक गया।\nसमय: " + finishedAt + "\nकारण: " + message +
+        "\nPublishing Centre में details देखें।"
+      );
+      const afterEmail = readBufferAutoRefillSettings();
+      writeBufferAutoRefillSettings({
+        ...afterEmail,
+        lastEmailAt: email.sent ? new Date().toISOString() : afterEmail.lastEmailAt,
+        lastEmailError: email.error,
+        lastAlertFingerprint: fingerprint
+      });
+    }
+    console.error("[buffer-auto-refill] " + message);
+    return { ok: false, queuedCount, waitingForSlot, failures: [message], lastRunStatus: "failed", lastRunMessage: message };
+  } finally {
+    bufferAutoRefillRunning = false;
+  }
+}
+
+// The worker checks hourly but performs only one automatic check per India calendar day.
+// The Publishing Centre's Refill Now action bypasses the daily guard.
+const bufferAutoRefillInterval = setInterval(() => {
+  runBufferAutoRefill().catch(error => console.error("[buffer-auto-refill] " + (error?.message || "Unknown error")));
+}, 60 * 60 * 1000);
+bufferAutoRefillInterval.unref?.();
+runBufferAutoRefill().catch(error => console.error("[buffer-auto-refill] " + (error?.message || "Unknown error")));
 
 const renderWorkerInterval = setInterval(() => {
   processNextRenderTask().catch(error => console.error("[server-render-worker] " + (error?.message || "Unknown error")));

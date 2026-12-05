@@ -181,13 +181,13 @@ export function findNextAvailableChannelSchedule({
   const nowDate = new Date(now);
   if (!Number.isFinite(nowDate.getTime())) throw new Error("Current time is invalid.");
   const occupiedDates = new Set();
-  const activeStatuses = new Set(["scheduled", "sent", "pending", "processing"]);
+  const inactiveStatuses = new Set(["cancelled", "deleted", "draft", "failed", "error"]);
   const postsById = new Map((Array.isArray(bufferPosts) ? bufferPosts : [])
     .filter(post => post?.id).map(post => [String(post.id), post]));
 
   for (const post of Array.isArray(bufferPosts) ? bufferPosts : []) {
     if (String(post?.channelId) !== String(channelId)) continue;
-    if (!activeStatuses.has(String(post.status || "").toLowerCase())) continue;
+    if (inactiveStatuses.has(String(post.status || "").toLowerCase())) continue;
     const date = calendarDateInZone(post.dueAt || post.sentAt || post.createdAt, zone);
     if (date) occupiedDates.add(date);
   }
@@ -195,7 +195,7 @@ export function findNextAvailableChannelSchedule({
     for (const post of Array.isArray(job?.bufferQueuedPosts) ? job.bufferQueuedPosts : []) {
       if (String(post.channelId) !== String(channelId)) continue;
       const livePost = post.postId ? postsById.get(String(post.postId)) : null;
-      if (livePost && !activeStatuses.has(String(livePost.status || "").toLowerCase())) continue;
+      if (livePost && inactiveStatuses.has(String(livePost.status || "").toLowerCase())) continue;
       const date = calendarDateInZone(post.dailyLimitDate || post.dueAt || post.queuedAt, zone);
       if (date) occupiedDates.add(date);
     }
