@@ -852,19 +852,18 @@
         '<option value="' + value + '"' + (job.status === value ? " selected" : "") + ">" + label + "</option>"
       ).join("");
       const formatLabel = job.format === "presenter" ? "AI Presenter" : job.format === "cinematic" ? "Cinematic" : "Mixed";
-      const latestBufferBatch = Array.isArray(job.bufferQueueBatches)
-        ? job.bufferQueueBatches.filter(batch => Array.isArray(batch.items) && batch.items.some(item => item.postId)).at(-1)
-        : null;
-      const platformStatus = latestBufferBatch
-        ? latestBufferBatch.items.filter(item => item.postId).map(item => {
-            const rawStatus = String(item.bufferStatus || item.attemptStatus || "").toLowerCase();
-            const label = ["published", "sent"].includes(rawStatus) ? "Published"
-              : ["scheduled", "pending"].includes(rawStatus) ? "Scheduled"
-              : ["failed", "error"].includes(rawStatus) ? "Failed"
-              : rawStatus ? rawStatus.replace(/_/g, " ") : "Awaiting status";
-            return escapeHtml(item.platform || item.channelName || "Platform") + ": " + escapeHtml(label);
-          }).join(" · ")
-        : "";
+      const allBufferItems = [
+        ...(Array.isArray(job.bufferQueueBatches) ? job.bufferQueueBatches.flatMap(batch => Array.isArray(batch.items) ? batch.items : []) : []),
+        ...(Array.isArray(job.bufferQueuedPosts) ? job.bufferQueuedPosts : [])
+      ];
+      const uniqueBufferItems = [...new Map(allBufferItems.filter(item => item.postId).map(item => [String(item.postId), item])).values()];
+      const platformStatus = uniqueBufferItems.map(item => {
+        const rawStatus = String(item.bufferStatus || item.attemptStatus || "awaiting_status").toLowerCase();
+        const label = ["published", "sent"].includes(rawStatus) ? "Published"
+          : ["scheduled", "pending", "submitted"].includes(rawStatus) ? "Scheduled"
+          : ["failed", "error"].includes(rawStatus) ? "Failed" : rawStatus.replace(/_/g, " ");
+        return escapeHtml(item.platform || item.channelName || "Platform") + ": " + escapeHtml(label);
+      }).join(" · ");
       return `
         <tr data-job-id="${escapeHtml(job.id)}">
           <td><div class="video-title">${escapeHtml(job.topic)}</div><div class="video-meta">Hindi 90% · English 10% · 9:16 vertical</div></td>
@@ -915,7 +914,7 @@
       document.getElementById("bufferPublishedToday").textContent = sentToday;
       document.getElementById("bufferErrorCount").textContent = errors.length;
       document.getElementById("bufferChannelCount").textContent = (data.channels || []).length;
-      const rows = scheduled.slice(0,12).map(post => {
+      const rows = scheduled.map(post => {
         const channel = post.channelName || post.channelService || "Buffer channel";
         const text = String(post.text || post.topic || "Scheduled post").replace(/\s+/g," ").slice(0,150);
         return '<tr><td>'+escapeBufferDashboard(bufferDashboardDate(post.dueAt))+'</td><td>'+escapeBufferDashboard(channel)+'</td><td>'+escapeBufferDashboard(text)+'</td><td>Scheduled</td><td>'+(post.isStudioTracked ? "Antardrishti" : "Buffer")+'</td></tr>';
