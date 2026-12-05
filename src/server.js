@@ -2983,7 +2983,8 @@ async function runBufferAutoRefill({ force = false } = {}) {
       lastRunAt: finishedAt,
       lastCheckedDate: today,
       lastRunStatus,
-      lastRunMessage: message
+      lastRunMessage: message,
+      lastAlertFingerprint: failures.length ? latest.lastAlertFingerprint : ""
     };
     writeBufferAutoRefillSettings(nextSettings);
 
