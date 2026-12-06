@@ -872,11 +872,13 @@
           <td>${formatDate(job.createdAt)}</td>
           <td><span class="format-pill">${escapeHtml(statusLabels[job.status] || job.status || "Brief created")}</span>${platformStatus ? '<div class="video-meta">' + platformStatus + '</div>' : ""}</td>
           <td><button class="open-script" type="button">Open Studio</button></td>
-          <td>${job.status === "review" && job.renderedVideoFile
-            ? '<button class="approve-job" type="button">Approve</button>'
-            : job.status === "review"
-              ? '<span class="video-meta">Render pending</span>'
-              : '<span class="video-meta">—</span>'}</td>
+          <td>${job.status === "review" && job.renderedVideoFile && job.platformCopy?.facebookCaption && job.platformCopy?.instagramCaption && job.platformCopy?.youtubeTitle && job.platformCopy?.youtubeDescription && job.platformCopy?.youtubeTags
+            ? '<button class="approve-job" type="button">Final Review · Approve</button>'
+            : job.status === "review" && job.renderedVideoFile
+              ? '<span class="video-meta">Captions pending</span>'
+              : job.status === "review"
+                ? '<span class="video-meta">Render pending</span>'
+                : '<span class="video-meta">—</span>'}</td>
           <td><button class="delete-job" type="button">Delete</button></td>
         </tr>`;
     }).join("");
@@ -2055,7 +2057,21 @@
           subtitleDownload.download = activeJob.renderedSubtitleFile;
           subtitleDownload.textContent = "Download Hindi subtitles (.srt)";
         }
-        setStudioStatus("Oracle Cloud पर video तैयार है · MP4 और Hindi subtitles सुरक्षित हैं। अब preview, approve या Buffer पर schedule करें।");
+        setStudioStatus("Video तैयार है। अब Facebook, Instagram और YouTube captions/SEO अपने-आप बन रहे हैं…");
+        if (!activeJob.platformCopy?.facebookCaption || !activeJob.platformCopy?.instagramCaption || !activeJob.platformCopy?.youtubeTitle || !activeJob.platformCopy?.youtubeDescription || !activeJob.platformCopy?.youtubeTags) {
+          activeJobId = jobId;
+          activeScriptData = activeJob.scriptData || null;
+          await generateSocialCopy();
+          await loadJobs();
+          activeJob = jobs.find(item => item.id === jobId) || activeJob;
+          if (!activeJob.platformCopy?.facebookCaption || !activeJob.platformCopy?.instagramCaption || !activeJob.platformCopy?.youtubeTitle || !activeJob.platformCopy?.youtubeDescription || !activeJob.platformCopy?.youtubeTags) {
+            setStudioStatus("Video सुरक्षित है, लेकिन captions नहीं बन पाए। Captions & Buffer tab में Generate Captions दोबारा दबाएँ।", true);
+            return true;
+          }
+        }
+        writePlatformCopyToFields(activeJob.platformCopy);
+        refreshBufferPublishControls();
+        setStudioStatus("Video और सभी platform captions/SEO तैयार हैं। अब एक ही बार Final Review करके Approve करें।");
         return true;
       }
       if (task.status === "failed") {
@@ -3162,7 +3178,7 @@
       const approveId = approveRow?.dataset.jobId;
       const approveJob = jobs.find(job => job.id === approveId);
       if (!approveId || !approveJob || !approveJob.renderedVideoFile || approveJob.status !== "review") return;
-      const confirmed = window.confirm("क्या आपने final video, Hindi voice, subtitles और scene visuals review कर लिए हैं?\n\nApprove करने के बाद Buffer publishing enable हो सकती है।");
+      const confirmed = window.confirm("क्या आपने final video, Hindi voice, subtitles, scene visuals और Facebook/Instagram/YouTube captions व SEO review कर लिए हैं?\n\nएक बार Approve करने पर video और सभी captions साथ में approved होंगे और Buffer publishing enable हो जाएगी।");
       if (!confirmed) return;
       approveButton.disabled = true;
       approveButton.textContent = "Approving…";
@@ -3174,7 +3190,7 @@
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Approval save नहीं हुआ।");
-        setMessage("Video Approved हो गई। अब Studio में Captions & Buffer खोलें।");
+        setMessage("Video और सभी platform captions Approved हो गए। अब Buffer में channels चुनकर schedule करें।");
         await loadJobs();
       } catch (error) {
         approveButton.disabled = false;
