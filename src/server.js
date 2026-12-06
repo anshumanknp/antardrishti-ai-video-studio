@@ -595,7 +595,10 @@ app.get("/api/health", (_req, res) => {
 });
 
 
-async function callBufferApi(query, variables = {}) {
+let bufferApiQueue = Promise.resolve();
+let bufferRateLimitUntil = 0;
+
+async function callBufferApiOnce(query, variables = {}) {
   if (!BUFFER_API_KEY) {
     const error = new Error("Buffer API key configured नहीं है। local .env में BUFFER_API_KEY जोड़ें और server restart करें।");
     error.status = 503;
@@ -630,13 +633,44 @@ async function callBufferApi(query, variables = {}) {
 
   if (!response.ok) {
     const error = new Error("Buffer API request failed (HTTP " + response.status + ").");
-    error.status = response.status === 401 || response.status === 403 ? 502 : 503;
+    error.status = response.status === 401 || response.status === 403 ? 502 : response.status === 429 ? 429 : 503;
+    const retryAfter = Number(response.headers.get("retry-after"));
+    error.retryAfterMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 0;
     throw error;
   }
   if (Array.isArray(payload.errors) && payload.errors.length) {
-    throw new Error(String(payload.errors[0]?.message || "Buffer API request failed.").slice(0, 500));
+    const message = String(payload.errors[0]?.message || "Buffer API request failed.").slice(0, 500);
+    const error = new Error(message);
+    if (/rate.?limit|too many requests|429/i.test(message)) error.status = 429;
+    throw error;
   }
   return payload.data || {};
+}
+
+function waitForBuffer(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function callBufferApi(query, variables = {}) {
+  const request = async () => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const cooldown = Math.max(0, bufferRateLimitUntil - Date.now());
+      if (cooldown) await waitForBuffer(cooldown);
+      try {
+        return await callBufferApiOnce(query, variables);
+      } catch (error) {
+        if (error?.status !== 429 || attempt === 3) throw error;
+        const delay = error.retryAfterMs || [30000, 60000, 120000][attempt];
+        bufferRateLimitUntil = Date.now() + delay;
+        console.warn("[buffer-api] rate limited; retry " + (attempt + 1) + "/3 after " + Math.ceil(delay / 1000) + "s");
+        await waitForBuffer(delay);
+      }
+    }
+  };
+
+  const result = bufferApiQueue.then(request, request);
+  bufferApiQueue = result.then(() => undefined, () => undefined);
+  return result;
 }
 
 async function fetchBufferOrganizationsAndChannels() {
