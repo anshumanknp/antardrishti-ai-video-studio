@@ -316,6 +316,8 @@
     <header class="topbar">
       <div class="crumb">Workspace&nbsp; / &nbsp;Dashboard</div>
       <div class="top-actions">
+        <button class="secondary-btn" id="checkBufferNowBtn" type="button">Check Buffer now</button>
+        <button class="secondary-btn" id="testEmailBtn" type="button">Test email</button>
         <span class="connection"><span class="dot"></span>Local workspace</span>
         <a class="secondary-btn" href="/publishing.html">Publishing Centre</a>
         <a class="primary-btn" href="#create">＋ New video brief</a>
@@ -354,6 +356,22 @@
           <div class="stat-foot">Approved for export</div>
         </article>
       </div>
+
+      <section class="panel" id="bufferDashboardPanel" style="margin:18px 0">
+        <div class="panel-heading">
+          <div><h2>Buffer Publishing · Live status</h2><div class="panel-kicker" id="bufferDashboardSync">Buffer से वास्तविक scheduled posts पढ़े जा रहे हैं…</div></div>
+          <button class="secondary-btn" id="refreshBufferDashboardBtn" type="button">↻ Refresh Buffer</button>
+        </div>
+        <div class="stats" style="grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0">
+          <article class="stat-card"><div class="stat-top">Scheduled in Buffer</div><div class="stat-value" id="bufferScheduledCount">—</div><div class="stat-foot">Buffer का live count</div></article>
+          <article class="stat-card"><div class="stat-top">Published today</div><div class="stat-value" id="bufferPublishedToday">—</div><div class="stat-foot">Buffer sent status</div></article>
+          <article class="stat-card"><div class="stat-top">Publishing errors</div><div class="stat-value" id="bufferErrorCount">—</div><div class="stat-foot">Buffer error status</div></article>
+          <article class="stat-card"><div class="stat-top">Connected channels</div><div class="stat-value" id="bufferChannelCount">—</div><div class="stat-foot">Buffer accounts/channels</div></article>
+        </div>
+        <div class="panel-kicker" style="margin:10px 0">Upcoming posts already scheduled in Buffer</div>
+        <div class="table-wrap"><table><thead><tr><th>Scheduled date</th><th>Channel</th><th>Post</th><th>Status</th><th>Source</th></tr></thead><tbody id="bufferUpcomingRows"><tr><td colspan="5">Buffer sync pending…</td></tr></tbody></table></div>
+        <p class="panel-kicker" id="bufferDashboardMessage" style="margin:10px 0 0">Dashboard publishing numbers will use Buffer as the source of truth.</p>
+      </section>
 
       <div class="overview-grid">
         <section class="panel">
@@ -723,6 +741,44 @@
   const emptyState = document.getElementById("emptyState");
   const messageEl = document.getElementById("message");
   const searchInput = document.getElementById("searchInput");
+
+  document.getElementById("checkBufferNowBtn")?.addEventListener("click", async () => {
+    const button = document.getElementById("checkBufferNowBtn");
+    button.disabled = true;
+    const previous = button.textContent;
+    button.textContent = "Checking...";
+    try {
+      const response = await fetch("/api/monitoring/check", { method: "POST" });
+      const result = await response.json();
+      messageEl.textContent = result.message || result.error || "Buffer check complete.";
+      messageEl.style.color = result.ok ? "var(--green)" : "var(--red)";
+    } catch (error) {
+      messageEl.textContent = error.message || "Buffer check failed.";
+      messageEl.style.color = "var(--red)";
+    } finally {
+      button.disabled = false;
+      button.textContent = previous;
+    }
+  });
+
+  document.getElementById("testEmailBtn")?.addEventListener("click", async () => {
+    const button = document.getElementById("testEmailBtn");
+    button.disabled = true;
+    const previous = button.textContent;
+    button.textContent = "Sending...";
+    try {
+      const response = await fetch("/api/monitoring/test-email", { method: "POST" });
+      const result = await response.json();
+      messageEl.textContent = result.message || result.error || "Email test complete.";
+      messageEl.style.color = result.ok ? "var(--green)" : "var(--red)";
+    } catch (error) {
+      messageEl.textContent = error.message || "Email test failed.";
+      messageEl.style.color = "var(--red)";
+    } finally {
+      button.disabled = false;
+      button.textContent = previous;
+    }
+  });
   const filterStatus = document.getElementById("filterStatus");
   let jobs = [];
 
@@ -796,19 +852,18 @@
         '<option value="' + value + '"' + (job.status === value ? " selected" : "") + ">" + label + "</option>"
       ).join("");
       const formatLabel = job.format === "presenter" ? "AI Presenter" : job.format === "cinematic" ? "Cinematic" : "Mixed";
-      const latestBufferBatch = Array.isArray(job.bufferQueueBatches)
-        ? job.bufferQueueBatches.filter(batch => Array.isArray(batch.items) && batch.items.some(item => item.postId)).at(-1)
-        : null;
-      const platformStatus = latestBufferBatch
-        ? latestBufferBatch.items.filter(item => item.postId).map(item => {
-            const rawStatus = String(item.bufferStatus || item.attemptStatus || "").toLowerCase();
-            const label = ["published", "sent"].includes(rawStatus) ? "Published"
-              : ["scheduled", "pending"].includes(rawStatus) ? "Scheduled"
-              : ["failed", "error"].includes(rawStatus) ? "Failed"
-              : rawStatus ? rawStatus.replace(/_/g, " ") : "Awaiting status";
-            return escapeHtml(item.platform || item.channelName || "Platform") + ": " + escapeHtml(label);
-          }).join(" · ")
-        : "";
+      const allBufferItems = [
+        ...(Array.isArray(job.bufferQueueBatches) ? job.bufferQueueBatches.flatMap(batch => Array.isArray(batch.items) ? batch.items : []) : []),
+        ...(Array.isArray(job.bufferQueuedPosts) ? job.bufferQueuedPosts : [])
+      ];
+      const uniqueBufferItems = [...new Map(allBufferItems.filter(item => item.postId).map(item => [String(item.postId), item])).values()];
+      const platformStatus = uniqueBufferItems.map(item => {
+        const rawStatus = String(item.bufferStatus || item.attemptStatus || "awaiting_status").toLowerCase();
+        const label = ["published", "sent"].includes(rawStatus) ? "Published"
+          : ["scheduled", "pending", "submitted"].includes(rawStatus) ? "Scheduled"
+          : ["failed", "error"].includes(rawStatus) ? "Failed" : rawStatus.replace(/_/g, " ");
+        return escapeHtml(item.platform || item.channelName || "Platform") + ": " + escapeHtml(label);
+      }).join(" · ");
       return `
         <tr data-job-id="${escapeHtml(job.id)}">
           <td><div class="video-title">${escapeHtml(job.topic)}</div><div class="video-meta">Hindi 90% · English 10% · 9:16 vertical</div></td>
@@ -817,14 +872,70 @@
           <td>${formatDate(job.createdAt)}</td>
           <td><span class="format-pill">${escapeHtml(statusLabels[job.status] || job.status || "Brief created")}</span>${platformStatus ? '<div class="video-meta">' + platformStatus + '</div>' : ""}</td>
           <td><button class="open-script" type="button">Open Studio</button></td>
-          <td>${job.status === "review" && job.renderedVideoFile
-            ? '<button class="approve-job" type="button">Approve</button>'
-            : job.status === "review"
-              ? '<span class="video-meta">Render pending</span>'
-              : '<span class="video-meta">—</span>'}</td>
+          <td>${job.status === "review" && job.renderedVideoFile && job.platformCopy?.facebookCaption && job.platformCopy?.instagramCaption && job.platformCopy?.youtubeTitle && job.platformCopy?.youtubeDescription && job.platformCopy?.youtubeTags
+            ? '<button class="approve-job" type="button">Final Review · Approve</button>'
+            : job.status === "review" && job.renderedVideoFile
+              ? '<span class="video-meta">Captions pending</span>'
+              : job.status === "review"
+                ? '<span class="video-meta">Render pending</span>'
+                : '<span class="video-meta">—</span>'}</td>
           <td><button class="delete-job" type="button">Delete</button></td>
         </tr>`;
     }).join("");
+  }
+
+  let bufferDashboardRefreshBusy = false;
+  function bufferDashboardDate(value) {
+    if (!value) return "—";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("en-IN", {day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}).format(date);
+  }
+  function escapeBufferDashboard(value) {
+    return String(value || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+  async function loadBufferDashboard() {
+    if (bufferDashboardRefreshBusy) return;
+    bufferDashboardRefreshBusy = true;
+    const syncLabel = document.getElementById("bufferDashboardSync");
+    const message = document.getElementById("bufferDashboardMessage");
+    try {
+      const response = await fetch("/api/buffer/publishing-tracker", {cache:"no-store",signal:AbortSignal.timeout(180000)});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Buffer data sync failed.");
+      const posts = Array.isArray(data.posts) ? data.posts : [];
+      const scheduled = posts.filter(post => String(post.status || "").toLowerCase() === "scheduled")
+        .sort((a,b) => new Date(a.dueAt || 0) - new Date(b.dueAt || 0));
+      const sentToday = posts.filter(post => {
+        if (!["sent","published"].includes(String(post.status || "").toLowerCase())) return false;
+        const sentAt = new Date(post.sentAt || post.updatedAt || post.createdAt);
+        const now = new Date();
+        return !Number.isNaN(sentAt.getTime()) && sentAt.getFullYear()===now.getFullYear() && sentAt.getMonth()===now.getMonth() && sentAt.getDate()===now.getDate();
+      }).length;
+      const errors = posts.filter(post => ["error","failed"].includes(String(post.status || "").toLowerCase()));
+      document.getElementById("bufferScheduledCount").textContent = scheduled.length;
+      document.getElementById("bufferPublishedToday").textContent = sentToday;
+      document.getElementById("bufferErrorCount").textContent = errors.length;
+      document.getElementById("bufferChannelCount").textContent = (data.channels || []).length;
+      const rows = scheduled.map(post => {
+        const channel = post.channelName || post.channelService || "Buffer channel";
+        const text = String(post.text || post.topic || "Scheduled post").replace(/\s+/g," ").slice(0,150);
+        return '<tr><td>'+escapeBufferDashboard(bufferDashboardDate(post.dueAt))+'</td><td>'+escapeBufferDashboard(channel)+'</td><td>'+escapeBufferDashboard(text)+'</td><td>Scheduled</td><td>'+(post.isStudioTracked ? "Antardrishti" : "Buffer")+'</td></tr>';
+      }).join("");
+      document.getElementById("bufferUpcomingRows").innerHTML = rows || '<tr><td colspan="5">Buffer में अभी कोई scheduled post नहीं मिली।</td></tr>';
+      syncLabel.textContent = "Last Buffer sync: " + bufferDashboardDate(data.syncedAt) + " · " + posts.length + " Buffer record(s)";
+      message.textContent = data.hasMore ? "Buffer ने और records उपलब्ध बताए हैं; इस sync में अधिकतम records की सीमा तक data आया है।" : "Counts and upcoming schedule are read directly from Buffer. Studio briefs are shown separately.";
+    } catch (error) {
+      syncLabel.textContent = "Buffer sync failed";
+      message.textContent = error.message || "Buffer dashboard data load नहीं हो पाया।";
+      document.getElementById("bufferUpcomingRows").innerHTML = '<tr><td colspan="5">'+escapeBufferDashboard(error.message || "Buffer sync failed")+'</td></tr>';
+    } finally {
+      bufferDashboardRefreshBusy = false;
+    }
   }
 
   async function loadJobs() {
@@ -1946,7 +2057,21 @@
           subtitleDownload.download = activeJob.renderedSubtitleFile;
           subtitleDownload.textContent = "Download Hindi subtitles (.srt)";
         }
-        setStudioStatus("Oracle Cloud पर video तैयार है · MP4 और Hindi subtitles सुरक्षित हैं। अब preview, approve या Buffer पर schedule करें।");
+        setStudioStatus("Video तैयार है। अब Facebook, Instagram और YouTube captions/SEO अपने-आप बन रहे हैं…");
+        if (!activeJob.platformCopy?.facebookCaption || !activeJob.platformCopy?.instagramCaption || !activeJob.platformCopy?.youtubeTitle || !activeJob.platformCopy?.youtubeDescription || !activeJob.platformCopy?.youtubeTags) {
+          activeJobId = jobId;
+          activeScriptData = activeJob.scriptData || null;
+          await generateSocialCopy();
+          await loadJobs();
+          activeJob = jobs.find(item => item.id === jobId) || activeJob;
+          if (!activeJob.platformCopy?.facebookCaption || !activeJob.platformCopy?.instagramCaption || !activeJob.platformCopy?.youtubeTitle || !activeJob.platformCopy?.youtubeDescription || !activeJob.platformCopy?.youtubeTags) {
+            setStudioStatus("Video सुरक्षित है, लेकिन captions नहीं बन पाए। Captions & Buffer tab में Generate Captions दोबारा दबाएँ।", true);
+            return true;
+          }
+        }
+        writePlatformCopyToFields(activeJob.platformCopy);
+        refreshBufferPublishControls();
+        setStudioStatus("Video और सभी platform captions/SEO तैयार हैं। अब एक ही बार Final Review करके Approve करें।");
         return true;
       }
       if (task.status === "failed") {
@@ -3053,7 +3178,7 @@
       const approveId = approveRow?.dataset.jobId;
       const approveJob = jobs.find(job => job.id === approveId);
       if (!approveId || !approveJob || !approveJob.renderedVideoFile || approveJob.status !== "review") return;
-      const confirmed = window.confirm("क्या आपने final video, Hindi voice, subtitles और scene visuals review कर लिए हैं?\n\nApprove करने के बाद Buffer publishing enable हो सकती है।");
+      const confirmed = window.confirm("क्या आपने final video, Hindi voice, subtitles, scene visuals और Facebook/Instagram/YouTube captions व SEO review कर लिए हैं?\n\nएक बार Approve करने पर video और सभी captions साथ में approved होंगे और Buffer publishing enable हो जाएगी।");
       if (!confirmed) return;
       approveButton.disabled = true;
       approveButton.textContent = "Approving…";
@@ -3065,7 +3190,7 @@
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Approval save नहीं हुआ।");
-        setMessage("Video Approved हो गई। अब Studio में Captions & Buffer खोलें।");
+        setMessage("Video और सभी platform captions Approved हो गए। अब Buffer में channels चुनकर schedule करें।");
         await loadJobs();
       } catch (error) {
         approveButton.disabled = false;
@@ -3119,6 +3244,10 @@
 
   refreshImageGenerationStatus();
   loadBrandLogo();
+  loadBufferDashboard();
+  document.getElementById("refreshBufferDashboardBtn").addEventListener("click", loadBufferDashboard);
+  window.setInterval(loadBufferDashboard, 60000);
+
   loadJobs().catch(error => {
     jobsBody.innerHTML = "";
     emptyState.hidden = false;
