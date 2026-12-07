@@ -22,6 +22,8 @@ A separate, local-first workspace for planning and tracking Antardrishti short-v
 - Hindi-first content settings
 - Mixed Presenter + Cinematic format option
 - Explicit human approval workflow status
+- Optional Buffer Auto-Refill for connected Facebook, Instagram and YouTube channels. It is OFF by default, uses only approved/exported jobs with a hosted public video URL and saved platform copy, and attempts at most one refill cycle per 24 hours.
+- Auto-Refill reads the existing Buffer schedule before assigning dates. Incomplete Buffer pagination stops the cycle; existing scheduled posts are never edited or deleted.
 
 ## Gemini-powered script, voice and slide workflow
 
@@ -185,6 +187,29 @@ The tracker sync reads up to 20 pages of 50 posts per organization, covering a t
 
 The tracker sync does not create, edit or delete posts. The Publishing Calendar shows posts by scheduled date in each channel's timezone; selecting a day filters the records below. From a post row, only a post whose Buffer status is **Scheduled** can be rescheduled or cancelled. Rescheduling uses Buffer's custom schedule mode; cancellation deletes the scheduled post from Buffer after confirmation. Published, failed and unverified posts do not expose those actions. A local post ID that is not returned in the sync is labelled **Not found in sync**, not automatically treated as deleted; verify its Buffer ID and history window before retrying to avoid duplicates.
 
+### Buffer Auto-Refill and email alerts
+
+Open **Publishing Centre** and enable **Auto-Refill**. Antardrishti keeps approved, exported video jobs in the local backlog. The automatic worker checks once per India calendar day; **Refill Now** forces an immediate check. For each connected Facebook, Instagram and YouTube channel, it fills as many available future daily slots as Buffer accepts, with no more than one post per channel-local date. When Buffer reports its scheduled-post limit, the remaining approved jobs stay in Antardrishti and are retried on the next daily check or when you press **Refill Now**. Existing Buffer posts are never edited or deleted by Auto-Refill.
+
+Only jobs with an approved/exported status, a hosted public video URL and saved platform copy are eligible. The worker reads the Buffer schedule before creating posts and stops if pagination is incomplete. Keep the server running for the daily check. The dashboard shows the last run, waiting-for-slot state and email configuration.
+
+#### Configure email alerts
+
+Auto-Refill sends an immediate email when it encounters a new error, and a daily status email after its automatic daily check. Alerts go to `anshumanknp@gmail.com`. Email delivery uses Resend:
+
+1. Create a Resend account and verify a sender domain you control.
+2. Create an API key.
+3. Add these values to the local `.env` file:
+
+```env
+RESEND_API_KEY=re_your_private_key
+EMAIL_FROM=Antardrishti <alerts@your-verified-domain.example>
+```
+
+4. Restart Antardrishti. Publishing Centre should show that email alerts are configured.
+
+The sender must be verified in Resend. Do not paste the API key into chat or commit it to GitHub. If these settings are missing, scheduling still works, but the dashboard shows that email alerts are not configured.
+
 ### One-time Cloudinary setup for automatic video hosting
 
 Buffer's API does not accept a local MP4 upload. The Studio therefore uploads the rendered video to Cloudinary before creating Buffer posts.
@@ -313,3 +338,16 @@ Keep API keys in a local `.env` file or deployment secrets. Never commit credent
 ## Windows laptop and private Android access
 
 See [Windows laptop + Android access setup](docs/windows-laptop-mobile-access.md) for local FFmpeg rendering and private Tailscale access. The laptop runs the Node.js app and renderer; no Oracle VM is required.
+
+
+## Meta Ads integration (local testing)
+
+The Meta Ads page is available at `http://localhost:3460/meta-ads.html`. The integration uses server-side OAuth; access tokens are encrypted in `data/meta-ads.json` and are never sent to browser JavaScript.
+
+1. In Meta for Developers, open the `Antardrishti Ads Manager` app and add the exact redirect URI `http://localhost:3460/api/meta/callback` under Facebook Login / OAuth client settings. Enable Client OAuth Login and Web OAuth Login if those switches are shown. If Meta rejects plain HTTP for this app, use a trusted HTTPS tunnel/domain and set the matching `META_REDIRECT_URI` in `.env`.
+2. Copy the App ID and App Secret into the local `.env` file as `META_APP_ID` and `META_APP_SECRET`. Never commit or share the App Secret.
+3. Generate a separate encryption key with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` and set it as `META_TOKEN_ENCRYPTION_KEY`. Keep it stable and private; changing it prevents Antardrishti from decrypting the saved Meta token.
+4. Add `META_REDIRECT_URI=http://localhost:3460/api/meta/callback` and `META_API_VERSION=v27.0`, then restart the server.
+5. Open `http://localhost:3460/meta-ads.html`, choose Connect Meta, and approve `ads_read` and `ads_management`.
+
+The initial integration reads ad accounts, account-level insights and campaigns. It supports manually syncing reports and pausing/activating a campaign after an in-app confirmation. It does not create campaigns, change budgets, or run background Meta sync jobs. The Meta app must remain in Development Mode with the authorizing Facebook user assigned an app role for private testing; public use requires the relevant Meta access review. Keep the app secret and encryption key only in the local `.env` file.

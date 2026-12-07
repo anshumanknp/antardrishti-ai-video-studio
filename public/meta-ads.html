@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101b2b">
+  <title>Meta Ads · Antardrishti</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0d1725;--panel:#142235;--line:#2b3d54;--text:#edf2f7;--muted:#9aabc0;--gold:#d8b77a;--green:#7bc7a0;--red:#ef9999}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 Inter,system-ui,sans-serif}
+    main{width:min(1180px,100% - 32px);margin:34px auto 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+    h1{margin:0;font:500 30px Georgia,serif}h2{margin:0;font-size:16px}.sub,.muted{color:var(--muted)}.sub{margin:5px 0 0;font-size:12px}
+    .panel{padding:18px;border:1px solid var(--line);border-radius:13px;background:var(--panel);margin:14px 0}
+    .actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.btn,select{min-height:39px;border:1px solid #52647a;border-radius:8px;padding:8px 12px;background:#1b2b40;color:var(--text);font:600 12px inherit;cursor:pointer}
+    .btn.primary{background:var(--gold);border-color:var(--gold);color:#172234}.btn.danger{border-color:#8b5555;color:#ffb5b5}.btn:disabled{opacity:.55;cursor:wait}
+    .status{font-size:12px;color:var(--muted)}.status.good{color:var(--green)}.status.bad{color:var(--red)}
+    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.metric{padding:14px;border:1px solid var(--line);border-radius:10px;background:#101c2c}.metric small{display:block;color:var(--muted);font-size:11px}.metric strong{display:block;margin-top:7px;font-size:23px;font-weight:650}
+    .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0}.toolbar label{font-size:11px;color:var(--muted)}
+    .table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:720px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);font-size:12px}th{color:var(--muted);font-weight:600}
+    .pill{display:inline-block;padding:3px 8px;border:1px solid var(--line);border-radius:20px;font-size:10px;color:#c9d5e3}
+    .empty{padding:24px;text-align:center;color:var(--muted)}a{color:var(--gold)}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:25px}}
+  </style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div><h1>Meta Ads</h1><p class="sub">Meta Marketing API · Reports and campaign controls</p></div>
+    <div class="actions"><a href="/" style="font-size:12px">← Back to Studio</a><button class="btn" id="connectBtn">Connect Meta</button><button class="btn danger" id="disconnectBtn" hidden>Disconnect</button></div>
+  </header>
+  <section class="panel">
+    <div class="actions" style="justify-content:space-between">
+      <div><h2>Connection</h2><p class="sub" id="connectionText">Checking Meta configuration…</p></div>
+      <span class="status" id="connectionStatus">Checking…</span>
+    </div>
+    <p class="sub" id="pageMessage" role="status"></p>
+  </section>
+  <section class="panel" id="reportPanel" hidden>
+    <div class="actions" style="justify-content:space-between"><div><h2>Ad account performance</h2><p class="sub">Refresh is manual. Data is fetched from Meta only when you request it.</p></div><button class="btn primary" id="syncBtn">Sync Now</button></div>
+    <div class="toolbar">
+      <label for="accountSelect">AD ACCOUNT</label><select id="accountSelect"></select>
+      <label for="dateSelect">DATE RANGE</label><select id="dateSelect"><option value="last_7d">Last 7 days</option><option value="last_30d" selected>Last 30 days</option><option value="this_month">This month</option><option value="last_month">Last month</option><option value="today">Today</option><option value="yesterday">Yesterday</option></select>
+      <span class="status" id="syncTime"></span>
+    </div>
+    <div class="grid" id="metricsGrid">
+      <div class="metric"><small>Spend</small><strong>—</strong></div><div class="metric"><small>Impressions</small><strong>—</strong></div><div class="metric"><small>Reach</small><strong>—</strong></div><div class="metric"><small>Clicks</small><strong>—</strong></div>
+      <div class="metric"><small>CTR</small><strong>—</strong></div><div class="metric"><small>CPC</small><strong>—</strong></div><div class="metric"><small>CPM</small><strong>—</strong></div><div class="metric"><small>Frequency</small><strong>—</strong></div>
+    </div>
+  </section>
+  <section class="panel" id="campaignPanel" hidden>
+    <div class="actions" style="justify-content:space-between"><div><h2>Campaigns</h2><p class="sub">Pause or activate a campaign after confirmation.</p></div><span class="status" id="campaignCount"></span></div>
+    <div class="table-wrap"><table><thead><tr><th>Campaign</th><th>Objective</th><th>Delivery status</th><th>Configured status</th><th>Action</th></tr></thead><tbody id="campaignRows"><tr><td colspan="5">No data yet.</td></tr></tbody></table></div>
+  </section>
+  <p class="sub">Campaign actions are sent directly to Meta after confirmation. Ad spend and budgets are controlled in your Meta ad account.</p>
+</main>
+<script src="/auth.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let accounts = [];
+  let campaigns = [];
+  let selectedAccount = null;
+  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+  const number = value => value === undefined || value === null || value === "" ? "—" : Number(value).toLocaleString("en-IN",{maximumFractionDigits:2});
+  function message(text, bad=false){$("pageMessage").textContent=text||"";$("pageMessage").className="sub"+(bad?" status bad":"");}
+  async function api(url, options={}){
+    const response=await fetch(url,options);
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(data.error||"Request failed ("+response.status+")");
+    return data;
+  }
+  async function loadStatus(){
+    const s=await api("/api/meta/status");
+    $("connectionStatus").textContent=s.connected?"Connected":"Not connected";
+    $("connectionStatus").className="status "+(s.connected?"good":"");
+    $("connectionText").textContent=s.message;
+    $("connectBtn").hidden=s.connected;
+    $("disconnectBtn").hidden=!s.connected;
+    $("reportPanel").hidden=!s.connected;
+    $("campaignPanel").hidden=!s.connected;
+    if(s.connected) await loadAccounts();
+  }
+  async function loadAccounts(){
+    const data=await api("/api/meta/accounts");
+    accounts=data.accounts||[];
+    $("accountSelect").innerHTML=accounts.map(a=>'<option value="'+escapeHtml(a.id)+'">'+escapeHtml(a.name)+' · '+escapeHtml(a.currency||"")+'</option>').join("");
+    if(!accounts.length){message("Connected, but no ad accounts were returned for this Facebook user.",true);return;}
+    selectedAccount=accounts[0];
+    $("accountSelect").value=selectedAccount.id;
+    await syncData();
+  }
+  async function syncData(){
+    if(!selectedAccount)return;
+    $("syncBtn").disabled=true;$("syncBtn").textContent="Syncing…";
+    try{
+      const accountId=$("accountSelect").value;
+      selectedAccount=accounts.find(a=>a.id===accountId)||accounts[0];
+      const preset=$("dateSelect").value;
+      const [insightData,campaignData]=await Promise.all([
+        api("/api/meta/insights?accountId="+encodeURIComponent(accountId)+"&datePreset="+encodeURIComponent(preset)),
+        api("/api/meta/campaigns?accountId="+encodeURIComponent(accountId))
+      ]);
+      renderInsights((insightData.insights||[])[0]||{});
+      campaigns=campaignData.campaigns||[];
+      renderCampaigns();
+      $("syncTime").textContent="Synced "+new Date().toLocaleString("en-IN");
+      message("Meta Ads data updated.");
+    }catch(error){message(error.message,true);}
+    finally{$("syncBtn").disabled=false;$("syncBtn").textContent="Sync Now";}
+  }
+  function renderInsights(row){
+    const currency=selectedAccount?.currency||"";
+    const money=value=>value===undefined||value===null?"—":currency+" "+number(value);
+    const metrics=[
+      ["Spend",money(row.spend)],["Impressions",number(row.impressions)],["Reach",number(row.reach)],["Clicks",number(row.clicks)],
+      ["CTR",row.ctr===undefined?"—":number(row.ctr)+"%"],["CPC",money(row.cpc)],["CPM",money(row.cpm)],["Frequency",number(row.frequency)]
+    ];
+    $("metricsGrid").innerHTML=metrics.map(([label,value])=>'<div class="metric"><small>'+label+'</small><strong>'+escapeHtml(value)+'</strong></div>').join("");
+  }
+  function renderCampaigns(){
+    $("campaignCount").textContent=campaigns.length+" campaign(s)";
+    $("campaignRows").innerHTML=campaigns.map(c=>{
+      const status=String(c.status||"").toUpperCase();
+      const next=status==="ACTIVE"?"PAUSED":"ACTIVE";
+      const label=next==="PAUSED"?"Pause":"Activate";
+      return '<tr><td>'+escapeHtml(c.name||c.id)+'</td><td>'+escapeHtml(c.objective||"—")+'</td><td><span class="pill">'+escapeHtml(c.effective_status||"—")+'</span></td><td>'+escapeHtml(status||"—")+'</td><td><button class="btn campaign-action" data-id="'+escapeHtml(c.id)+'" data-next="'+next+'">'+label+'</button></td></tr>';
+    }).join("")||'<tr><td colspan="5" class="empty">No campaigns found for this ad account.</td></tr>';
+  }
+  $("connectBtn").addEventListener("click",()=>{window.location.href="/api/meta/connect";});
+  $("disconnectBtn").addEventListener("click",async()=>{
+    if(!window.confirm("Disconnect Meta Ads from Antardrishti?"))return;
+    try{await api("/api/meta/disconnect",{method:"POST"});message("Meta account disconnected.");await loadStatus();}
+    catch(error){message(error.message,true);}
+  });
+  $("syncBtn").addEventListener("click",syncData);
+  $("accountSelect").addEventListener("change",syncData);
+  $("dateSelect").addEventListener("change",syncData);
+  $("campaignRows").addEventListener("click",async event=>{
+    const button=event.target.closest(".campaign-action");if(!button)return;
+    const campaign=campaigns.find(c=>c.id===button.dataset.id);if(!campaign)return;
+    const next=button.dataset.next;
+    if(!window.confirm((next==="PAUSED"?"Pause":"Activate")+" this campaign? This change will be sent to Meta."))return;
+    button.disabled=true;
+    try{
+      await api("/api/meta/campaigns/"+encodeURIComponent(campaign.id)+"/status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:next})});
+      campaign.status=next;campaign.effective_status=next;renderCampaigns();message("Campaign status updated in Meta.");
+    }catch(error){message(error.message,true);button.disabled=false;}
+  });
+  const params=new URLSearchParams(location.search);
+  if(params.get("connected")==="1")message("Meta authorization completed. Loading ad accounts…");
+  if(params.get("error"))message(params.get("error"),true);
+  loadStatus().catch(error=>message(error.message,true));
+})();
+</script>
+</body>
+</html>
