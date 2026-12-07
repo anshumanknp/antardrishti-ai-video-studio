@@ -136,14 +136,20 @@ export function createMetaAdsService({
     url.searchParams.set("state", state);
     url.searchParams.set("response_type", "code");
     url.searchParams.set("scope", "ads_read,ads_management");
-    return url.toString();
+    return { url: url.toString(), state };
   }
 
-  async function completeAuthorization({ code, state, error, errorDescription }) {
+  async function completeAuthorization({ code, state, expectedState, error, errorDescription }) {
     if (error) throw httpError(errorDescription || "Meta authorization cancelled: " + error, 400);
-    const expectedExpiry = pendingStates.get(String(state || ""));
-    pendingStates.delete(String(state || ""));
-    if (!expectedExpiry || expectedExpiry <= now()) throw httpError("Meta OAuth state invalid या expire हो गया। फिर Connect करें।", 400);
+    const stateValue = String(state || "");
+    const cookieState = String(expectedState || "");
+    const stateMatches = stateValue.length === cookieState.length && stateValue.length > 0 &&
+      timingSafeEqual(Buffer.from(stateValue), Buffer.from(cookieState));
+    const expectedExpiry = pendingStates.get(stateValue);
+    pendingStates.delete(stateValue);
+    if (!stateMatches || !expectedExpiry || expectedExpiry <= now()) {
+      throw httpError("Meta OAuth state invalid या expire हो गया। फिर Connect करें।", 400);
+    }
     if (!code) throw httpError("Meta ने authorization code नहीं दिया।", 400);
 
     const shortToken = await graph("oauth/access_token", {
