@@ -2915,6 +2915,42 @@ async function deliverAutoRefillEmail(subject, text) {
   }
 }
 
+async function ensureBufferHostedVideo(job) {
+  if (String(job?.bufferVideoUrl || "").trim()) return validatePublicVideoUrl(job.bufferVideoUrl);
+  if (!job?.renderedVideoFile) throw new Error("Rendered video file is missing; render the final video first.");
+  if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_UPLOAD_PRESET) {
+    throw new Error("Cloudinary auto-upload is not configured. Set CLOUDINARY_CLOUD_NAME and CLOUDINARY_UPLOAD_PRESET in .env.");
+  }
+  const fileName = path.basename(String(job.renderedVideoFile));
+  const filePath = path.join(OUTPUT_DIR, fileName);
+  const stat = await fs.promises.stat(filePath).catch(() => null);
+  if (!stat?.isFile() || stat.size < 1000) throw new Error("Rendered video file is missing from outputs; render the final video again.");
+  const bytes = await fs.promises.readFile(filePath);
+  const form = new FormData();
+  form.append("file", new Blob([bytes], { type: job.renderedVideoMimeType || "video/mp4" }), fileName);
+  form.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+  form.append("public_id", "antardrishti/" + String(job.id));
+  form.append("overwrite", "true");
+  const response = await fetch("https://api.cloudinary.com/v1_1/" + encodeURIComponent(CLOUDINARY_CLOUD_NAME) + "/video/upload", {
+    method: "POST", body: form, signal: AbortSignal.timeout(180000)
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.secure_url) {
+    throw new Error("Cloudinary upload failed: " + String(payload.error?.message || response.statusText || "No public video URL returned").slice(0, 300));
+  }
+  const publicUrl = validatePublicVideoUrl(payload.secure_url);
+  const jobs = readJobs();
+  const freshJob = jobs.find(item => item.id === job.id);
+  if (!freshJob) throw new Error("Video job disappeared after Cloudinary upload.");
+  freshJob.bufferVideoUrl = publicUrl;
+  freshJob.cloudinaryPublicId = payload.public_id || ("antardrishti/" + String(job.id));
+  freshJob.cloudinaryUploadedAt = new Date().toISOString();
+  freshJob.updatedAt = new Date().toISOString();
+  writeJobs(jobs);
+  job.bufferVideoUrl = publicUrl;
+  return publicUrl;
+}
+
 async function runBufferAutoRefill({ force = false } = {}) {
   const settings = readBufferAutoRefillSettings();
   if (!settings.enabled) return { ok: false, skipped: true, message: "Auto-Refill is OFF." };
@@ -2994,7 +3030,8 @@ async function runBufferAutoRefill({ force = false } = {}) {
         }
         const candidate = currentJobs.find(job => {
           if (!["approved", "exported"].includes(String(job.status || "").toLowerCase())) return false;
-          if (!job.bufferVideoUrl || !job.platformCopy) return false;
+          const localRenderExists = Boolean(job.renderedVideoFile && fs.existsSync(path.join(OUTPUT_DIR, path.basename(String(job.renderedVideoFile)))));
+          if ((!job.bufferVideoUrl && !localRenderExists) || !job.platformCopy) return false;
           const copy = job.platformCopy && typeof job.platformCopy === "object" ? job.platformCopy : {};
           const caption = channel.service === "facebook" ? copy.facebookCaption
             : channel.service === "instagram" ? copy.instagramCaption
@@ -3008,8 +3045,9 @@ async function runBufferAutoRefill({ force = false } = {}) {
         if (!candidate) break;
 
         try {
+          const hostedVideoUrl = await ensureBufferHostedVideo(candidate);
           const videoFingerprint = assertBufferPublishAllowed(candidate, {
-            channelId: channel.id, videoUrl: candidate.bufferVideoUrl
+            channelId: channel.id, videoUrl: hostedVideoUrl
           });
           const schedule = findNextAvailableChannelSchedule({
             channelId: channel.id,
@@ -3022,7 +3060,7 @@ async function runBufferAutoRefill({ force = false } = {}) {
           });
           const input = buildBufferVideoPostInput({
             channel,
-            videoUrl: candidate.bufferVideoUrl,
+            videoUrl: hostedVideoUrl,
             platformCopy: candidate.platformCopy,
             isAiGenerated: true,
             scheduledAt: schedule.dueAt,
@@ -3053,7 +3091,7 @@ async function runBufferAutoRefill({ force = false } = {}) {
             dailyLimitDate: confirmedDueAt
           });
           record.scheduleMode = "auto_refill";
-          freshCandidate.bufferVideoUrl = candidate.bufferVideoUrl;
+          freshCandidate.bufferVideoUrl = hostedVideoUrl;
           freshCandidate.status = "exported";
           freshCandidate.bufferExportedAt = freshCandidate.bufferExportedAt || new Date().toISOString();
           freshCandidate.updatedAt = new Date().toISOString();
