@@ -2929,8 +2929,9 @@ async function ensureBufferHostedVideo(job) {
   const form = new FormData();
   form.append("file", new Blob([bytes], { type: job.renderedVideoMimeType || "video/mp4" }), fileName);
   form.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
-  form.append("public_id", "antardrishti/" + String(job.id));
-  form.append("overwrite", "true");
+  // Use a unique public ID for each upload attempt. Unsigned presets reject
+  // the overwrite parameter, so never send it from this server-side upload.
+  form.append("public_id", "antardrishti/" + String(job.id) + "-" + Date.now());
   const response = await fetch("https://api.cloudinary.com/v1_1/" + encodeURIComponent(CLOUDINARY_CLOUD_NAME) + "/video/upload", {
     method: "POST", body: form, signal: AbortSignal.timeout(180000)
   });
