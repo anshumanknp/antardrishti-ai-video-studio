@@ -2961,12 +2961,46 @@ async function runBufferAutoRefill({ force = false } = {}) {
       const existingPosts = postsByOrganization.get(channel.organizationId) || [];
       let channelQueued = 0;
       let channelWaiting = false;
+      const refillDiagnostics = {
+        totalVideos: 0, approvedOrExported: 0, renderedVideoReady: 0,
+        captionsReady: 0, alreadyQueued: 0, eligible: 0,
+        rejected: { status: 0, missingVideo: 0, missingCaption: 0, alreadyQueued: 0 }
+      };
       // Fill every available Buffer slot, preserving one post per channel-local calendar day.
       for (let attempt = 0; attempt < readJobs().length + 1; attempt++) {
         const currentJobs = readJobs();
+        refillDiagnostics.totalVideos = currentJobs.length;
+        for (const job of currentJobs) {
+          const statusOk = ["approved", "exported"].includes(String(job.status || "").toLowerCase());
+          const videoOk = Boolean(String(job.bufferVideoUrl || "").trim());
+          const copy = job.platformCopy && typeof job.platformCopy === "object" ? job.platformCopy : {};
+          const caption = channel.service === "facebook" ? copy.facebookCaption
+            : channel.service === "instagram" ? copy.instagramCaption
+            : copy.youtubeTitle && copy.youtubeDescription;
+          const captionsOk = Boolean(String(caption || "").trim()) &&
+            (channel.service !== "youtube" || Boolean(String(copy.youtubeDescription || "").trim()));
+          const alreadyQueued = videoOk && Boolean(findExistingBufferQueuePost(job, {
+            channelId: channel.id, videoUrl: job.bufferVideoUrl
+          }));
+          if (statusOk) refillDiagnostics.approvedOrExported += 1;
+          if (videoOk) refillDiagnostics.renderedVideoReady += 1;
+          if (captionsOk) refillDiagnostics.captionsReady += 1;
+          if (alreadyQueued) refillDiagnostics.alreadyQueued += 1;
+          if (!statusOk) refillDiagnostics.rejected.status += 1;
+          else if (!videoOk) refillDiagnostics.rejected.missingVideo += 1;
+          else if (!captionsOk) refillDiagnostics.rejected.missingCaption += 1;
+          else if (alreadyQueued) refillDiagnostics.rejected.alreadyQueued += 1;
+          else refillDiagnostics.eligible += 1;
+        }
         const candidate = currentJobs.find(job => {
           if (!["approved", "exported"].includes(String(job.status || "").toLowerCase())) return false;
           if (!job.bufferVideoUrl || !job.platformCopy) return false;
+          const copy = job.platformCopy && typeof job.platformCopy === "object" ? job.platformCopy : {};
+          const caption = channel.service === "facebook" ? copy.facebookCaption
+            : channel.service === "instagram" ? copy.instagramCaption
+            : copy.youtubeTitle && copy.youtubeDescription;
+          if (!String(caption || "").trim()) return false;
+          if (channel.service === "youtube" && !String(copy.youtubeDescription || "").trim()) return false;
           return !findExistingBufferQueuePost(job, {
             channelId: channel.id, videoUrl: job.bufferVideoUrl
           });
@@ -3044,7 +3078,8 @@ async function runBufferAutoRefill({ force = false } = {}) {
       channelResults.push({
         channel: channel.name,
         queued: channelQueued,
-        status: channelWaiting ? "waiting_for_buffer_slot" : channelQueued ? "queued" : "no_eligible_content"
+        status: channelWaiting ? "waiting_for_buffer_slot" : channelQueued ? "queued" : "no_eligible_content",
+        diagnostics: refillDiagnostics
       });
     }
 
