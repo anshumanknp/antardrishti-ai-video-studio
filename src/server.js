@@ -907,53 +907,68 @@ app.post("/api/buffer/auto-refill/run", async (_req, res) => {
   }
 });
 
+let bufferTrackerInFlight = null;
+let bufferTrackerCache = null;
+const BUFFER_TRACKER_CACHE_MS = 60 * 1000;
+
 app.get("/api/buffer/publishing-tracker", async (_req, res) => {
   if (!BUFFER_API_KEY) {
     return res.status(503).json({ error: "BUFFER_API_KEY local .env में configure नहीं है।" });
   }
 
-  const startedAt = Date.now();
-  const historyWindowDays = 730;
-  const startDate = new Date(Date.now() - historyWindowDays * 24 * 60 * 60 * 1000).toISOString();
+  if (bufferTrackerCache && Date.now() - bufferTrackerCache.cachedAt < BUFFER_TRACKER_CACHE_MS) {
+    return res.json(bufferTrackerCache.snapshot);
+  }
+
+  if (!bufferTrackerInFlight) {
+    bufferTrackerInFlight = (async () => {
+      const startedAt = Date.now();
+      const historyWindowDays = 730;
+      const startDate = new Date(Date.now() - historyWindowDays * 24 * 60 * 60 * 1000).toISOString();
+      const bufferData = await fetchBufferOrganizationsAndChannels();
+      const channels = bufferData.organizations.flatMap(organization =>
+        (organization.channels || []).map(channel => ({
+          ...channel,
+          organizationId: organization.id,
+          organizationName: organization.name
+        }))
+      );
+      const organizationResults = await Promise.all(bufferData.organizations.map(organization =>
+        fetchBufferPostsForOrganization(
+          organization,
+          (organization.channels || []).map(channel => channel.id),
+          startDate
+        )
+      ));
+      const bufferPosts = organizationResults.flatMap(result => result.posts);
+      const pageCount = organizationResults.reduce((total, result) => total + result.pageCount, 0);
+      const hasMore = organizationResults.some(result => result.hasMore);
+
+      // Reconcile saved records using the posts already fetched above. Do not
+      // issue one additional Buffer API request for every saved Post ID.
+      await syncPublishedBufferStatuses(bufferPosts);
+      const jobs = readJobs();
+      const snapshot = buildPublishingTrackerSnapshot(jobs, bufferPosts, channels, {
+        syncedAt: new Date().toISOString(),
+        historyWindowDays,
+        pageCount,
+        hasMore
+      });
+      console.info("[buffer-tracker] synced posts=" + bufferPosts.length +
+        " attempts=" + snapshot.attempts.length + " pages=" + pageCount +
+        " in " + (Date.now() - startedAt) + "ms");
+      return snapshot;
+    })().finally(() => {
+      bufferTrackerInFlight = null;
+    });
+  }
 
   try {
-    const bufferData = await fetchBufferOrganizationsAndChannels();
-    const channels = bufferData.organizations.flatMap(organization =>
-      (organization.channels || []).map(channel => ({
-        ...channel,
-        organizationId: organization.id,
-        organizationName: organization.name
-      }))
-    );
-    const organizationResults = await Promise.all(bufferData.organizations.map(organization =>
-      fetchBufferPostsForOrganization(
-        organization,
-        (organization.channels || []).map(channel => channel.id),
-        startDate
-      )
-    ));
-    const bufferPosts = organizationResults.flatMap(result => result.posts);
-    const pageCount = organizationResults.reduce((total, result) => total + result.pageCount, 0);
-    const hasMore = organizationResults.some(result => result.hasMore);
-
-    // A manual Publishing Centre sync also refreshes the saved per-platform
-    // statuses used by the Main Dashboard. No background Buffer polling.
-    await syncPublishedBufferStatuses();
-    const jobs = readJobs();
-    const snapshot = buildPublishingTrackerSnapshot(jobs, bufferPosts, channels, {
-      syncedAt: new Date().toISOString(),
-      historyWindowDays,
-      pageCount,
-      hasMore
-    });
-
-    console.info("[buffer-tracker] synced posts=" + bufferPosts.length +
-      " attempts=" + snapshot.attempts.length + " pages=" + pageCount +
-      " in " + (Date.now() - startedAt) + "ms");
+    const snapshot = await bufferTrackerInFlight;
+    bufferTrackerCache = { snapshot, cachedAt: Date.now() };
     return res.json(snapshot);
   } catch (error) {
-    console.error("[buffer-tracker] failed after " + (Date.now() - startedAt) +
-      "ms: " + (error.message || "Unknown sync error"));
+    console.error("[buffer-tracker] failed: " + (error.message || "Unknown sync error"));
     return res.status(error.status || 502).json({
       error: error.message || "Buffer publishing records sync नहीं हो पाए।"
     });
@@ -2822,8 +2837,9 @@ app.delete("/api/jobs/:id", (req, res) => {
   });
 });
 
-async function syncPublishedBufferStatuses() {
+async function syncPublishedBufferStatuses(bufferPosts = []) {
   if (!BUFFER_API_KEY) return;
+  const postsById = new Map((Array.isArray(bufferPosts) ? bufferPosts : []).map(post => [String(post.id), post]));
   const jobs = readJobs();
   let changed = false;
   for (const job of jobs) {
@@ -2839,26 +2855,22 @@ async function syncPublishedBufferStatuses() {
       if (item?.postId && !records.has(String(item.postId))) records.set(String(item.postId), item);
     }
     for (const [postId, item] of records) {
-      try {
-        const post = await fetchBufferPostById(postId);
-        if (!post) continue;
-        const status = String(post.status || item.bufferStatus || "").toLowerCase();
-        const syncedAt = new Date().toISOString();
-        item.bufferStatus = status || item.bufferStatus;
-        item.lastSyncedAt = syncedAt;
-        if (["sent", "published"].includes(status)) {
-          item.attemptStatus = "published";
-          item.publishedAt = item.publishedAt || syncedAt;
-        } else if (["error", "failed"].includes(status)) {
-          item.attemptStatus = "failed";
-          item.error = item.error || post.error?.message || "Buffer post status: " + status;
-        } else if (["scheduled", "pending"].includes(status)) {
-          item.attemptStatus = "submitted";
-        }
-        changed = true;
-      } catch (error) {
-        console.warn("[buffer-status-sync] post=" + postId + ": " + (error?.message || "sync failed"));
+      const post = postsById.get(String(postId));
+      if (!post) continue;
+      const status = String(post.status || item.bufferStatus || "").toLowerCase();
+      const syncedAt = new Date().toISOString();
+      item.bufferStatus = status || item.bufferStatus;
+      item.lastSyncedAt = syncedAt;
+      if (["sent", "published"].includes(status)) {
+        item.attemptStatus = "published";
+        item.publishedAt = item.publishedAt || post.sentAt || syncedAt;
+      } else if (["error", "failed"].includes(status)) {
+        item.attemptStatus = "failed";
+        item.error = item.error || post.error?.message || "Buffer post status: " + status;
+      } else if (["scheduled", "pending"].includes(status)) {
+        item.attemptStatus = "submitted";
       }
+      changed = true;
     }
     for (const batch of batches) {
       const items = (Array.isArray(batch.items) ? batch.items : []).filter(item => item.postId);
