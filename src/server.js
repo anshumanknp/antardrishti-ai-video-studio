@@ -3003,12 +3003,21 @@ async function runBufferAutoRefill({ force = false } = {}) {
         const currentJobs = readJobs();
         refillDiagnostics = {
           totalVideos: currentJobs.length, approvedOrExported: 0, renderedVideoReady: 0,
-          captionsReady: 0, alreadyQueued: 0, eligible: 0,
+          hostedUrlReady: 0, localRenderReady: 0, captionsReady: 0, alreadyQueued: 0, eligible: 0,
+          statusBreakdown: {},
+          cloudinaryConfigured: Boolean(CLOUDINARY_CLOUD_NAME && CLOUDINARY_UPLOAD_PRESET),
           rejected: { status: 0, missingVideo: 0, missingCaption: 0, alreadyQueued: 0 }
         };
         for (const job of currentJobs) {
-          const statusOk = ["approved", "exported"].includes(String(job.status || "").toLowerCase());
-          const videoOk = Boolean(String(job.bufferVideoUrl || "").trim());
+          const status = String(job.status || "unknown").toLowerCase();
+          refillDiagnostics.statusBreakdown[status] = (refillDiagnostics.statusBreakdown[status] || 0) + 1;
+          const statusOk = ["approved", "exported"].includes(status);
+          const hostedUrlReady = Boolean(String(job.bufferVideoUrl || "").trim());
+          const localRenderReady = Boolean(job.renderedVideoFile &&
+            fs.existsSync(path.join(OUTPUT_DIR, path.basename(String(job.renderedVideoFile)))));
+          const videoOk = hostedUrlReady || localRenderReady;
+          if (hostedUrlReady) refillDiagnostics.hostedUrlReady += 1;
+          if (localRenderReady) refillDiagnostics.localRenderReady += 1;
           const copy = job.platformCopy && typeof job.platformCopy === "object" ? job.platformCopy : {};
           const caption = channel.service === "facebook" ? copy.facebookCaption
             : channel.service === "instagram" ? copy.instagramCaption
