@@ -195,9 +195,22 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
       });
       var result=await response.json().catch(function(){return {};});
       if(!response.ok)throw new Error(result.error||result.lastRunMessage||"Auto-Refill failed.");
-      showNotice(result.lastRunMessage||"Auto-Refill check complete.",result.ok===false);
+      var diagnosticLines=(result.channels||[]).map(function(item){
+        var d=item.diagnostics||{};
+        var rejected=d.rejected||{};
+        return item.channel+": eligible "+(d.eligible||0)+"/"+(d.totalVideos||0)+
+          " · queued "+(item.queued||0)+
+          " · missing video "+(rejected.missingVideo||0)+
+          " · missing caption "+(rejected.missingCaption||0)+
+          " · already queued "+(rejected.alreadyQueued||0)+
+          " · status blocked "+(rejected.status||0);
+      });
+      showNotice((result.lastRunMessage||"Auto-Refill check complete.")+
+        (diagnosticLines.length?"\n"+diagnosticLines.join("\n"):""),result.ok===false);
       await loadAutoRefillSettings();
       await sync();
+      if(diagnosticLines.length)showNotice((result.lastRunMessage||"Auto-Refill check complete.")+
+        "\n"+diagnosticLines.join("\n"),result.ok===false);
     }catch(error){
       showNotice(error.message||"Auto-Refill could not run.",true);
     }finally{
