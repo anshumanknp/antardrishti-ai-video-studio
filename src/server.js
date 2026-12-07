@@ -2961,15 +2961,15 @@ async function runBufferAutoRefill({ force = false } = {}) {
       const existingPosts = postsByOrganization.get(channel.organizationId) || [];
       let channelQueued = 0;
       let channelWaiting = false;
-      const refillDiagnostics = {
-        totalVideos: 0, approvedOrExported: 0, renderedVideoReady: 0,
-        captionsReady: 0, alreadyQueued: 0, eligible: 0,
-        rejected: { status: 0, missingVideo: 0, missingCaption: 0, alreadyQueued: 0 }
-      };
+      let refillDiagnostics = null;
       // Fill every available Buffer slot, preserving one post per channel-local calendar day.
       for (let attempt = 0; attempt < readJobs().length + 1; attempt++) {
         const currentJobs = readJobs();
-        refillDiagnostics.totalVideos = currentJobs.length;
+        refillDiagnostics = {
+          totalVideos: currentJobs.length, approvedOrExported: 0, renderedVideoReady: 0,
+          captionsReady: 0, alreadyQueued: 0, eligible: 0,
+          rejected: { status: 0, missingVideo: 0, missingCaption: 0, alreadyQueued: 0 }
+        };
         for (const job of currentJobs) {
           const statusOk = ["approved", "exported"].includes(String(job.status || "").toLowerCase());
           const videoOk = Boolean(String(job.bufferVideoUrl || "").trim());
