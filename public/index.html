@@ -901,8 +901,14 @@
   async function loadBufferDashboard() {
     if (bufferDashboardRefreshBusy) return;
     bufferDashboardRefreshBusy = true;
+    const refreshButton = document.getElementById("refreshBufferDashboardBtn");
     const syncLabel = document.getElementById("bufferDashboardSync");
     const message = document.getElementById("bufferDashboardMessage");
+    if (refreshButton) {
+      refreshButton.disabled = true;
+      refreshButton.textContent = "Refreshing…";
+    }
+    syncLabel.textContent = "Buffer से latest posts पढ़े जा रहे हैं…";
     try {
       const response = await fetch("/api/buffer/publishing-tracker", {cache:"no-store",signal:AbortSignal.timeout(180000)});
       const data = await response.json();
@@ -935,6 +941,10 @@
       document.getElementById("bufferUpcomingRows").innerHTML = '<tr><td colspan="5">'+escapeBufferDashboard(error.message || "Buffer sync failed")+'</td></tr>';
     } finally {
       bufferDashboardRefreshBusy = false;
+      if (refreshButton) {
+        refreshButton.disabled = false;
+        refreshButton.textContent = "↻ Refresh Buffer";
+      }
     }
   }
 
@@ -3246,7 +3256,6 @@
   loadBrandLogo();
   loadBufferDashboard();
   document.getElementById("refreshBufferDashboardBtn").addEventListener("click", loadBufferDashboard);
-  window.setInterval(loadBufferDashboard, 60000);
 
   loadJobs().catch(error => {
     jobsBody.innerHTML = "";
