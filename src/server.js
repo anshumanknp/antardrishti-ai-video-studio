@@ -123,19 +123,30 @@ app.get("/api/meta/status", (_req, res) => {
   res.json(metaAds.status());
 });
 
-app.get("/api/meta/connect", (_req, res, next) => {
+app.get("/api/meta/connect", (_req, res) => {
   try {
-    return res.redirect(302, metaAds.createAuthorizationUrl());
+    const authorization = metaAds.createAuthorizationUrl();
+    const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+    res.setHeader("Set-Cookie", "meta_oauth_state=" + authorization.state +
+      "; HttpOnly; SameSite=Lax; Path=/api/meta/callback; Max-Age=600" + secure);
+    return res.redirect(302, authorization.url);
   } catch (error) {
     return res.status(error.status || 500).send(error.message || "Meta OAuth start failed.");
   }
 });
 
 app.get("/api/meta/callback", async (req, res) => {
+  const cookies = Object.fromEntries(String(req.headers.cookie || "").split(";").map(part => {
+    const index = part.indexOf("=");
+    return index < 0 ? ["", ""] : [part.slice(0, index).trim(), decodeURIComponent(part.slice(index + 1).trim())];
+  }).filter(([name]) => name));
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", "meta_oauth_state=; HttpOnly; SameSite=Lax; Path=/api/meta/callback; Max-Age=0" + secure);
   try {
     await metaAds.completeAuthorization({
       code: req.query.code,
       state: req.query.state,
+      expectedState: cookies.meta_oauth_state,
       error: req.query.error,
       errorDescription: req.query.error_description
     });
