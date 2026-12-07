@@ -19,6 +19,7 @@ import { assertBufferPublishAllowed, findDailyChannelPostingConflict, findExisti
 import { generateVoiceStudioSpeech, getVoiceStudioStatus, listVoiceStudioProfiles } from "./voice-studio-api.js";
 import { readPerformanceEntries, writePerformanceEntries, validatePerformanceEntry, buildPerformanceSummary } from "./reel-performance.js";
 import { sendAutoRefillEmail } from "./email-alerts.js";
+import { createMetaAdsService } from "./meta-ads.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -115,6 +116,73 @@ app.post("/api/auth/login", authSecurity.login);
 app.post("/api/auth/logout", authSecurity.logout);
 app.use("/api", authSecurity.apiMiddleware);
 app.use("/outputs", authSecurity.outputsMiddleware, express.static(OUTPUT_DIR));
+
+const metaAds = createMetaAdsService({ dataDir: DATA_DIR });
+
+app.get("/api/meta/status", (_req, res) => {
+  res.json(metaAds.status());
+});
+
+app.get("/api/meta/connect", (_req, res, next) => {
+  try {
+    return res.redirect(302, metaAds.createAuthorizationUrl());
+  } catch (error) {
+    return res.status(error.status || 500).send(error.message || "Meta OAuth start failed.");
+  }
+});
+
+app.get("/api/meta/callback", async (req, res) => {
+  try {
+    await metaAds.completeAuthorization({
+      code: req.query.code,
+      state: req.query.state,
+      error: req.query.error,
+      errorDescription: req.query.error_description
+    });
+    return res.redirect("/meta-ads.html?connected=1");
+  } catch (error) {
+    console.error("[meta-oauth] " + (error.message || "Authorization failed"));
+    return res.redirect("/meta-ads.html?error=" + encodeURIComponent(error.message || "Meta connection failed."));
+  }
+});
+
+app.post("/api/meta/disconnect", async (_req, res) => {
+  res.json(await metaAds.disconnect());
+});
+
+app.get("/api/meta/accounts", async (_req, res) => {
+  try {
+    res.json({ accounts: await metaAds.getAccounts() });
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.message || "Meta accounts load नहीं हो पाए।" });
+  }
+});
+
+app.get("/api/meta/campaigns", async (req, res) => {
+  try {
+    res.json({ campaigns: await metaAds.getCampaigns(req.query.accountId) });
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.message || "Meta campaigns load नहीं हो पाए।" });
+  }
+});
+
+app.get("/api/meta/insights", async (req, res) => {
+  try {
+    res.json({ insights: await metaAds.getInsights(req.query.accountId, req.query.datePreset || "last_30d") });
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.message || "Meta insights load नहीं हो पाए।" });
+  }
+});
+
+app.post("/api/meta/campaigns/:id/status", async (req, res) => {
+  try {
+    const result = await metaAds.updateCampaignStatus(req.params.id, req.body?.status);
+    res.json(result);
+  } catch (error) {
+    res.status(error.status || 502).json({ error: error.message || "Campaign status update नहीं हो पाया।" });
+  }
+});
+
 
 function readJobs() { return readJobStore(JOBS_FILE); }
 function readBufferAutoRefillSettings() {
