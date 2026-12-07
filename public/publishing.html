@@ -591,7 +591,8 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
   window.setInterval(loadAutoRefillSettings,60000);
   renderCalendar();
   loadAutoRefillSettings();
-  sync();
+  // Buffer history sync is manual to avoid expensive API calls and rate limits on page entry.
+  document.getElementById("syncInfo").textContent="Ready. Sync with Buffer दबाकर latest posts और statuses पढ़ें।";
 })();
 </script>
 </body>
