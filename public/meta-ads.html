@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#101b2b">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <title>Meta Ads · Antardrishti</title>
   <style>
     :root{color-scheme:dark;--bg:#0d1725;--panel:#142235;--line:#2b3d54;--text:#edf2f7;--muted:#9aabc0;--gold:#d8b77a;--green:#7bc7a0;--red:#ef9999}
@@ -25,7 +27,7 @@
 <main>
   <header class="top">
     <div><h1>Meta Ads</h1><p class="sub">Meta Marketing API · Reports and campaign controls</p></div>
-    <div class="actions"><a href="/" style="font-size:12px">← Back to Studio</a><button class="btn" id="connectBtn">Connect Meta</button><button class="btn danger" id="disconnectBtn" hidden>Disconnect</button></div>
+    <div class="actions"><a href="/" style="font-size:12px">← Back to Studio</a><a href="/publishing.html" style="font-size:12px">Publishing Centre</a><button class="btn" id="connectBtn">Connect Meta</button><button class="btn danger" id="disconnectBtn" hidden>Disconnect</button></div>
   </header>
   <section class="panel">
     <div class="actions" style="justify-content:space-between">
@@ -52,6 +54,7 @@
   </section>
   <p class="sub">Campaign actions are sent directly to Meta after confirmation. Ad spend and budgets are controlled in your Meta ad account.</p>
 </main>
+<script src="/pwa.js"></script>
 <script src="/auth.js"></script>
 <script>
 (() => {
@@ -62,10 +65,24 @@
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   const number = value => value === undefined || value === null || value === "" ? "—" : Number(value).toLocaleString("en-IN",{maximumFractionDigits:2});
   function message(text, bad=false){$("pageMessage").textContent=text||"";$("pageMessage").className="sub"+(bad?" status bad":"");}
+  function markReconnectRequired(text){
+    $("connectionStatus").textContent="Reconnect required";
+    $("connectionStatus").className="status bad";
+    $("connectionText").textContent="Meta authorization expire या revoke हो गई है। Reconnect Meta दबाकर दोबारा अनुमति दें।";
+    $("connectBtn").hidden=false;
+    $("connectBtn").textContent="Reconnect Meta";
+    $("disconnectBtn").hidden=false;
+    message(text,true);
+  }
   async function api(url, options={}){
     const response=await fetch(url,options);
     const data=await response.json().catch(()=>({}));
-    if(!response.ok) throw new Error(data.error||"Request failed ("+response.status+")");
+    if(!response.ok){
+      const err=new Error(data.error||"Request failed ("+response.status+")");
+      err.status=response.status;
+      err.requiresReconnect=data.requiresReconnect===true;
+      throw err;
+    }
     return data;
   }
   async function loadStatus(){
@@ -74,10 +91,17 @@
     $("connectionStatus").className="status "+(s.connected?"good":"");
     $("connectionText").textContent=s.message;
     $("connectBtn").hidden=s.connected;
+    $("connectBtn").textContent="Connect Meta";
     $("disconnectBtn").hidden=!s.connected;
     $("reportPanel").hidden=!s.connected;
     $("campaignPanel").hidden=!s.connected;
-    if(s.connected) await loadAccounts();
+    if(s.connected){
+      try{await loadAccounts();}
+      catch(error){
+        if(error.requiresReconnect)markReconnectRequired(error.message);
+        else throw error;
+      }
+    }
   }
   async function loadAccounts(){
     const data=await api("/api/meta/accounts");
@@ -104,7 +128,10 @@
       renderCampaigns();
       $("syncTime").textContent="Synced "+new Date().toLocaleString("en-IN");
       message("Meta Ads data updated.");
-    }catch(error){message(error.message,true);}
+    }catch(error){
+      if(error.requiresReconnect)markReconnectRequired(error.message);
+      else message(error.message,true);
+    }
     finally{$("syncBtn").disabled=false;$("syncBtn").textContent="Sync Now";}
   }
   function renderInsights(row){
@@ -143,7 +170,11 @@
     try{
       await api("/api/meta/campaigns/"+encodeURIComponent(campaign.id)+"/status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:next})});
       campaign.status=next;campaign.effective_status=next;renderCampaigns();message("Campaign status updated in Meta.");
-    }catch(error){message(error.message,true);button.disabled=false;}
+    }catch(error){
+      if(error.requiresReconnect)markReconnectRequired(error.message);
+      else message(error.message,true);
+      button.disabled=false;
+    }
   });
   const params=new URLSearchParams(location.search);
   if(params.get("connected")==="1")message("Meta authorization completed. Loading ad accounts…");

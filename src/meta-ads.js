@@ -99,8 +99,15 @@ export function createMetaAdsService({
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || payload.error) {
       const detail = payload?.error?.error_user_msg || payload?.error?.message || "Meta Graph API request failed.";
-      const error = httpError("Meta API: " + String(detail).slice(0, 350), response.status === 429 ? 429 : response.status === 401 ? 401 : 502);
-      error.metaCode = payload?.error?.code || null;
+      const metaCode = payload?.error?.code || null;
+      const isInvalidToken = response.status === 401 || Number(metaCode) === 190;
+      const status = isInvalidToken ? 401 : response.status === 429 ? 429 : 502;
+      const message = isInvalidToken && tokenOverride
+        ? "Meta access token expire या revoke हो गया है। Reconnect Meta दबाकर दोबारा अनुमति दें। (" + String(detail).slice(0, 260) + ")"
+        : "Meta API: " + String(detail).slice(0, 350);
+      const error = httpError(message, status);
+      error.metaCode = metaCode;
+      error.requiresReconnect = isInvalidToken && Boolean(tokenOverride);
       throw error;
     }
     return payload;

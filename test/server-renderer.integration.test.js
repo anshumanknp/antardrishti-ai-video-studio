@@ -4,13 +4,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { renderServerVideo } from "../src/server-renderer.js";
+import { renderServerVideo, resolveDevanagariFontFile } from "../src/server-renderer.js";
 
 const ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg";
 const ffprobePath = process.env.FFPROBE_PATH || "ffprobe";
-const fontFile = process.env.ANTARDRISHTI_FONT_FILE ||
-  process.env.ANTARDRISHTI_FONT_FILE ||
-  "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf";
+const fontFile = resolveDevanagariFontFile();
 
 function commandWorks(command, args) {
   const result = spawnSync(command, args, { stdio: "ignore", timeout: 5000 });

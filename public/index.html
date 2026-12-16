@@ -96,6 +96,7 @@
     .pipeline-name { display: flex; align-items: center; gap: 9px; color: #c8d2df; }
     .pipeline-icon { color: var(--gold); width: 17px; text-align: center; }
     .state-pending { color: #d5ad70; background: #d5ad7015; border: 1px solid #d5ad7035; padding: 4px 8px; border-radius: 20px; font-size: 9px; }
+    .state-ready { color: #84dfb9; background: #56c69a1a; border: 1px solid #56c69a45; padding: 4px 8px; border-radius: 20px; font-size: 9px; }
     .create-panel { margin-bottom: 16px; }
     .form-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(170px, .8fr) minmax(120px, .5fr) auto; align-items: end; gap: 12px; }
     label { display: block; margin-bottom: 7px; color: #aab8ca; font-size: 10px; font-weight: 650; }
@@ -381,12 +382,12 @@
             <span class="panel-kicker">BUILD STATUS</span>
           </div>
           <div class="pipeline">
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">✎</span>AI Hindi script generation</span><span class="state-pending">API key required</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">◉</span>AI presenter / avatar</span><span class="state-pending">Not connected</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▧</span>Cinematic AI video clips</span><span class="state-pending">Paid API later</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▣</span>AI image generation</span><span class="state-pending">Paid API later</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">♫</span>Hindi voice generation</span><span class="state-pending">API key required</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▶</span>Animated slide video export</span><span class="state-pending">Local browser</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">✎</span>AI Hindi script generation</span><span id="setupStatusScript" class="state-pending">Checking…</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">◉</span>AI presenter / avatar</span><span class="state-pending">Optional later</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▧</span>Cinematic AI video clips</span><span class="state-pending">Optional later</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▣</span>AI image generation</span><span id="setupStatusImages" class="state-pending">Checking…</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">♫</span>Hindi voice generation</span><span id="setupStatusVoice" class="state-pending">Checking…</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▶</span>Video rendering</span><span id="setupStatusRender" class="state-pending">Checking…</span></div>
           </div>
         </section>
       </div>
@@ -454,6 +455,7 @@
             <option value="review">Needs review</option>
             <option value="approved">Approved</option>
             <option value="exported">Exported</option>
+            <option value="partially_published">Partially published</option>
             <option value="published">Published</option>
             <option value="on_hold">On hold</option>
           </select>
@@ -892,7 +894,6 @@
   let currentSubtitleUrl = null;
   let imageGenerationEnabled = false;
   let bufferChannels = [];
-  let bufferScheduleValues = {};
   let cloudinaryConfig = null;
   let brandLogoImage = null;
   let brandLogoMeta = null;
@@ -1060,6 +1061,8 @@
     if (activeJob?.visualPlan?.scenes?.length) return activeJob.visualPlan;
     const specs = {
       15: { totalShots: 5, totalImages: 4 },
+      20: { totalShots: 6, totalImages: 5 },
+      25: { totalShots: 7, totalImages: 6 },
       30: { totalShots: 8, totalImages: 6 },
       45: { totalShots: 10, totalImages: 8 },
       60: { totalShots: 13, totalImages: 10 }
@@ -1178,13 +1181,30 @@
     }
   }
 
+  function setSetupBadge(id, text, ready) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.className = ready ? "state-ready" : "state-pending";
+  }
+
   async function refreshImageGenerationStatus() {
     const note = document.getElementById("imageGenerationNote");
     const button = document.getElementById("generateImagesBtn");
     try {
-      const response = await fetch("/api/health");
-      const health = await response.json();
-      imageGenerationEnabled = response.ok && health.imageGenerationEnabled === true;
+      const [healthResponse, renderResponse] = await Promise.all([
+        fetch("/api/health"),
+        fetch("/api/rendering/mode").catch(() => null)
+      ]);
+      const health = await healthResponse.json();
+      imageGenerationEnabled = healthResponse.ok && health.imageGenerationEnabled === true;
+      setSetupBadge("setupStatusScript", health.geminiConfigured ? "Gemini ready" : "API key required", Boolean(health.geminiConfigured));
+      setSetupBadge("setupStatusVoice", health.geminiConfigured ? "Gemini TTS ready" : "API key required", Boolean(health.geminiConfigured));
+      setSetupBadge("setupStatusImages", imageGenerationEnabled ? "Cloudflare ready" : "Not configured", imageGenerationEnabled);
+      if (renderResponse?.ok) {
+        const renderMode = await renderResponse.json().catch(() => ({}));
+        setSetupBadge("setupStatusRender", renderMode.serverSideAvailable ? "FFmpeg ready" : "Local browser", Boolean(renderMode.serverSideAvailable));
+      }
       if (imageGenerationEnabled) {
         note.textContent = "Cloudflare का 10,000 Neurons/day free allocation पूरे account में shared है। Studio safety cap: " +
           (health.imageDailyLimit || 30) + " images/day (Cloudflare की असली Neuron limit से अलग)। इस्तेमाल: " +
@@ -1427,91 +1447,8 @@
       .map(input => input.value);
   }
 
-  function getTimeZoneParts(date, timeZone) {
-    let zone = timeZone || "Asia/Kolkata";
-    let parts;
-    try {
-      parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-      }).formatToParts(date);
-    } catch (_) {
-      zone = "Asia/Kolkata";
-      parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-      }).formatToParts(date);
-    }
-    const values = {};
-    parts.forEach(part => { if (part.type !== "literal") values[part.type] = part.value; });
-    return values;
-  }
-
-  function formatDateTimeLocalInZone(date, timeZone) {
-    const parts = getTimeZoneParts(date, timeZone);
-    return parts.year + "-" + parts.month + "-" + parts.day + "T" + parts.hour + ":" + parts.minute;
-  }
-
-  function dateTimeLocalToIso(value, timeZone) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(value || ""));
-    if (!match) throw new Error("हर custom schedule के लिए पूरी date और time चुनें।");
-    const [, year, month, day, hour, minute] = match.map((part, index) => index ? Number(part) : part);
-    const targetWallTime = Date.UTC(year, month - 1, day, hour, minute);
-    let guess = targetWallTime;
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const local = getTimeZoneParts(new Date(guess), timeZone);
-      const representedWallTime = Date.UTC(
-        Number(local.year), Number(local.month) - 1, Number(local.day),
-        Number(local.hour), Number(local.minute)
-      );
-      guess += targetWallTime - representedWallTime;
-    }
-    const confirmed = getTimeZoneParts(new Date(guess), timeZone);
-    const matches = Number(confirmed.year) === year &&
-      Number(confirmed.month) === month && Number(confirmed.day) === day &&
-      Number(confirmed.hour) === hour && Number(confirmed.minute) === minute;
-    if (!matches) throw new Error("इस channel timezone में चुना गया local time मौजूद नहीं है। दूसरा समय चुनें।");
-    if (guess <= Date.now() + 60000) throw new Error("Publishing time कम-से-कम एक मिनट भविष्य में चुनें।");
-    return new Date(guess).toISOString();
-  }
-
-  function renderBufferScheduleInputs() {
-    const host = document.getElementById("bufferScheduleList");
-    if (!host) return;
-    const selectedIds = new Set(getSelectedBufferChannelIds());
-    const selected = bufferChannels.filter(channel => selectedIds.has(channel.id));
-    if (!selected.length) {
-      host.innerHTML = '<p class="buffer-help">कम-से-कम एक Buffer channel चुनें।</p>';
-      return;
-    }
-    host.innerHTML = selected.map(channel => {
-      const timezone = channel.timezone || "Asia/Kolkata";
-      const value = bufferScheduleValues[channel.id] || "";
-      const min = formatDateTimeLocalInZone(new Date(), timezone);
-      return '<label class="buffer-schedule-row">' +
-        '<span><strong>' + escapeHtml(String(channel.service || "").toUpperCase() + " · " + channel.name) + '</strong>' +
-        '<small>Channel timezone: ' + escapeHtml(timezone) + '</small></span>' +
-        '<input type="datetime-local" data-channel-schedule="' + escapeHtml(channel.id) + '" min="' + escapeHtml(min) +
-        '" value="' + escapeHtml(value) + '" aria-label="Schedule ' + escapeHtml(channel.name) + '"></label>';
-    }).join("");
-  }
-
-  function getSelectedBufferChannelSchedules(channelIds) {
-    const schedules = {};
-    channelIds.forEach(channelId => {
-      const value = String(bufferScheduleValues[channelId] || "").trim();
-      if (!value) {
-        schedules[channelId] = null;
-        return;
-      }
-      const channel = bufferChannels.find(item => item.id === channelId);
-      schedules[channelId] = dateTimeLocalToIso(value, channel?.timezone || "Asia/Kolkata");
-    });
-    return schedules;
-  }
-
   function refreshBufferPublishControls() {
-    const approved = ["approved", "exported"].includes(activeJob?.status);
+    const approved = ["approved", "exported", "partially_published"].includes(activeJob?.status);
     const savedCopy = isCurrentPlatformCopySaved();
     const selectedChannels = getSelectedBufferChannelIds();
     const hasCurrentRender = Boolean(currentVideoBlob && currentVideoJobId === activeJobId);
@@ -1675,7 +1612,6 @@
           '<span>' + escapeHtml(channelLabel) + orgLabel + '</span></label>';
       }).join("") || '<p class="buffer-help">Connected Buffer account में supported Facebook, Instagram या YouTube channel नहीं मिला।</p>';
 
-      renderBufferScheduleInputs();
       setBufferStatus(bufferChannels.length ? "Connected · " + bufferChannels.length + " channels" : "No supported channels", bufferChannels.length > 0);
       document.getElementById("bufferSetupNote").textContent = bufferChannels.length
         ? "Buffer connected. हर platform का पहला channel default selected है; चाहें तो selection बदलें।"
@@ -1789,7 +1725,7 @@
     const resultHost = document.getElementById("bufferResult");
     const button = document.getElementById("sendToBufferBtn");
 
-    if (!activeJob || !["approved", "exported"].includes(activeJob.status)) {
+    if (!activeJob || !["approved", "exported", "partially_published"].includes(activeJob.status)) {
       resultHost.textContent = "पहले final video और captions review करें, फिर dashboard में status Approved करें।";
       resultHost.classList.add("error");
       refreshBufferPublishControls();
@@ -1894,8 +1830,6 @@
 
   function displayScript(job) {
     activeJob = job;
-    bufferScheduleValues = {};
-    renderBufferScheduleInputs();
     activeScriptData = job.scriptData || null;
     // Caption generation depends on the loaded script, not on the startup health check.
     document.getElementById("generateSocialCopyBtn").disabled = !activeScriptData;
@@ -2395,7 +2329,7 @@
       canvas.width = 1080;
       canvas.height = 1920;
       const context = canvas.getContext("2d");
-      const targetDuration = [15, 30, 45, 60].includes(Number(activeJob.duration))
+      const targetDuration = [15, 20, 25, 30, 45, 60].includes(Number(activeJob.duration))
         ? Number(activeJob.duration)
         : 45;
       const introSec = targetDuration <= 15 ? 1.2 : targetDuration <= 30 ? 1.8 : targetDuration <= 45 ? 2.2 : 2.5;
@@ -2878,13 +2812,7 @@
   document.getElementById("copyYoutubeTagsBtn").addEventListener("click", () => copySocialField("youtubeTags", "YouTube SEO keywords"));
   document.getElementById("refreshBufferChannelsBtn").addEventListener("click", refreshBufferChannels);
   document.getElementById("bufferChannelList").addEventListener("change", () => {
-    renderBufferScheduleInputs();
     refreshBufferPublishControls();
-  });
-  document.getElementById("bufferScheduleList")?.addEventListener("input", event => {
-    const input = event.target.closest("[data-channel-schedule]");
-    if (!input) return;
-    bufferScheduleValues[input.dataset.channelSchedule] = input.value;
   });
   ["facebookCaption", "instagramCaption", "youtubeTitle", "youtubeDescription", "youtubeTags"].forEach(id => {
     document.getElementById(id).addEventListener("input", refreshBufferPublishControls);

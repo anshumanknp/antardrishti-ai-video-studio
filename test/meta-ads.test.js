@@ -64,3 +64,37 @@ test("Meta access token is stored encrypted and account data is normalized", asy
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+test("Meta invalid or revoked OAuth token (code 190) requests reconnect cleanly", async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "antardrishti-meta-revoked-"));
+  const service = createMetaAdsService({
+    dataDir, appId: "app-id", appSecret: "app-secret",
+    encryptionSecret: "test-encryption-secret-32-characters",
+    fetchImpl: async url => {
+      const parsed = new URL(url);
+      if (parsed.pathname.endsWith("/oauth/access_token")) {
+        return response({ access_token: "revoked-token", expires_in: 3600 });
+      }
+      if (parsed.pathname.endsWith("/me/adaccounts")) {
+        return response({
+          error: {
+            message: "Error validating access token: The user has not authorized application 1180415141167213.",
+            type: "OAuthException",
+            code: 190
+          }
+        }, false, 400);
+      }
+      throw new Error("Unexpected Meta URL: " + url);
+    }
+  });
+  try {
+    const auth = service.createAuthorizationUrl();
+    await service.completeAuthorization({ code: "auth-code", state: auth.state, expectedState: auth.state });
+    await assert.rejects(
+      () => service.getAccounts(),
+      err => err.status === 401 && err.metaCode === 190 && err.requiresReconnect === true && /Reconnect Meta/i.test(err.message)
+    );
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});

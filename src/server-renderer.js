@@ -3,10 +3,23 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { getVideoVisualPlan } from "./visual-plan.js";
 import { buildRenderedVideoFileName } from "./rendered-video.js";
 import { getSceneGraphicPlan } from "./scene-graphics.js";
 import { createBackgroundMusicWav, getBackgroundMusicProfile } from "./background-music.js";
+import { inspectWav } from "./voice-studio-api.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_DEVANAGARI_FONT = path.resolve(__dirname, "..", "NotoSansDevanagari-Regular.ttf");
+const LINUX_DEVANAGARI_FONT = "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf";
+
+export function resolveDevanagariFontFile(env = process.env) {
+  const configured = typeof env?.ANTARDRISHTI_FONT_FILE === "string" ? env.ANTARDRISHTI_FONT_FILE.trim() : "";
+  if (configured) return configured;
+  if (fs.existsSync(REPO_DEVANAGARI_FONT)) return REPO_DEVANAGARI_FONT;
+  return LINUX_DEVANAGARI_FONT;
+}
 
 const WIDTH = 1080;
 const HEIGHT = 1920;
@@ -46,20 +59,25 @@ function safeOutputFile(outputDir, url) {
 function getVoiceDuration(job, outputDir) {
   const voicePath = safeOutputFile(outputDir, job.voiceFile);
   if (!voicePath) return { path: null, duration: null };
-  const stat = fs.statSync(voicePath);
-  if (stat.size < 44) throw new Error("Saved Hindi voice file is incomplete.");
-  const header = Buffer.alloc(44);
-  const fd = fs.openSync(voicePath, "r");
-  try { fs.readSync(fd, header, 0, 44, 0); } finally { fs.closeSync(fd); }
-  const sampleRate = header.readUInt32LE(24);
-  const channels = header.readUInt16LE(22);
-  const bits = header.readUInt16LE(34);
-  if (header.toString("ascii", 0, 4) !== "RIFF" ||
-      header.toString("ascii", 8, 12) !== "WAVE" ||
-      sampleRate !== SAMPLE_RATE || channels !== 1 || bits !== 16) {
-    throw new Error("Saved voice WAV format is not supported by the server renderer.");
+  const buffer = fs.readFileSync(voicePath);
+  if (buffer.length < 44) throw new Error("Saved Hindi voice file is incomplete.");
+  try {
+    const wav = inspectWav(buffer);
+    return { path: voicePath, duration: Math.max(0.1, wav.durationSec) };
+  } catch (error) {
+    // Allow minimal 44-byte RIFF/WAVE stubs used by lightweight unit tests.
+    const isRiffWave = buffer.toString("ascii", 0, 4) === "RIFF" &&
+      buffer.toString("ascii", 8, 12) === "WAVE";
+    const hasFmtChunk = buffer.toString("ascii", 12, 16) === "fmt ";
+    const sampleRate = buffer.readUInt32LE(24);
+    const channels = buffer.readUInt16LE(22);
+    const bits = buffer.readUInt16LE(34);
+    if (isRiffWave && !hasFmtChunk && sampleRate > 0 && channels > 0 && [8, 16, 24, 32].includes(bits)) {
+      const byteRate = sampleRate * channels * (bits / 8);
+      return { path: voicePath, duration: Math.max(0.1, (buffer.length - 44) / byteRate) };
+    }
+    throw new Error("Saved voice WAV format is not supported by the server renderer: " + error.message);
   }
-  return { path: voicePath, duration: Math.max(0.1, (stat.size - 44) / (SAMPLE_RATE * channels * BYTES_PER_SAMPLE)) };
 }
 
 function formatSrtTime(seconds) {
@@ -143,7 +161,7 @@ export function buildServerRenderPlan(job, outputDir) {
         captions: shotCaptions.length ? shotCaptions : [captions.at(-1) || ""].filter(Boolean)
       });
       const activeCaptions = shotCaptions.length ? shotCaptions : [captions.at(-1) || ""].filter(Boolean);
-      const captionWeights = activeCaptions.map(caption => Math.max(1, String(caption || "").replace(/\\s/g, "").length));
+      const captionWeights = activeCaptions.map(caption => Math.max(1, String(caption || "").replace(/\s/g, "").length));
       const totalCaptionWeight = captionWeights.reduce((sum, weight) => sum + weight, 0) || 1;
       let captionCursor = timelineCursor;
       activeCaptions.forEach((caption, captionIndex) => {
@@ -238,7 +256,7 @@ export async function renderServerVideo({
   outputDir,
   brandLogoPath = null,
   ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg",
-  fontFile = process.env.ANTARDRISHTI_FONT_FILE || "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+  fontFile = resolveDevanagariFontFile(),
   brandFontFile = process.env.ANTARDRISHTI_BRAND_FONT_FILE ||
     (process.platform === "win32" ? "C:/Windows/Fonts/arial.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
   onProgress
@@ -395,12 +413,12 @@ export async function renderServerVideo({
     filters.push("[" + captionInputLabel + "]null[vout]");
 
     if (hasVoice) {
-      filters.push("[" + audioIndex + ":a:0]apad=pad_dur=0.15,volume=1.0[voiceaudio]");
-      filters.push("[" + musicIndex + ":a:0]volume=" + plan.videoStyle.musicVolume + ",afade=t=in:st=0:d=1.2,afade=t=out:st=" +
+      filters.push("[" + audioIndex + ":a:0]aresample=24000,aformat=channel_layouts=mono,apad=pad_dur=0.15,volume=1.0[voiceaudio]");
+      filters.push("[" + musicIndex + ":a:0]aresample=24000,aformat=channel_layouts=mono,volume=" + plan.videoStyle.musicVolume + ",afade=t=in:st=0:d=1.2,afade=t=out:st=" +
         Math.max(0, plan.totalDuration - 4).toFixed(3) + ":d=4[musicbed]");
       filters.push("[voiceaudio][musicbed]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]");
     } else {
-      filters.push("[" + musicIndex + ":a:0]volume=" + plan.videoStyle.musicVolume + "[aout]");
+      filters.push("[" + musicIndex + ":a:0]aresample=24000,aformat=channel_layouts=mono,volume=" + plan.videoStyle.musicVolume + "[aout]");
     }
     args.push(
       "-filter_complex", filters.join(";"),

@@ -125,6 +125,12 @@ test("health endpoint can pass through API protection", () => {
   assert.equal(call(auth.apiMiddleware, request({ path: "/health" })).nextCalled, true);
 });
 
+test("Meta OAuth GET callback passes through API protection while POST remains blocked", () => {
+  const auth = createAuthSecurity({ adminPassword: PASSWORD, sessionSecret: SECRET, required: true });
+  assert.equal(call(auth.apiMiddleware, request({ method: "GET", path: "/meta/callback", fetchSite: "cross-site" })).nextCalled, true);
+  assert.equal(call(auth.apiMiddleware, request({ method: "POST", path: "/meta/callback", fetchSite: "cross-site" })).res.statusCode, 401);
+});
+
 test("logout clears the cookie and revokes the current session", () => {
   const auth = createAuthSecurity({ adminPassword: PASSWORD, sessionSecret: SECRET });
   const loggedIn = login(auth);

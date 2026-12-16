@@ -14,12 +14,17 @@ import { classifyCloudflareImageError } from "./cloudflare-errors.js";
 import { buildBufferVideoPostInput, validatePublicVideoUrl, validateScheduledAt } from "./buffer-api.js";
 import { buildRenderedVideoFileName, getRenderedVideoExtension } from "./rendered-video.js";
 import { enqueueRenderTask, readRenderQueue, recoverInterruptedRenderTasks, claimNextRenderTask, updateRenderTask } from "./render-queue.js";
-import { renderServerVideo } from "./server-renderer.js";
+import { renderServerVideo, resolveDevanagariFontFile } from "./server-renderer.js";
 import { assertBufferPublishAllowed, findDailyChannelPostingConflict, findExistingBufferQueuePost, findNextAvailableChannelSchedule, recordBufferQueuePost, resetBufferApprovalIfContentChanged } from "./publishing-guard.js";
 import { generateVoiceStudioSpeech, getVoiceStudioStatus, listVoiceStudioProfiles } from "./voice-studio-api.js";
 import { readPerformanceEntries, writePerformanceEntries, validatePerformanceEntry, buildPerformanceSummary } from "./reel-performance.js";
 import { sendAutoRefillEmail } from "./email-alerts.js";
 import { createMetaAdsService } from "./meta-ads.js";
+import {
+  getGeminiCandidateModels,
+  resolveGeminiTextModel,
+  shouldRetryGeminiWithNextModel
+} from "./gemini-config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -49,9 +54,9 @@ const JOBS_FILE = path.join(DATA_DIR, "jobs.json");
 const BUFFER_AUTO_REFILL_FILE = path.join(DATA_DIR, "buffer-auto-refill.json");
 const RENDER_QUEUE_FILE = path.join(DATA_DIR, "render-queue.json");
 const FFMPEG_PATH = process.env.FFMPEG_PATH || "ffmpeg";
-const ANTARDRISHTI_FONT_FILE = process.env.ANTARDRISHTI_FONT_FILE || "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf";
+const ANTARDRISHTI_FONT_FILE = resolveDevanagariFontFile();
 const BRAND_LOGO_META_FILE = path.join(DATA_DIR, "brand-logo.json");
-const GEMINI_TEXT_MODEL = "gemini-3.8-flash";
+const GEMINI_TEXT_MODEL = resolveGeminiTextModel();
 const GEMINI_TTS_MODEL = process.env.GEMINI_TTS_MODEL || "gemini-3.1-flash-tts-preview";
 const CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || "";
 const CLOUDFLARE_API_TOKEN = process.env.CLOUDFLARE_API_TOKEN || "";
@@ -161,11 +166,18 @@ app.post("/api/meta/disconnect", async (_req, res) => {
   res.json(await metaAds.disconnect());
 });
 
+function sendMetaError(res, error, fallbackMessage) {
+  res.status(error.status || 502).json({
+    error: error.message || fallbackMessage,
+    ...(error.requiresReconnect ? { requiresReconnect: true } : {})
+  });
+}
+
 app.get("/api/meta/accounts", async (_req, res) => {
   try {
     res.json({ accounts: await metaAds.getAccounts() });
   } catch (error) {
-    res.status(error.status || 502).json({ error: error.message || "Meta accounts load नहीं हो पाए।" });
+    sendMetaError(res, error, "Meta accounts load नहीं हो पाए।");
   }
 });
 
@@ -173,7 +185,7 @@ app.get("/api/meta/campaigns", async (req, res) => {
   try {
     res.json({ campaigns: await metaAds.getCampaigns(req.query.accountId) });
   } catch (error) {
-    res.status(error.status || 502).json({ error: error.message || "Meta campaigns load नहीं हो पाए।" });
+    sendMetaError(res, error, "Meta campaigns load नहीं हो पाए।");
   }
 });
 
@@ -181,7 +193,7 @@ app.get("/api/meta/insights", async (req, res) => {
   try {
     res.json({ insights: await metaAds.getInsights(req.query.accountId, req.query.datePreset || "last_30d") });
   } catch (error) {
-    res.status(error.status || 502).json({ error: error.message || "Meta insights load नहीं हो पाए।" });
+    sendMetaError(res, error, "Meta insights load नहीं हो पाए।");
   }
 });
 
@@ -190,7 +202,7 @@ app.post("/api/meta/campaigns/:id/status", async (req, res) => {
     const result = await metaAds.updateCampaignStatus(req.params.id, req.body?.status);
     res.json(result);
   } catch (error) {
-    res.status(error.status || 502).json({ error: error.message || "Campaign status update नहीं हो पाया।" });
+    sendMetaError(res, error, "Campaign status update नहीं हो पाया।");
   }
 });
 
@@ -225,6 +237,22 @@ function removeSavedRenderedVideo(job) {
   if (!job?.renderedVideoFile) return;
   fs.rmSync(path.join(OUTPUT_DIR, path.basename(job.renderedVideoFile)), { force: true });
   if (job.renderedSubtitleFile) fs.rmSync(path.join(OUTPUT_DIR, path.basename(job.renderedSubtitleFile)), { force: true });
+}
+function removeJobOutputFiles(job) {
+  if (!job || typeof job !== "object") return;
+  removeSavedRenderedVideo(job);
+  if (job.voiceFile) {
+    const voiceName = path.basename(String(job.voiceFile));
+    if (voiceName.startsWith(job.id + ".")) {
+      fs.rmSync(path.join(OUTPUT_DIR, voiceName), { force: true });
+    }
+  }
+  for (const image of Array.isArray(job.sceneImages) ? job.sceneImages : []) {
+    const fileName = path.basename(String(image?.url || ""));
+    if (fileName.startsWith(job.id + "-scene-")) {
+      fs.rmSync(path.join(OUTPUT_DIR, fileName), { force: true });
+    }
+  }
 }
 
 function pcmToWav(pcm, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
@@ -469,12 +497,7 @@ async function callGemini(body) {
   }
 
   const requestedModel = body.model || GEMINI_TEXT_MODEL;
-  const isTextRequest = !/tts|speech/i.test(requestedModel);
-  // Try the current general-purpose Flash model first. Keep both Lite models as
-  // fallbacks because transient regional capacity issues can affect one model at a time.
-  const modelsToTry = isTextRequest
-    ? [...new Set([requestedModel, "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"])]
-    : [requestedModel];
+  const modelsToTry = getGeminiCandidateModels(requestedModel);
 
   let lastError = null;
   for (let index = 0; index < modelsToTry.length; index++) {
@@ -490,17 +513,19 @@ async function callGemini(body) {
       if (response.ok) return payload;
 
       const message = typeof payload?.error?.message === "string" ? payload.error.message : "";
-      const temporaryIssue = response.status === 503 &&
-        /(high demand|overload|temporarily unavailable|try again later|capacity)/i.test(message);
+      const retryable = shouldRetryGeminiWithNextModel({
+        status: response.status,
+        message
+      });
 
       lastError = new Error(apiError(response.status, payload));
       lastError.status = response.status === 429 ? 429 : response.status >= 500 ? 502 : response.status;
 
-      if (!temporaryIssue || index === modelsToTry.length - 1) throw lastError;
+      if (!retryable || index === modelsToTry.length - 1) throw lastError;
     } catch (error) {
       lastError = error;
       const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
-      if (!timedOut || index === modelsToTry.length - 1) {
+      if (!shouldRetryGeminiWithNextModel({ timedOut }) || index === modelsToTry.length - 1) {
         if (!error.status && timedOut) {
           const timeoutError = new Error("Gemini ने 20 seconds में response नहीं दिया। अगला available model आज़माया जा रहा है।");
           timeoutError.status = 504;
@@ -584,6 +609,7 @@ async function processNextRenderTask() {
       writeJobs(jobsAtStart);
     }
 
+    let lastProgressSyncAt = 0;
     const result = await renderServerVideo({
       job,
       outputDir: OUTPUT_DIR,
@@ -591,6 +617,9 @@ async function processNextRenderTask() {
       ffmpegPath: FFMPEG_PATH,
       fontFile: ANTARDRISHTI_FONT_FILE,
       onProgress: (progress, stage) => {
+        const nowMs = Date.now();
+        if (progress < 96 && nowMs - lastProgressSyncAt < 1500) return;
+        lastProgressSyncAt = nowMs;
         updateRenderTask(RENDER_QUEUE_FILE, task.id, { progress, stage });
         const progressJobs = readJobs();
         const progressJob = progressJobs.find(item => item.id === task.jobId);
@@ -1416,7 +1445,7 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
 app.post("/api/jobs/:id/buffer/media", (req, res) => {
   const { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });
-  if (!["approved", "exported"].includes(job.status)) {
+  if (!["approved", "exported", "partially_published"].includes(job.status)) {
     return res.status(409).json({ error: "पहले final video review करके job को Approved करें।" });
   }
   try {
@@ -1445,7 +1474,7 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
   if (!BUFFER_API_KEY) {
     return res.status(503).json({ error: "पहले local .env में BUFFER_API_KEY जोड़ें और server restart करें।" });
   }
-  if (!["approved", "exported"].includes(job.status)) {
+  if (!["approved", "exported", "partially_published"].includes(job.status)) {
     return res.status(409).json({ error: "Publishing blocked: final video और captions review करके status Approved करें।" });
   }
 
@@ -2019,7 +2048,7 @@ app.post("/api/jobs", (req, res) => {
   const allowedFormats = new Set(["mixed", "presenter", "cinematic"]);
   const selectedFormat = allowedFormats.has(format) ? format : "mixed";
   const numericDuration = Number(duration);
-  const allowedDurations = new Set([15, 20, 25]);
+  const allowedDurations = new Set([15, 20, 25, 30, 45, 60]);
   const selectedDuration = allowedDurations.has(numericDuration) ? numericDuration : 45;
   const job = {
     id: randomUUID(),
@@ -2604,12 +2633,21 @@ app.post("/api/jobs/:id/convert-to-devanagari", async (req, res) => {
       });
     }
 
+    const wasPublished = job.status === "published";
+    removeSavedRenderedVideo(job);
+    if (job.voiceFile) {
+      const voiceName = path.basename(String(job.voiceFile));
+      if (voiceName.startsWith(job.id + ".")) fs.rmSync(path.join(OUTPUT_DIR, voiceName), { force: true });
+    }
+    resetBufferApprovalIfContentChanged(job, { invalidateRenderedVideo: true });
     job.scriptData = corrected;
     job.visualPlan = getVideoVisualPlan(job.duration, corrected.scenes.length);
     job.script = corrected.voiceover;
     job.voiceFile = "";
+    job.voiceDurationSec = null;
+    job.voiceDurationMatchesTarget = null;
     job.platformCopy = null;
-    if (job.status === "approved" || job.status === "exported" || job.status === "published") {
+    if (wasPublished || job.status === "review") {
       job.status = "review";
     } else {
       job.status = "script_ready";
@@ -2906,6 +2944,7 @@ app.delete("/api/jobs/:id", (req, res) => {
 
   const [deletedJob] = jobs.splice(index, 1);
   writeJobs(jobs);
+  removeJobOutputFiles(deletedJob);
 
   console.log("[job-delete] Removed local video brief " + jobId);
   return res.json({
@@ -2968,9 +3007,16 @@ async function syncPublishedBufferStatuses(bufferPosts = []) {
     const allPublished = allItems.length > 0 && allItems.every(item =>
       ["sent", "published"].includes(String(item.bufferStatus || "").toLowerCase())
     );
+    const somePublished = allItems.some(item =>
+      ["sent", "published"].includes(String(item.bufferStatus || "").toLowerCase())
+    );
     if (allPublished && job.status !== "published") {
       job.status = "published";
       job.publishedAt = job.publishedAt || new Date().toISOString();
+      job.updatedAt = new Date().toISOString();
+      changed = true;
+    } else if (!allPublished && somePublished && ["approved", "exported"].includes(job.status)) {
+      job.status = "partially_published";
       job.updatedAt = new Date().toISOString();
       changed = true;
     }
@@ -3091,7 +3137,7 @@ async function runBufferAutoRefill({ force = false } = {}) {
         for (const job of currentJobs) {
           const status = String(job.status || "unknown").toLowerCase();
           refillDiagnostics.statusBreakdown[status] = (refillDiagnostics.statusBreakdown[status] || 0) + 1;
-          const statusOk = ["approved", "exported"].includes(status);
+          const statusOk = ["approved", "exported", "partially_published"].includes(status);
           const hostedUrlReady = Boolean(String(job.bufferVideoUrl || "").trim());
           const localRenderReady = Boolean(job.renderedVideoFile &&
             fs.existsSync(path.join(OUTPUT_DIR, path.basename(String(job.renderedVideoFile)))));
@@ -3118,7 +3164,7 @@ async function runBufferAutoRefill({ force = false } = {}) {
           else refillDiagnostics.eligible += 1;
         }
         const candidate = currentJobs.find(job => {
-          if (!["approved", "exported"].includes(String(job.status || "").toLowerCase())) return false;
+          if (!["approved", "exported", "partially_published"].includes(String(job.status || "").toLowerCase())) return false;
           const localRenderExists = Boolean(job.renderedVideoFile && fs.existsSync(path.join(OUTPUT_DIR, path.basename(String(job.renderedVideoFile)))));
           if ((!job.bufferVideoUrl && !localRenderExists) || !job.platformCopy) return false;
           const copy = job.platformCopy && typeof job.platformCopy === "object" ? job.platformCopy : {};

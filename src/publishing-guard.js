@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-const BUFFER_PUBLISHABLE_STATUSES = new Set(["approved", "exported"]);
+const BUFFER_PUBLISHABLE_STATUSES = new Set(["approved", "exported", "partially_published"]);
 
 
 function calendarDateInZone(value, timeZone) {
@@ -52,7 +52,7 @@ function fingerprintVideoUrl(videoUrl) {
 export function resetBufferApprovalIfContentChanged(job, { invalidateRenderedVideo = false } = {}) {
   if (!job || typeof job !== "object") return false;
   let changed = false;
-  if (job.status === "approved" || job.status === "exported") {
+  if (job.status === "approved" || job.status === "exported" || job.status === "partially_published") {
     job.status = "review";
     changed = true;
   }

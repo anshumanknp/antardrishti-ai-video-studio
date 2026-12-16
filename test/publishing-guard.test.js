@@ -21,7 +21,7 @@ test("Buffer queue requires an explicitly approved video job", () => {
       /set this job's dashboard status to Approved/i
     );
   }
-  for (const status of ["approved", "exported"]) {
+  for (const status of ["approved", "exported", "partially_published"]) {
     assert.equal(
     assertBufferPublishAllowed({ id: "job-1", status }, {
       channelId: "ig-1",
