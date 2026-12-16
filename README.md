@@ -338,3 +338,16 @@ Keep API keys in a local `.env` file or deployment secrets. Never commit credent
 ## Windows laptop and private Android access
 
 See [Windows laptop + Android access setup](docs/windows-laptop-mobile-access.md) for local FFmpeg rendering and private Tailscale access. The laptop runs the Node.js app and renderer; no Oracle VM is required.
+
+
+## Meta Ads integration (local testing)
+
+The Meta Ads page is available at `http://localhost:3460/meta-ads.html`. The integration uses server-side OAuth; access tokens are encrypted in `data/meta-ads.json` and are never sent to browser JavaScript.
+
+1. In Meta for Developers, open the `Antardrishti Ads Manager` app and add the exact redirect URI `http://localhost:3460/api/meta/callback` under Facebook Login / OAuth client settings. Enable Client OAuth Login and Web OAuth Login if those switches are shown. If Meta rejects plain HTTP for this app, use a trusted HTTPS tunnel/domain and set the matching `META_REDIRECT_URI` in `.env`.
+2. Copy the App ID and App Secret into the local `.env` file as `META_APP_ID` and `META_APP_SECRET`. Never commit or share the App Secret.
+3. Generate a separate encryption key with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` and set it as `META_TOKEN_ENCRYPTION_KEY`. Keep it stable and private; changing it prevents Antardrishti from decrypting the saved Meta token.
+4. Add `META_REDIRECT_URI=http://localhost:3460/api/meta/callback` and `META_API_VERSION=v27.0`, then restart the server.
+5. Open `http://localhost:3460/meta-ads.html`, choose Connect Meta, and approve `ads_read` and `ads_management`.
+
+The initial integration reads ad accounts, account-level insights and campaigns. It supports manually syncing reports and pausing/activating a campaign after an in-app confirmation. It does not create campaigns, change budgets, or run background Meta sync jobs. The Meta app must remain in Development Mode with the authorizing Facebook user assigned an app role for private testing; public use requires the relevant Meta access review. Keep the app secret and encryption key only in the local `.env` file.

@@ -28,6 +28,17 @@ jobs:
         run: npm install --ignore-scripts
       - name: Check server JavaScript syntax
         run: node --check src/server.js
+      - name: Check Meta Ads JavaScript syntax
+        run: |
+          node --check src/meta-ads.js
+          node --input-type=module -e '
+            import { readFileSync, writeFileSync } from "node:fs";
+            const html = readFileSync("public/meta-ads.html", "utf8");
+            const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+            if (!scripts.length) throw new Error("Meta Ads inline script not found");
+            writeFileSync("/tmp/antardrishti-meta-ads.js", scripts.at(-1)[1]);
+          '
+          node --check /tmp/antardrishti-meta-ads.js
       - name: Check VoiceStudio deployment scripts
         run: bash -n scripts/check-voice-studio-host.sh scripts/setup-voice-studio.sh
       - name: Check dashboard inline JavaScript syntax
