@@ -25,6 +25,34 @@ import {
   resolveGeminiTextModel,
   shouldRetryGeminiWithNextModel
 } from "./gemini-config.js";
+import {
+  GEMINI_IMAGE_MODELS,
+  generateGeminiSceneImage,
+  normalizeGeminiImageModel,
+  resolveGeminiImageConfig
+} from "./gemini-image.js";
+import {
+  buildSceneVisualTargetMeta,
+  createSceneUploadJsonMiddleware,
+  createStudioDefaultJsonMiddleware,
+  generateSceneTargetWithFallback,
+  normalizeSavedSceneImages,
+  parseUploadedImageDataUrl,
+  upsertSavedSceneImage
+} from "./scene-image-upload.js";
+import {
+  createBackgroundMusicWav,
+  getBackgroundMusicProfile,
+  listBackgroundMusicTracks
+} from "./background-music.js";
+import { VIDEO_STYLE_IDS, selectAutoCreativePreset } from "./auto-variety.js";
+import {
+  MAX_PRESENTER_VIDEO_BYTES,
+  isPresenterConsentValid,
+  readPresenterConsent,
+  validateUploadedPresenterVideo,
+  writePresenterConsent
+} from "./presenter-consent.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -53,6 +81,7 @@ const OUTPUT_DIR = path.join(__dirname, "..", "outputs");
 const JOBS_FILE = path.join(DATA_DIR, "jobs.json");
 const BUFFER_AUTO_REFILL_FILE = path.join(DATA_DIR, "buffer-auto-refill.json");
 const RENDER_QUEUE_FILE = path.join(DATA_DIR, "render-queue.json");
+const PRESENTER_CONSENT_FILE = path.join(DATA_DIR, "presenter-consent.json");
 const FFMPEG_PATH = process.env.FFMPEG_PATH || "ffmpeg";
 const ANTARDRISHTI_FONT_FILE = resolveDevanagariFontFile();
 const BRAND_LOGO_META_FILE = path.join(DATA_DIR, "brand-logo.json");
@@ -66,6 +95,9 @@ const CLOUDFLARE_IMAGE_DAILY_LIMIT = 30;
 const IMAGE_USAGE_FILE = path.join(DATA_DIR, "cloudflare-image-usage.json");
 const CLOUDFLARE_IMAGE_ENABLED = process.env.CLOUDFLARE_IMAGE_ENABLED === "true" &&
   Boolean(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN);
+const GEMINI_IMAGE_CONFIG = resolveGeminiImageConfig();
+const GEMINI_IMAGE_DAILY_LIMIT = 30;
+const GEMINI_IMAGE_USAGE_FILE = path.join(DATA_DIR, "gemini-image-usage.json");
 const BUFFER_API_KEY = process.env.BUFFER_API_KEY || "";
 const CLOUDINARY_CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME || "";
 const CLOUDINARY_UPLOAD_PRESET = process.env.CLOUDINARY_UPLOAD_PRESET || "";
@@ -106,7 +138,7 @@ if (recoveredRenderTasks) {
 }
 
 
-app.use(express.json({ limit: "3mb" }));
+app.use(createStudioDefaultJsonMiddleware(express, { limit: "3mb" }));
 app.use(express.static(path.join(__dirname, "..", "public")));
 
 const authSecurity = createAuthSecurity({
@@ -253,6 +285,12 @@ function removeJobOutputFiles(job) {
       fs.rmSync(path.join(OUTPUT_DIR, fileName), { force: true });
     }
   }
+  if (job.avatarVideoFile) {
+    const avatarName = path.basename(String(job.avatarVideoFile));
+    if (avatarName.startsWith(job.id + "-avatar.")) {
+      fs.rmSync(path.join(OUTPUT_DIR, avatarName), { force: true });
+    }
+  }
 }
 
 function pcmToWav(pcm, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
@@ -275,38 +313,38 @@ function pcmToWav(pcm, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
   return Buffer.concat([header, pcm]);
 }
 
-function readImageUsage() {
+function readImageUsage(usageFile = IMAGE_USAGE_FILE) {
   const today = new Date().toISOString().slice(0, 10);
   try {
-    const usage = JSON.parse(fs.readFileSync(IMAGE_USAGE_FILE, "utf8"));
+    const usage = JSON.parse(fs.readFileSync(usageFile, "utf8"));
     if (usage.date === today && Number.isFinite(usage.count)) return usage;
   } catch { /* Start a fresh daily counter. */ }
   return { date: today, count: 0 };
 }
 
-function writeImageUsage(usage) {
-  fs.writeFileSync(IMAGE_USAGE_FILE, JSON.stringify(usage, null, 2), "utf8");
+function writeImageUsage(usage, usageFile = IMAGE_USAGE_FILE) {
+  fs.writeFileSync(usageFile, JSON.stringify(usage, null, 2), "utf8");
 }
 
-function reserveImageUsageSlot() {
-  const usage = readImageUsage();
-  if (usage.count >= CLOUDFLARE_IMAGE_DAILY_LIMIT) {
+function reserveImageUsageSlot(usageFile = IMAGE_USAGE_FILE, dailyLimit = CLOUDFLARE_IMAGE_DAILY_LIMIT) {
+  const usage = readImageUsage(usageFile);
+  if (usage.count >= dailyLimit) {
     const error = new Error(
       "इस Studio की सुरक्षित daily image limit पूरी हो गई है (" +
-      CLOUDFLARE_IMAGE_DAILY_LIMIT + " images)। यह free-tier limit की सुरक्षा के लिए है; कल UTC reset के बाद फिर कोशिश करें।"
+      dailyLimit + " images)। यह safety limit की सुरक्षा के लिए है; कल UTC reset के बाद फिर कोशिश करें।"
     );
     error.status = 429;
     throw error;
   }
   usage.count += 1;
-  writeImageUsage(usage);
+  writeImageUsage(usage, usageFile);
   return usage;
 }
 
-function releaseImageUsageSlot() {
-  const usage = readImageUsage();
+function releaseImageUsageSlot(usageFile = IMAGE_USAGE_FILE) {
+  const usage = readImageUsage(usageFile);
   usage.count = Math.max(0, usage.count - 1);
-  writeImageUsage(usage);
+  writeImageUsage(usage, usageFile);
 }
 
 async function generateCloudflareSceneImage(prompt) {
@@ -569,10 +607,12 @@ function renderSourceSignature(job) {
   return JSON.stringify({
     id: job.id,
     duration: job.duration,
+    format: job.format,
     script: job.script,
     scriptData: job.scriptData,
     sceneImages: job.sceneImages,
-    voiceFile: job.voiceFile
+    voiceFile: job.voiceFile,
+    avatarVideoFile: job.avatarVideoFile
   });
 }
 
@@ -685,20 +725,30 @@ async function processNextRenderTask() {
 
 
 app.get("/api/health", (_req, res) => {
-  const imageUsageToday = readImageUsage().count;
+  const imageUsageToday = readImageUsage(IMAGE_USAGE_FILE).count;
+  const geminiImageUsageToday = readImageUsage(GEMINI_IMAGE_USAGE_FILE).count;
   res.json({
     ok: true,
     app: "Antardrishti AI Video Studio",
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== "PASTE_YOUR_KEY_HERE"),
     textModel: GEMINI_TEXT_MODEL,
     ttsModel: GEMINI_TTS_MODEL,
-    imageGenerationEnabled: CLOUDFLARE_IMAGE_ENABLED,
-    imageProvider: "Cloudflare Workers AI Free Tier",
+    imageGenerationEnabled: CLOUDFLARE_IMAGE_ENABLED || GEMINI_IMAGE_CONFIG.enabled,
+    cloudflareImageEnabled: CLOUDFLARE_IMAGE_ENABLED,
+    geminiImageEnabled: GEMINI_IMAGE_CONFIG.enabled,
+    geminiImageModel: GEMINI_IMAGE_CONFIG.model,
+    geminiImageModels: GEMINI_IMAGE_MODELS,
+    geminiImageDailyLimit: GEMINI_IMAGE_DAILY_LIMIT,
+    geminiImageUsageToday,
+    geminiImagesRemaining: Math.max(0, GEMINI_IMAGE_DAILY_LIMIT - geminiImageUsageToday),
+    imageProvider: CLOUDFLARE_IMAGE_ENABLED ? "Cloudflare Workers AI Free Tier" : "Google Gemini Nano Banana",
     imageModel: CLOUDFLARE_IMAGE_MODEL,
     imageDailyLimit: CLOUDFLARE_IMAGE_DAILY_LIMIT,
     imageUsageToday,
     imageImagesRemaining: Math.max(0, CLOUDFLARE_IMAGE_DAILY_LIMIT - imageUsageToday),
-    imageLimitType: "Studio safety cap; Cloudflare Neurons quota is separate"
+    imageLimitType: "Studio safety cap; provider quota is separate",
+    presenterConsentConfirmed: isPresenterConsentValid(readPresenterConsent(PRESENTER_CONSENT_FILE)),
+    presenterMode: "Free Kaggle MuseTalk 1.5 (Stage 1)"
   });
 });
 
@@ -1469,7 +1519,7 @@ app.delete("/api/jobs/:id/buffer/media", (req, res) => {
 });
 
 app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
-  const { jobs, job } = findJob(req.params.id);
+  let { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });
   if (!BUFFER_API_KEY) {
     return res.status(503).json({ error: "पहले local .env में BUFFER_API_KEY जोड़ें और server restart करें।" });
@@ -1497,11 +1547,24 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
     return res.status(400).json({ error: error.message || "एक या अधिक publishing times सही नहीं हैं।" });
   }
 
-  let videoUrl;
-  try {
-    videoUrl = validatePublicVideoUrl(req.body?.videoUrl || job.bufferVideoUrl);
-  } catch (error) {
-    return res.status(400).json({ error: error.message || "Public video URL सही नहीं है।" });
+  let videoUrl = "";
+  const rawRequestedVideoUrl = String(req.body?.videoUrl || job.bufferVideoUrl || "").trim();
+  if (rawRequestedVideoUrl) {
+    try {
+      videoUrl = validatePublicVideoUrl(rawRequestedVideoUrl);
+    } catch (error) {
+      return res.status(400).json({ error: error.message || "Public video URL सही नहीं है।" });
+    }
+  } else if (job.renderedVideoFile) {
+    try {
+      videoUrl = await ensureBufferHostedVideo(job);
+      ({ jobs, job } = findJob(req.params.id));
+      if (!job) return res.status(404).json({ error: "Video brief not found." });
+    } catch (error) {
+      return res.status(400).json({ error: error.message || "Video Cloudinary पर upload नहीं हो पाई।" });
+    }
+  } else {
+    return res.status(400).json({ error: "Public video URL सही नहीं है।" });
   }
 
   const platformCopy = job.platformCopy;
@@ -1742,7 +1805,7 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
 
     if (results.length) {
       job.bufferVideoUrl = videoUrl;
-      job.status = "exported";
+      if (job.status !== "partially_published") job.status = "exported";
       job.bufferExportedAt = new Date().toISOString();
       job.updatedAt = new Date().toISOString();
       writeJobs(jobs);
@@ -1800,31 +1863,17 @@ app.get("/api/brand/logo", (_req, res) => {
 });
 
 app.post("/api/brand/logo", (req, res) => {
-  const dataUrl = req.body?.dataUrl;
-  if (typeof dataUrl !== "string") {
-    return res.status(400).json({ error: "Logo image upload नहीं हुई।" });
+  let parsedLogo;
+  try {
+    parsedLogo = parseUploadedImageDataUrl(req.body?.dataUrl, {
+      maxBytes: 1.5 * 1024 * 1024,
+      label: "Logo",
+      tooLargeMessage: "Logo file 1.5 MB से छोटी रखें।"
+    });
+  } catch (error) {
+    return res.status(error.status || 400).json({ error: error.message });
   }
-
-  const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
-  if (!match) {
-    return res.status(400).json({ error: "केवल PNG, JPG या WebP logo upload करें।" });
-  }
-
-  const mimeType = match[1];
-  const buffer = Buffer.from(match[2], "base64");
-  if (!buffer.length || buffer.length > 1.5 * 1024 * 1024) {
-    return res.status(413).json({ error: "Logo file 1.5 MB से छोटी रखें।" });
-  }
-
-  const validSignature =
-    (mimeType === "image/png" && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) ||
-    (mimeType === "image/jpeg" && buffer[0] === 0xff && buffer[1] === 0xd8) ||
-    (mimeType === "image/webp" && buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP");
-  if (!validSignature) {
-    return res.status(400).json({ error: "Logo file format सही नहीं है। PNG, JPG या WebP चुनें।" });
-  }
-
-  const extension = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/webp" ? "webp" : "png";
+  const { buffer, mimeType, extension } = parsedLogo;
   const fileName = "antardrishti-brand-logo." + extension;
   const previousName = (() => {
     try { return JSON.parse(fs.readFileSync(BRAND_LOGO_META_FILE, "utf8"))?.fileName || ""; }
@@ -1905,6 +1954,18 @@ app.post("/api/jobs/:id/render", (req, res) => {
     return res.status(400).json({ error: "Invalid video theme selected." });
   }
   job.videoStyleId = requestedStyle;
+  if (["mixed", "presenter", "cinematic"].includes(req.body?.format)) {
+    job.format = req.body.format;
+  }
+  if (typeof req.body?.musicTrackId === "string" && req.body.musicTrackId.trim().length <= 120) {
+    job.musicTrackId = req.body.musicTrackId.trim();
+  }
+  if (req.body?.musicVolume !== undefined) {
+    const parsedVol = Number(req.body.musicVolume);
+    if (Number.isFinite(parsedVol) && parsedVol >= 0.05 && parsedVol <= 0.75) {
+      job.musicVolume = Number(parsedVol.toFixed(2));
+    }
+  }
   try {
     const queued = enqueueRenderTask(RENDER_QUEUE_FILE, job.id);
     job.renderStatus = queued.task.status;
@@ -1912,8 +1973,14 @@ app.post("/api/jobs/:id/render", (req, res) => {
     job.renderProgress = queued.task.progress;
     job.renderStage = queued.task.stage;
     job.renderError = "";
+    if (!["approved", "exported", "partially_published", "published"].includes(job.status)) {
+      job.status = "in_production";
+    }
     job.updatedAt = new Date().toISOString();
     writeJobs(jobs);
+    setImmediate(() => {
+      processNextRenderTask().catch(error => console.error("[server-render-worker] " + (error?.message || "Unknown error")));
+    });
     res.status(202).json({ ok: true, created: queued.created, task: queued.task, job });
   } catch (error) {
     res.status(500).json({ error: error.message || "Render queue में video add नहीं हो पाई।" });
@@ -2105,7 +2172,7 @@ app.post("/api/jobs/batch", (req, res) => {
   const allowedFormats = new Set(["mixed", "presenter", "cinematic"]);
   const format = allowedFormats.has(req.body?.format) ? req.body.format : "mixed";
   const numericDuration = Number(req.body?.duration || 15);
-  const duration = new Set([15, 20, 25]).has(numericDuration) ? numericDuration : 15;
+  const duration = new Set([15, 20, 25, 30, 45, 60]).has(numericDuration) ? numericDuration : 15;
   const batchId = randomUUID();
   const createdAt = new Date().toISOString();
   const newJobs = titles.map((topic, index) => ({
@@ -2144,6 +2211,103 @@ app.post("/api/jobs/batch", (req, res) => {
   res.status(201).json({ ok: true, batchId, count: newJobs.length, jobs: newJobs });
 });
 
+app.get("/api/presenter/consent", (_req, res) => {
+  const consent = readPresenterConsent(PRESENTER_CONSENT_FILE);
+  res.json({
+    ok: true,
+    consent,
+    consentValid: isPresenterConsentValid(consent),
+    maxVideoBytes: MAX_PRESENTER_VIDEO_BYTES
+  });
+});
+
+app.post("/api/presenter/consent", (req, res) => {
+  try {
+    const consent = writePresenterConsent(PRESENTER_CONSENT_FILE, req.body || {});
+    res.json({ ok: true, consent, consentValid: isPresenterConsentValid(consent) });
+  } catch (error) {
+    res.status(error.status || 400).json({ error: error.message || "Consent save नहीं हो सकी।" });
+  }
+});
+
+app.get("/api/presenter/kaggle-guide", (_req, res) => {
+  const guidePath = path.join(__dirname, "..", "docs", "musetalk-kaggle-notebook.md");
+  try {
+    const markdown = fs.readFileSync(guidePath, "utf8");
+    res.json({ ok: true, markdown });
+  } catch {
+    res.status(404).json({ error: "Kaggle MuseTalk 1.5 guide file नहीं मिली।" });
+  }
+});
+
+app.put("/api/jobs/:id/avatar-video", express.raw({
+  type: ["video/mp4", "video/quicktime", "video/webm", "application/octet-stream"],
+  limit: "150mb"
+}), async (req, res) => {
+  const consent = readPresenterConsent(PRESENTER_CONSENT_FILE);
+  if (!isPresenterConsentValid(consent)) {
+    return res.status(403).json({ error: "पहले Presenter Digital Twin Consent confirm और save करें।" });
+  }
+  const { jobs, job } = findJob(req.params.id);
+  if (!job) return res.status(404).json({ error: "Video brief not found." });
+
+  let validated;
+  try {
+    validated = validateUploadedPresenterVideo(req.body, req.headers["content-type"]);
+  } catch (error) {
+    return res.status(error.status || 400).json({ error: error.message || "Invalid presenter video file." });
+  }
+
+  const fileName = job.id + "-avatar." + validated.extension;
+  try {
+    const previousFile = job.avatarVideoFile;
+    await fs.promises.writeFile(path.join(OUTPUT_DIR, fileName), req.body);
+    if (previousFile && previousFile !== fileName && path.basename(previousFile).startsWith(job.id + "-avatar.")) {
+      fs.rmSync(path.join(OUTPUT_DIR, path.basename(previousFile)), { force: true });
+    }
+    job.avatarVideoFile = fileName;
+    job.avatarVideoMimeType = validated.mimeType;
+    job.avatarVideoUploadedAt = new Date().toISOString();
+    job.avatarPresenterName = consent.presenterName;
+    if (["brief_created", "script_ready"].includes(job.status)) job.status = "in_production";
+    removeSavedRenderedVideo(job);
+    resetBufferApprovalIfContentChanged(job, { invalidateRenderedVideo: true });
+    job.updatedAt = new Date().toISOString();
+    writeJobs(jobs);
+    res.json({
+      ok: true,
+      job,
+      avatarVideo: {
+        file: fileName,
+        url: "/outputs/" + fileName,
+        mimeType: validated.mimeType,
+        sizeBytes: req.body.length
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message || "Presenter avatar video save नहीं हो पाई।" });
+  }
+});
+
+app.delete("/api/jobs/:id/avatar-video", (req, res) => {
+  const { jobs, job } = findJob(req.params.id);
+  if (!job) return res.status(404).json({ error: "Video brief not found." });
+  if (job.avatarVideoFile) {
+    const base = path.basename(String(job.avatarVideoFile));
+    if (base.startsWith(job.id + "-avatar.")) {
+      fs.rmSync(path.join(OUTPUT_DIR, base), { force: true });
+    }
+  }
+  job.avatarVideoFile = "";
+  job.avatarVideoMimeType = "";
+  job.avatarVideoUploadedAt = "";
+  removeSavedRenderedVideo(job);
+  resetBufferApprovalIfContentChanged(job, { invalidateRenderedVideo: true });
+  job.updatedAt = new Date().toISOString();
+  writeJobs(jobs);
+  res.json({ ok: true, job });
+});
+
 app.put("/api/jobs/:id/rendered-video", express.raw({ type: "video/*", limit: "250mb" }), async (req, res) => {
   const { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });
@@ -2165,6 +2329,9 @@ app.put("/api/jobs/:id/rendered-video", express.raw({ type: "video/*", limit: "2
     job.renderedVideoMimeType = extension === "mp4" ? "video/mp4" : "video/webm";
     job.renderedVideoSizeBytes = req.body.length;
     job.renderedVideoSavedAt = new Date().toISOString();
+    if (!["approved", "exported", "partially_published", "published"].includes(job.status)) {
+      job.status = "review";
+    }
     job.updatedAt = new Date().toISOString();
     writeJobs(jobs);
     if (previousFile && previousFile !== fileName) {
@@ -2261,7 +2428,8 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
     "- Do not put Scene 1, Scene 2, Scene 3, scene numbers, headings or labels in dialogue or subtitles.",
     "- Visual directions are internal production prompts, not audience copy. They may be written in clear English so future image/video models can understand them.",
     "- Move quickly from hook to explanation to one useful takeaway and CTA.",
-    "- For each scene, automatically select exactly one image_type from: photorealistic, digital-art, 3d-render, infographics, cinematic-concept-art, historical-reconstruction, watercolor-sketch, abstract-symbolic. All eight types are enabled. Choose by each scene’s actual subject and purpose, not by variety.",
+    "- For each scene, automatically select exactly one image_type from: photorealistic, digital-art, 3d-render, infographics, cinematic-concept-art, historical-reconstruction, watercolor-sketch, abstract-symbolic. All eight types are enabled. Choose by each scene’s actual subject and purpose, and vary lighting, setting, time of day, and visual composition so every video feels visually distinctive.",
+    job.visualAtmosphere ? "- Preferred visual lighting and atmosphere for this video: " + job.visualAtmosphere : "",
     "- Use photorealistic for real people and places; digital-art for illustrated stories and mythological scenes; 3d-render for science, anatomy and objects; infographics for factual explanations and comparisons; cinematic-concept-art for emotions and visual metaphors; historical-reconstruction for period-accurate history; watercolor-sketch for nature and hand-drawn scenes; abstract-symbolic for consciousness, energy and non-literal ideas.",
     "- image_type controls the actual image model art treatment. Return the exact enum value in image_type.",
     "- Visual directions may call for photorealistic Indian settings, people, objects or abstract animation. Follow the exact direction; never replace an abstract visual with an unrelated portrait.",
@@ -2284,7 +2452,7 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
     "",
     "Before returning, check every audience-facing field. Hindi words must be in Devanagari, never Roman letters.",
     "Return only JSON matching the supplied schema."
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 
   try {
     const payload = await callGemini({
@@ -2318,7 +2486,7 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
           "Return JSON only, following this schema: " + JSON.stringify(schema),
           "SCRIPT TO CORRECT:",
           JSON.stringify(scriptData)
-        ].join("\\n"),
+        ].join("\n"),
         response_format: { type: "text", mime_type: "application/json", schema },
         generation_config: { max_output_tokens: 2400 }
       });
@@ -2387,9 +2555,23 @@ app.post("/api/jobs/:id/generate-script", async (req, res) => {
 app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
   const { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });
-  if (!CLOUDFLARE_IMAGE_ENABLED) {
+  const requestedProvider = ["cloudflare", "gemini"].includes(req.body?.imageProvider)
+    ? req.body.imageProvider
+    : ["cloudflare", "gemini"].includes(job.imageProvider)
+      ? job.imageProvider
+      : CLOUDFLARE_IMAGE_ENABLED ? "cloudflare" : "gemini";
+  const selectedGeminiModel = normalizeGeminiImageModel(
+    req.body?.geminiImageModel || job.geminiImageModel,
+    GEMINI_IMAGE_CONFIG.model
+  );
+  if (requestedProvider === "cloudflare" && !CLOUDFLARE_IMAGE_ENABLED) {
     return res.status(403).json({
-      error: "Cloudflare Workers AI free image API configured नहीं है। local .env में Cloudflare Account ID, API Token और CLOUDFLARE_IMAGE_ENABLED=true सेट करें; फिर server restart करें।"
+      error: "Cloudflare Workers AI free image API configured नहीं है। .env में Cloudflare settings जोड़ें या Nano Banana (Gemini) चुनें।"
+    });
+  }
+  if (requestedProvider === "gemini" && !GEMINI_IMAGE_CONFIG.enabled) {
+    return res.status(403).json({
+      error: "Gemini Nano Banana image generation disabled है या GEMINI_API_KEY configured नहीं है।"
     });
   }
   if (!job.scriptData || !Array.isArray(job.scriptData.scenes) || !job.scriptData.scenes.length) {
@@ -2415,17 +2597,8 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
     ? allTargets.filter(target => target.sceneIndex === selectedSceneIndex && target.variantIndex === selectedVariantIndex)
     : allTargets;
   const force = req.body?.force === true;
-  const existingImages = Array.isArray(job.sceneImages) ? job.sceneImages : [];
-  const savedImages = existingImages.map(item => ({
-    ...item,
-    variantIndex: Number.isInteger(Number(item.variantIndex)) ? Number(item.variantIndex) : 0
-  })).filter(item =>
-    Number(item.sceneIndex) >= 0 &&
-    Number(item.sceneIndex) < scenes.length &&
-    Number(item.variantIndex) >= 0
-  );
+  let savedImages = normalizeSavedSceneImages(job.sceneImages, scenes.length);
   const results = [];
-  const safeTopic = String(job.topic || "").replace(/[\r\n]+/g, " ").slice(0, 200);
 
   const pendingTargets = targets.filter(target => {
     const existing = savedImages.find(item =>
@@ -2441,54 +2614,68 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
     return res.json({ ok: true, job, sceneImages: savedImages, generatedImages: 0, visualPlan });
   }
 
+  const autoFallback = req.body?.autoFallback === true;
+  let activeProvider = requestedProvider;
+  let fallbackUsed = false;
+  let fallbackReason = "";
+
   const failedTargets = [];
   try {
     for (const target of pendingTargets) {
       try {
         const scene = scenes[target.sceneIndex];
-        const visualDirection = String(scene.visual_direction || "").trim();
-        const originalShotType = String(scene.shot_type || "medium shot").trim();
-        const shotType = target.variantIndex === 0
-          ? originalShotType
-          : getAlternateShotType(originalShotType);
-        const cameraMovement = target.variantIndex === 0
-          ? String(scene.camera_movement || "gentle push-in").trim()
-          : "slow pan with a gentle push-in";
-        const dialogueContext = String(scene.dialogue || scene.subtitle || "").trim().slice(0, 500);
-        const imageType = getSceneImageType(scene);
-        const imageTypeSpec = getImageTypeSpec(imageType);
-        const variantDirection = target.variantIndex === 0
-          ? visualDirection || "Create a calm, reflective scene that matches the video topic."
-          : "Create a distinct complementary cutaway for this same scene. Keep the same subject, setting and story, but change camera angle and visual composition. Director's scene direction: " +
-            (visualDirection || "Create a calm, reflective scene that matches the video topic.");
-        const prompt = buildCloudflareScenePrompt({
-          topic: safeTopic, dialogueContext, visualDirection: variantDirection, shotType, cameraMovement, imageType
+        const meta = buildSceneVisualTargetMeta({
+          topic: job.topic,
+          scene,
+          sceneIndex: target.sceneIndex,
+          variantIndex: target.variantIndex,
+          visualAtmosphere: job.visualAtmosphere
         });
-        const generated = await generateCloudflareSceneImage(prompt);
+        const attempt = await generateSceneTargetWithFallback({
+          provider: activeProvider,
+          geminiPrompt: meta.geminiPrompt,
+          cloudflarePrompt: meta.cloudflarePrompt,
+          autoFallback,
+          cloudflareEnabled: CLOUDFLARE_IMAGE_ENABLED,
+          generateGemini: async promptText => {
+            reserveImageUsageSlot(GEMINI_IMAGE_USAGE_FILE, GEMINI_IMAGE_DAILY_LIMIT);
+            try {
+              return await generateGeminiSceneImage({
+                prompt: promptText,
+                model: selectedGeminiModel
+              });
+            } catch (geminiError) {
+              releaseImageUsageSlot(GEMINI_IMAGE_USAGE_FILE);
+              throw geminiError;
+            }
+          },
+          generateCloudflare: promptText => generateCloudflareSceneImage(promptText)
+        });
+        if (attempt.fallbackUsed) {
+          fallbackUsed = true;
+          fallbackReason = attempt.fallbackReason;
+          activeProvider = "cloudflare";
+        }
+        const generated = attempt.generated;
         const extension = generated.mimeType.includes("jpeg") || generated.mimeType.includes("jpg")
           ? "jpg" : generated.mimeType.includes("webp") ? "webp" : "png";
         const fileName = job.id + "-scene-" + (target.sceneIndex + 1) +
           "-variant-" + (target.variantIndex + 1) + "." + extension;
         fs.writeFileSync(path.join(OUTPUT_DIR, fileName), generated.buffer);
         const item = {
-          sceneIndex: target.sceneIndex, variantIndex: target.variantIndex, shotType, cameraMovement,
-          imageType, imageTypeLabel: imageTypeSpec.label, url: "/outputs/" + fileName,
-          mimeType: generated.mimeType, model: CLOUDFLARE_IMAGE_MODEL, generatedAt: new Date().toISOString()
+          sceneIndex: target.sceneIndex, variantIndex: target.variantIndex, shotType: meta.shotType,
+          cameraMovement: meta.cameraMovement, imageType: meta.imageType, imageTypeLabel: meta.imageTypeLabel,
+          url: "/outputs/" + fileName, mimeType: generated.mimeType, provider: attempt.usedProvider,
+          model: generated.model || CLOUDFLARE_IMAGE_MODEL, generatedAt: new Date().toISOString()
         };
-        const priorIndex = savedImages.findIndex(image =>
-          Number(image.sceneIndex) === target.sceneIndex && Number(image.variantIndex) === target.variantIndex
-        );
-        if (priorIndex >= 0) {
-          const previousFile = path.basename(String(savedImages[priorIndex].url || ""));
-          if (previousFile && previousFile !== fileName && previousFile.startsWith(job.id + "-scene-")) {
-            fs.rmSync(path.join(OUTPUT_DIR, previousFile), { force: true });
-          }
-          savedImages[priorIndex] = item;
-        } else {
-          savedImages.push(item);
-        }
+        savedImages = upsertSavedSceneImage({
+          savedImages, item, jobId: job.id, fileName, outputDir: OUTPUT_DIR
+        });
         results.push(item);
+        job.imageProvider = attempt.usedProvider;
+        if (attempt.usedProvider === "gemini") job.geminiImageModel = selectedGeminiModel;
         job.sceneImages = savedImages;
+        if (["brief_created", "script_ready"].includes(job.status)) job.status = "in_production";
         removeSavedRenderedVideo(job);
         resetBufferApprovalIfContentChanged(job, { invalidateRenderedVideo: true });
         job.updatedAt = new Date().toISOString();
@@ -2497,6 +2684,7 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
         failedTargets.push({
           sceneIndex: target.sceneIndex,
           variantIndex: target.variantIndex,
+          status: error.status || 502,
           error: String(error?.message || "AI image generation failed.").slice(0, 500),
           cloudflareErrorCode: error.cloudflareErrorCode || null,
           retryAfterSeconds: error.retryAfterSeconds ?? null,
@@ -2510,6 +2698,17 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
     );
     job.updatedAt = new Date().toISOString();
     writeJobs(jobs);
+    if (results.length === 0 && failedTargets.length > 0) {
+      return res.status(failedTargets[0].status || 502).json({
+        error: failedTargets[0].error || "AI scene images generate नहीं हो पाईं।",
+        generatedImages: 0,
+        failedTargets,
+        complete: false,
+        job,
+        sceneImages: job.sceneImages,
+        visualPlan
+      });
+    }
     const complete = allTargets.every(target => job.sceneImages.some(image =>
       Number(image.sceneIndex) === target.sceneIndex &&
       Number(image.variantIndex ?? 0) === target.variantIndex &&
@@ -2517,7 +2716,7 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
     ));
     res.json({
       ok: true, job, sceneImages: job.sceneImages, generatedImages: results.length,
-      failedTargets, complete, visualPlan
+      failedTargets, complete, visualPlan, fallbackUsed, fallbackReason, activeProvider
     });
   } catch (error) {
     job.sceneImages = savedImages;
@@ -2533,6 +2732,109 @@ app.post("/api/jobs/:id/generate-scene-images", async (req, res) => {
       job, sceneImages: savedImages, visualPlan
     });
   }
+});
+
+app.get("/api/jobs/:id/scene-prompts", (req, res) => {
+  const { job } = findJob(req.params.id);
+  if (!job) return res.status(404).json({ error: "Video brief not found." });
+  if (!job.scriptData || !Array.isArray(job.scriptData.scenes) || !job.scriptData.scenes.length) {
+    return res.status(400).json({ error: "पहले video script generate करें।" });
+  }
+  const scenes = job.scriptData.scenes.slice(0, 6);
+  const visualPlan = getVideoVisualPlan(job.duration, scenes.length);
+  const prompts = getVisualImageTargets(visualPlan).map(target => {
+    const meta = buildSceneVisualTargetMeta({
+    topic: job.topic,
+    scene: scenes[target.sceneIndex],
+    sceneIndex: target.sceneIndex,
+    variantIndex: target.variantIndex,
+    visualAtmosphere: job.visualAtmosphere
+  });
+    return {
+      sceneIndex: meta.sceneIndex,
+      variantIndex: meta.variantIndex,
+      shotType: meta.shotType,
+      cameraMovement: meta.cameraMovement,
+      imageType: meta.imageType,
+      imageTypeLabel: meta.imageTypeLabel,
+      prompt: meta.geminiPrompt
+    };
+  });
+  res.json({ ok: true, visualPlan, prompts });
+});
+
+app.post("/api/jobs/:id/scene-images/upload", createSceneUploadJsonMiddleware(express, { limit: "12mb" }), (req, res) => {
+  const { jobs, job } = findJob(req.params.id);
+  if (!job) return res.status(404).json({ error: "Video brief not found." });
+  if (!job.scriptData || !Array.isArray(job.scriptData.scenes) || !job.scriptData.scenes.length) {
+    return res.status(400).json({ error: "पहले video script generate करें।" });
+  }
+  const scenes = job.scriptData.scenes.slice(0, 6);
+  const visualPlan = getVideoVisualPlan(job.duration, scenes.length);
+  const allTargets = getVisualImageTargets(visualPlan);
+  const sceneIndex = Number(req.body?.sceneIndex);
+  const variantIndex = Number(req.body?.variantIndex ?? 0);
+  if (
+    !Number.isInteger(sceneIndex) ||
+    !Number.isInteger(variantIndex) ||
+    !allTargets.some(target => target.sceneIndex === sceneIndex && target.variantIndex === variantIndex)
+  ) {
+    return res.status(400).json({ error: "Selected scene image slot valid नहीं है।" });
+  }
+
+  let parsedImage;
+  try {
+    parsedImage = parseUploadedImageDataUrl(req.body?.dataUrl, {
+      maxBytes: 8 * 1024 * 1024,
+      label: "Scene image"
+    });
+  } catch (error) {
+    return res.status(error.status || 400).json({ error: error.message });
+  }
+
+  const meta = buildSceneVisualTargetMeta({
+    topic: job.topic,
+    scene: scenes[sceneIndex],
+    sceneIndex,
+    variantIndex
+  });
+  const fileName = job.id + "-scene-" + (sceneIndex + 1) + "-variant-" + (variantIndex + 1) + "." + parsedImage.extension;
+  fs.writeFileSync(path.join(OUTPUT_DIR, fileName), parsedImage.buffer);
+
+  const item = {
+    sceneIndex,
+    variantIndex,
+    shotType: meta.shotType,
+    cameraMovement: meta.cameraMovement,
+    imageType: meta.imageType,
+    imageTypeLabel: meta.imageTypeLabel,
+    url: "/outputs/" + fileName,
+    mimeType: parsedImage.mimeType,
+    provider: "custom-upload",
+    model: "Nano Banana / Custom Upload",
+    generatedAt: new Date().toISOString()
+  };
+
+  job.visualPlan = visualPlan;
+  job.sceneImages = upsertSavedSceneImage({
+    savedImages: normalizeSavedSceneImages(job.sceneImages, scenes.length),
+    item,
+    jobId: job.id,
+    fileName,
+    outputDir: OUTPUT_DIR
+  });
+  if (["brief_created", "script_ready"].includes(job.status)) job.status = "in_production";
+  removeSavedRenderedVideo(job);
+  resetBufferApprovalIfContentChanged(job, { invalidateRenderedVideo: true });
+  job.updatedAt = new Date().toISOString();
+  writeJobs(jobs);
+
+  const complete = allTargets.every(target => job.sceneImages.some(image =>
+    Number(image.sceneIndex) === target.sceneIndex &&
+    Number(image.variantIndex ?? 0) === target.variantIndex &&
+    image.url && fs.existsSync(path.join(OUTPUT_DIR, path.basename(image.url)))
+  ));
+  res.json({ ok: true, job, item, sceneImages: job.sceneImages, visualPlan, complete });
 });
 
 app.post("/api/jobs/:id/convert-to-devanagari", async (req, res) => {
@@ -2693,6 +2995,12 @@ app.post("/api/jobs/:id/generate-voice", async (req, res) => {
   const maleVoice = MALE_TTS_VOICES.has(req.body?.maleVoice) ? req.body.maleVoice
     : MALE_TTS_VOICES.has(job.maleVoice) ? job.maleVoice : DEFAULT_MALE_VOICE;
 
+  const styleInstruction = typeof req.body?.ttsStyleInstruction === "string" && req.body.ttsStyleInstruction.trim()
+    ? req.body.ttsStyleInstruction.trim().slice(0, 300)
+    : typeof job.ttsStyleInstruction === "string" && job.ttsStyleInstruction.trim()
+      ? job.ttsStyleInstruction.trim().slice(0, 300)
+      : "Speak the following script in natural, warm, clear Indian Hindi. Use a calm, friendly educational narrator style, medium pace, and accurate Hindi pronunciation.";
+
   try {
     let wav;
     let pcm;
@@ -2718,7 +3026,7 @@ app.post("/api/jobs/:id/generate-voice", async (req, res) => {
       if (voiceMode === "female" || voiceMode === "male") {
         const voiceName = voiceMode === "female" ? femaleVoice : maleVoice;
         pcm = await generateGeminiTtsPcm(
-          "Speak the following script in natural, warm, clear Indian Hindi. Use a calm, friendly educational narrator style, medium pace, and accurate Hindi pronunciation. Preserve the words; do not translate or add an introduction.\n\n" + narration,
+          styleInstruction + " Preserve the words; do not translate or add an introduction.\n\n" + narration,
           { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
         );
         voiceModeLabel = voiceMode === "female" ? "Female narrator · " + voiceName : "Male narrator · " + voiceName;
@@ -2825,7 +3133,9 @@ app.post("/api/jobs/:id/generate-voice", async (req, res) => {
     job.voiceMode = voiceMode;
     job.femaleVoice = femaleVoice;
     job.maleVoice = maleVoice;
+    job.ttsStyleInstruction = styleInstruction;
     job.voiceModeLabel = voiceModeLabel;
+    if (["brief_created", "script_ready"].includes(job.status)) job.status = "in_production";
     job.updatedAt = new Date().toISOString();
     writeJobs(jobs);
     res.json({
@@ -2862,7 +3172,17 @@ app.patch("/api/jobs/:id", (req, res) => {
     voiceFile: job.voiceFile
   });
   const previousVoiceover = String(job.scriptData?.voiceover || job.script || "");
-  const previousVideoSource = JSON.stringify({ script: job.script, scriptData: job.scriptData, sceneImages: job.sceneImages, voiceFile: job.voiceFile });
+  const previousVideoSource = JSON.stringify({
+    format: job.format,
+    script: job.script,
+    scriptData: job.scriptData,
+    sceneImages: job.sceneImages,
+    voiceFile: job.voiceFile,
+    avatarVideoFile: job.avatarVideoFile,
+    musicTrackId: job.musicTrackId,
+    musicVolume: job.musicVolume,
+    videoStyleId: job.videoStyleId
+  });
   const previousRenderedVideoFile = job.renderedVideoFile;
   const previousVisualPlan = JSON.stringify((job.scriptData?.scenes || []).map(scene =>
     [scene.visual_direction, scene.shot_type, scene.image_type]
@@ -2881,6 +3201,13 @@ app.patch("/api/jobs/:id", (req, res) => {
     }
     job.platformCopy = copy;
   }
+  if (["mixed", "presenter", "cinematic"].includes(req.body?.format)) {
+    job.format = req.body.format;
+  }
+  if (["cloudflare", "gemini"].includes(req.body?.imageProvider)) job.imageProvider = req.body.imageProvider;
+  if (typeof req.body?.geminiImageModel === "string") {
+    job.geminiImageModel = normalizeGeminiImageModel(req.body.geminiImageModel, GEMINI_IMAGE_CONFIG.model);
+  }
   if (["female", "male", "duet", "mix"].includes(req.body?.voiceMode)) job.voiceMode = req.body.voiceMode;
   if (["gemini", "voicestudio"].includes(req.body?.voiceProvider)) job.voiceProvider = req.body.voiceProvider;
   if (typeof req.body?.voiceProfileId === "string" && /^[a-zA-Z0-9_-]{0,64}$/.test(req.body.voiceProfileId.trim())) {
@@ -2890,6 +3217,20 @@ app.patch("/api/jobs/:id", (req, res) => {
   if (typeof req.body?.voiceStudioStyle === "string") job.voiceStudioStyle = req.body.voiceStudioStyle.trim().slice(0, 1000);
   if (FEMALE_TTS_VOICES.has(req.body?.femaleVoice)) job.femaleVoice = req.body.femaleVoice;
   if (MALE_TTS_VOICES.has(req.body?.maleVoice)) job.maleVoice = req.body.maleVoice;
+  if (typeof req.body?.ttsStyleInstruction === "string") job.ttsStyleInstruction = req.body.ttsStyleInstruction.trim().slice(0, 300);
+  if (typeof req.body?.visualAtmosphere === "string") job.visualAtmosphere = req.body.visualAtmosphere.trim().slice(0, 250);
+  if (typeof req.body?.musicTrackId === "string" && req.body.musicTrackId.trim().length <= 120) {
+    job.musicTrackId = req.body.musicTrackId.trim();
+  }
+  if (req.body?.musicVolume !== undefined) {
+    const parsedVol = Number(req.body.musicVolume);
+    if (Number.isFinite(parsedVol) && parsedVol >= 0.05 && parsedVol <= 0.75) {
+      job.musicVolume = Number(parsedVol.toFixed(2));
+    }
+  }
+  if (VIDEO_STYLE_IDS.includes(req.body?.videoStyleId)) {
+    job.videoStyleId = req.body.videoStyleId;
+  }
   if (req.body?.scriptData && typeof req.body.scriptData === "object" && !Array.isArray(req.body.scriptData)) {
     const nextVoiceover = typeof req.body.scriptData.voiceover === "string"
       ? req.body.scriptData.voiceover.slice(0, 30000)
@@ -2916,7 +3257,17 @@ app.patch("/api/jobs/:id", (req, res) => {
   if (job.scriptData?.scenes?.length) {
     job.visualPlan = getVideoVisualPlan(job.duration, job.scriptData.scenes.length);
   }
-  const nextVideoSource = JSON.stringify({ script: job.script, scriptData: job.scriptData, sceneImages: job.sceneImages, voiceFile: job.voiceFile });
+  const nextVideoSource = JSON.stringify({
+    format: job.format,
+    script: job.script,
+    scriptData: job.scriptData,
+    sceneImages: job.sceneImages,
+    voiceFile: job.voiceFile,
+    avatarVideoFile: job.avatarVideoFile,
+    musicTrackId: job.musicTrackId,
+    musicVolume: job.musicVolume,
+    videoStyleId: job.videoStyleId
+  });
   const nextReviewContent = JSON.stringify({
     script: job.script,
     scriptData: job.scriptData,
@@ -2932,6 +3283,54 @@ app.patch("/api/jobs/:id", (req, res) => {
   job.updatedAt = new Date().toISOString();
   writeJobs(jobs);
   res.json(job);
+});
+
+app.get("/api/music/tracks", (_req, res) => {
+  res.json({ ok: true, tracks: listBackgroundMusicTracks() });
+});
+
+app.get("/api/music/preview/:trackId", (req, res) => {
+  const trackId = String(req.params.trackId || "auto").trim().slice(0, 120);
+  const profile = getBackgroundMusicProfile("", String(req.query?.topic || ""), [], {
+    trackId,
+    seed: String(req.query?.seed || Date.now())
+  });
+  if (profile.customFilePath && fs.existsSync(profile.customFilePath)) {
+    return res.sendFile(profile.customFilePath);
+  }
+  const wav = createBackgroundMusicWav(10, profile);
+  res.setHeader("Content-Type", "audio/wav");
+  res.setHeader("Cache-Control", "no-store");
+  res.send(wav);
+});
+
+app.post("/api/jobs/:id/apply-auto-variety", (req, res) => {
+  const { jobs, job } = findJob(req.params.id);
+  if (!job) return res.status(404).json({ error: "Video brief not found." });
+
+  const preset = selectAutoCreativePreset({
+    jobId: job.id,
+    topic: job.topic,
+    currentJob: job,
+    existingJobs: jobs,
+    salt: req.body?.salt || Date.now()
+  });
+
+  if (req.body?.keepExistingVoiceProvider === true && job.voiceProvider === "voicestudio" && job.voiceProfileId) {
+    preset.voiceProvider = "voicestudio";
+  }
+  job.voiceProvider = preset.voiceProvider;
+  job.voiceMode = preset.voiceMode;
+  job.femaleVoice = preset.femaleVoice;
+  job.maleVoice = preset.maleVoice;
+  job.ttsStyleInstruction = preset.ttsStyleInstruction;
+  job.musicTrackId = preset.musicTrackId;
+  job.musicVolume = preset.musicVolume;
+  job.videoStyleId = preset.videoStyleId;
+  job.visualAtmosphere = preset.visualAtmosphere;
+  job.updatedAt = new Date().toISOString();
+  writeJobs(jobs);
+  res.json({ ok: true, job, preset });
 });
 
 app.delete("/api/jobs/:id", (req, res) => {
