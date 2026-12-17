@@ -893,6 +893,46 @@
           </div>
         </section>
 
+        <section class="buffer-publish-panel" id="directPublishPanel" aria-labelledby="directPublishTitle" style="margin-bottom:16px;border-color:rgba(45,212,191,.35)">
+          <div class="buffer-panel-head">
+            <h2 id="directPublishTitle">Direct Publishing (No Buffer Limit)</h2>
+            <span class="buffer-status-pill" id="directConnectionStatus">Checking…</span>
+          </div>
+          <p class="buffer-help">Buffer की 10-post सीमा के बिना सीधे <strong>YouTube Shorts (100/day)</strong>, <strong>Instagram Reels (100/24h)</strong> और <strong>Facebook Reels (30/24h)</strong> पर publish या schedule करें।</p>
+          <div class="buffer-actions" style="margin:10px 0">
+            <a class="secondary-btn" id="connectYoutubeDirectBtn" href="/api/youtube/connect" style="display:inline-flex;align-items:center;text-decoration:none">Connect YouTube</a>
+            <button class="secondary-btn" id="disconnectYoutubeDirectBtn" type="button" hidden>Disconnect YT</button>
+            <a class="secondary-btn" id="connectMetaDirectBtn" href="/api/direct/meta/connect" style="display:inline-flex;align-items:center;text-decoration:none">Connect Meta (IG + FB)</a>
+            <button class="secondary-btn" id="disconnectMetaDirectBtn" type="button" hidden>Disconnect Meta</button>
+            <button class="secondary-btn" id="refreshDirectChannelsBtn" type="button">↻ Refresh Direct</button>
+          </div>
+          <p class="buffer-help" id="directAccountsNote">YouTube / Meta connections जाँचे जा रहे हैं…</p>
+          <div class="buffer-channel-selector">
+            <label>DIRECT CHANNELS · SELECT TARGETS</label>
+            <div class="buffer-channel-list" id="directChannelList" aria-live="polite">
+              <p class="buffer-help">YouTube या Meta (IG + FB) connect करने के बाद channels यहाँ दिखेंगे।</p>
+            </div>
+          </div>
+          <div class="modal-grid" style="margin-top:10px">
+            <div class="modal-field" style="margin:0">
+              <label for="directPublishMode">DELIVERY TIMING</label>
+              <select id="directPublishMode">
+                <option value="now">Publish Now (तुरंत लाइव करें)</option>
+                <option value="schedule">Schedule Date & Time</option>
+              </select>
+            </div>
+            <div class="modal-field" id="directScheduleAtField" hidden style="margin:0">
+              <label for="directScheduleAt">SCHEDULE DATE & TIME (LOCAL)</label>
+              <input id="directScheduleAt" type="datetime-local">
+            </div>
+          </div>
+          <div class="buffer-actions" style="margin-top:12px">
+            <button class="primary-btn" id="sendDirectPublishBtn" type="button" disabled>Publish / Schedule Directly</button>
+          </div>
+          <div class="buffer-help" id="directPublishHistory" style="margin-top:10px">अभी कोई Direct publish record नहीं है।</div>
+          <p class="buffer-result" id="directPublishResult" role="status"></p>
+        </section>
+
         <section class="buffer-publish-panel" aria-labelledby="bufferPublishTitle">
           <div class="buffer-panel-head">
             <h2 id="bufferPublishTitle">Buffer Publishing</h2>
@@ -928,13 +968,13 @@
     </dialog>
     <section id="performance" class="panel" style="margin:18px 0">
       <div class="panel-heading">
-        <div><h2>Reel Performance Intelligence</h2><div class="panel-kicker">Buffer से automatic metrics sync · Facebook, Instagram और YouTube</div></div>
-        <button class="secondary-btn" id="refreshPerformanceBtn" type="button">Sync Now</button>
+        <div><h2>Reel Performance Intelligence</h2><div class="panel-kicker">Direct YouTube Analytics + Instagram & Facebook Insights + Buffer</div></div>
+        <button class="secondary-btn" id="refreshPerformanceBtn" type="button">Sync Analytics</button>
       </div>
-      <p class="subtitle" id="performanceMessage" style="margin:10px 0 16px" aria-live="polite">Published posts के metrics Buffer से अपने-आप sync होंगे। Buffer metrics लगभग 24 घंटे पीछे हो सकते हैं।</p>
+      <p class="subtitle" id="performanceMessage" style="margin:10px 0 16px" aria-live="polite">YouTube Direct, Meta Direct (IG/FB) और Buffer से Watch Time, Retention %, Subscribers, Views व Saves sync होते हैं।</p>
       <div id="performanceSummary" style="margin-top:20px"></div>
       <div id="performanceRecommendations" style="margin-top:12px"></div>
-      <div style="overflow-x:auto;margin-top:16px"><table style="min-width:760px"><thead><tr><th>Reel</th><th>Platform</th><th>Published</th><th>Views</th><th>Reach</th><th>Reactions</th><th>Saves</th><th>Shares</th><th>Comments</th></tr></thead><tbody id="performanceRows"><tr><td colspan="9">Buffer से data sync हो रहा है…</td></tr></tbody></table></div>
+      <div style="overflow-x:auto;margin-top:16px"><table style="min-width:960px"><thead><tr><th>Reel</th><th>Platform · Source</th><th>Published</th><th>Views</th><th>Avg Watch</th><th>Retention %</th><th>Subs +</th><th>Reach</th><th>Reactions · Saves · Shares · Comments</th></tr></thead><tbody id="performanceRows"><tr><td colspan="9">Analytics sync करने के लिए Sync Analytics दबाएँ या connect करें…</td></tr></tbody></table></div>
     </section>
     <p class="footer-note">यह dashboard video briefs और production status manage करता है। Script Studio में Hindi script, voice, scene images, subtitles और cloud-based video rendering उपलब्ध हैं। Buffer Queue में post भेजने से पहले dashboard में status Approved होना जरूरी है।</p>
   </main>
@@ -2312,6 +2352,7 @@
       studioApproveBtn.hidden = !canApproveInStudio;
       studioApproveBtn.disabled = !canApproveInStudio;
     }
+    if (typeof refreshDirectPublishControls === "function") refreshDirectPublishControls();
     document.getElementById("sendToBufferBtn").disabled =
       !(approved && copyComplete && selectedChannels.length && hasVideo && canHostVideo);
     document.getElementById("bufferApprovalNote").textContent = !approved
@@ -2717,6 +2758,8 @@
     document.getElementById("scriptCta").value = activeScriptData?.cta || "";
     writePlatformCopyToFields(job.platformCopy);
     renderBufferQueueHistory(job);
+    renderDirectPublishHistory(job);
+    refreshDirectPublishControls();
     refreshBufferPublishControls();
     renderSceneImageGallery(job.sceneImages || []);
     const defaultImageProvider = ["cloudflare", "gemini"].includes(job.imageProvider)
@@ -4389,35 +4432,174 @@
     if (document.visibilityState === "visible") refreshDashboardJobs();
   });
 
+  let directStatusState = { channels: [], youtube: {}, meta: {} };
+
+  function renderDirectPublishHistory(job) {
+    const host = document.getElementById("directPublishHistory");
+    if (!host) return;
+    const history = Array.isArray(job?.directPublishHistory) ? job.directPublishHistory : [];
+    if (!history.length) {
+      host.textContent = "अभी इस वीडियो के लिए कोई Direct publish record नहीं है।";
+      return;
+    }
+    host.innerHTML = history.slice(-6).reverse().map(item => {
+      const linkHtml = item.permalink || item.url
+        ? ' · <a href="' + escapeHtml(item.permalink || item.url) + '" target="_blank" rel="noopener">Open</a>'
+        : "";
+      const when = item.scheduledAt
+        ? "Scheduled: " + new Date(item.scheduledAt).toLocaleString("en-IN")
+        : item.publishedAt
+          ? new Date(item.publishedAt).toLocaleString("en-IN")
+          : "";
+      return '<div><strong>' + escapeHtml(String(item.platform || "").toUpperCase()) + "</strong> · " +
+        escapeHtml(item.channelName || "") + " · " + escapeHtml(item.status || "") +
+        (when ? " (" + escapeHtml(when) + ")" : "") + linkHtml + "</div>";
+    }).join("");
+  }
+
+  function refreshDirectPublishControls() {
+    const btn = document.getElementById("sendDirectPublishBtn");
+    if (!btn) return;
+    const checked = document.querySelectorAll('input[name="directChannel"]:checked').length;
+    const approved = ["approved", "exported", "partially_published", "published"].includes(activeJob?.status);
+    btn.disabled = !activeJobId || !checked || !approved || !activeJob?.renderedVideoFile;
+  }
+
+  async function refreshDirectChannels() {
+    const pill = document.getElementById("directConnectionStatus");
+    const note = document.getElementById("directAccountsNote");
+    const list = document.getElementById("directChannelList");
+    try {
+      const res = await fetch("/api/direct/status", { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Direct status load नहीं हो पाया।");
+      directStatusState = data;
+      const ytBtn = document.getElementById("connectYoutubeDirectBtn");
+      const ytDisc = document.getElementById("disconnectYoutubeDirectBtn");
+      const metaBtn = document.getElementById("connectMetaDirectBtn");
+      const metaDisc = document.getElementById("disconnectMetaDirectBtn");
+      if (ytBtn) ytBtn.textContent = data.youtube?.connected ? "Reconnect YouTube" : "Connect YouTube";
+      if (ytDisc) ytDisc.hidden = !data.youtube?.connected;
+      if (metaBtn) metaBtn.textContent = data.meta?.connected ? "Reconnect Meta (IG+FB)" : "Connect Meta (IG + FB)";
+      if (metaDisc) metaDisc.hidden = !data.meta?.connected;
+
+      const channels = Array.isArray(data.channels) ? data.channels : [];
+      if (pill) {
+        pill.textContent = channels.length ? channels.length + " Direct Channel(s)" : "Not connected";
+        pill.className = "buffer-status-pill" + (channels.length ? " ready" : "");
+      }
+      if (note) {
+        note.textContent = [data.youtube?.message, data.meta?.message].filter(Boolean).join(" · ");
+      }
+      if (list) {
+        list.innerHTML = channels.length
+          ? channels.map(ch =>
+              '<label class="buffer-channel-option">' +
+              '<input type="checkbox" name="directChannel" value="' + escapeHtml(ch.id) + '" data-platform="' + escapeHtml(ch.platform) + '" data-target="' + escapeHtml(ch.targetId) + '" data-name="' + escapeHtml(ch.name) + '" checked>' +
+              '<span>' + escapeHtml(String(ch.platform || "").toUpperCase() + " · " + ch.name) + '</span></label>'
+            ).join("")
+          : '<p class="buffer-help">ऊपर Connect YouTube या Connect Meta (IG + FB) से अपना चैनल जोड़ें।</p>';
+      }
+      refreshDirectPublishControls();
+    } catch (error) {
+      if (note) note.textContent = error.message || "Direct connections check नहीं हो पाए।";
+    }
+  }
+
+  async function publishOrScheduleDirect() {
+    if (!activeJobId || !activeJob) return;
+    const targets = [...document.querySelectorAll('input[name="directChannel"]:checked')].map(el => ({
+      id: el.value,
+      platform: el.dataset.platform,
+      targetId: el.dataset.target,
+      name: el.dataset.name
+    }));
+    const mode = document.getElementById("directPublishMode")?.value || "now";
+    const scheduledAtRaw = document.getElementById("directScheduleAt")?.value || "";
+    const resultHost = document.getElementById("directPublishResult");
+    const btn = document.getElementById("sendDirectPublishBtn");
+    if (!targets.length) return;
+    if (mode === "schedule" && !scheduledAtRaw) {
+      resultHost.textContent = "Schedule mode के लिए Date और Time चुनें।";
+      resultHost.classList.add("error");
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = mode === "schedule" ? "Scheduling…" : "Publishing…";
+    resultHost.classList.remove("error");
+    resultHost.textContent = "Selected channels पर सीधे " + (mode === "schedule" ? "schedule" : "publish") + " हो रहा है…";
+    try {
+      const scheduledIso = mode === "schedule" ? new Date(scheduledAtRaw).toISOString() : null;
+      const res = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/direct-publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targets, mode, scheduledAt: scheduledIso }),
+        signal: AbortSignal.timeout(180000)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.job) {
+        activeJob = data.job;
+        renderDirectPublishHistory(activeJob);
+        await loadJobs();
+      }
+      if (!res.ok && !data.publishedCount) {
+        const failText = (data.failures || []).map(f => f.platform + ": " + f.error).join(" | ");
+        throw new Error(failText || data.error || "Direct publish fail हो गया।");
+      }
+      const okNames = (data.results || []).map(r => r.platform.toUpperCase() + " (" + r.status + ")").join(", ");
+      const failText = (data.failures || []).map(f => f.platform + ": " + f.error).join(" | ");
+      resultHost.textContent = data.publishedCount + " channel(s) सफल: " + okNames + (failText ? " · Failed: " + failText : "");
+      resultHost.classList.toggle("error", Number(data.failedCount || 0) > 0);
+    } catch (error) {
+      resultHost.textContent = error.message || "Direct publish fail हुआ।";
+      resultHost.classList.add("error");
+    } finally {
+      btn.textContent = "Publish / Schedule Directly";
+      refreshDirectPublishControls();
+    }
+  }
+
   async function loadPerformance() {
     const note = document.getElementById("performanceMessage");
     const button = document.getElementById("refreshPerformanceBtn");
     button.disabled = true;
-    note.textContent = "Buffer से published posts और metrics sync हो रहे हैं…";
+    note.textContent = "YouTube Analytics, Meta Insights (IG + FB) और Buffer से metrics sync हो रहे हैं…";
     try {
       const response = await fetch("/api/reel-performance/sync", { method: "POST" });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Buffer performance sync नहीं हो पाया।");
+      if (!response.ok) throw new Error(data.error || "Analytics sync नहीं हो पाया।");
       const summary = data.summary || {};
       const totals = summary.totals || {};
       const metric = key => totals[key] === null || totals[key] === undefined ? "—" : Number(totals[key]).toLocaleString("en-IN");
       document.getElementById("performanceSummary").innerHTML = `
         <div class="stats" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:0">
-          <article class="stat-card"><div class="stat-top">Tracked published posts</div><div class="stat-value">${summary.reelCount || 0}</div><div class="stat-foot">Studio से Buffer पर भेजे गए</div></article>
-          <article class="stat-card"><div class="stat-top">Total views</div><div class="stat-value">${metric("views")}</div><div class="stat-foot">Buffer reported views / impressions</div></article>
-          <article class="stat-card"><div class="stat-top">Total reach</div><div class="stat-value">${metric("reach")}</div><div class="stat-foot">Unique accounts reached</div></article>
-          <article class="stat-card"><div class="stat-top">Shares · Saves</div><div class="stat-value">${metric("shares")} · ${metric("saves")}</div><div class="stat-foot">Available network metrics</div></article>
+          <article class="stat-card"><div class="stat-top">Tracked Videos / Reels</div><div class="stat-value">${summary.reelCount || 0}</div><div class="stat-foot">${escapeHtml(data.source || "Direct + Buffer")}</div></article>
+          <article class="stat-card"><div class="stat-top">Total Views</div><div class="stat-value">${metric("views")}</div><div class="stat-foot">YouTube + IG + FB views</div></article>
+          <article class="stat-card"><div class="stat-top">Avg Watch · Retention</div><div class="stat-value">${summary.avgWatchDurationSec != null ? summary.avgWatchDurationSec + "s" : "—"} · ${summary.avgRetentionPercent != null ? summary.avgRetentionPercent + "%" : "—"}</div><div class="stat-foot">Direct YT / IG watch metrics</div></article>
+          <article class="stat-card"><div class="stat-top">Subs + · Saves · Shares</div><div class="stat-value">+${metric("subscribersGained")} · ${metric("saves")} · ${metric("shares")}</div><div class="stat-foot">Growth & strong signals</div></article>
         </div>`;
+      const warnHtml = Array.isArray(data.errors) && data.errors.length
+        ? '<p style="margin:6px 0 0;color:#fda4af;font-size:11px">Note: ' + escapeHtml(data.errors.join(" | ")) + '</p>'
+        : "";
       document.getElementById("performanceRecommendations").innerHTML =
-        '<div class="panel" style="padding:14px"><strong style="font-size:12px;color:var(--gold)">Data status</strong><p style="margin:8px 0 0;color:#c6d2e0;font-size:11px;line-height:1.7">Buffer से views, reach, reactions, saves, shares और comments उपलब्ध होने पर दिखेंगे। 3-second views, average watch time, hold rate और WhatsApp enquiries Buffer API से इस sync में उपलब्ध नहीं हैं।</p><p style="margin:6px 0 0;color:#91a2b7;font-size:10px">Last sync: ' + escapeHtml(data.syncedAt ? new Date(data.syncedAt).toLocaleString("en-IN") : "—") + ' · Metrics updated: ' + escapeHtml(summary.metricsUpdatedAt ? new Date(summary.metricsUpdatedAt).toLocaleString("en-IN") : "Buffer ने अभी metrics process नहीं किए") + '</p></div>';
-      document.getElementById("performanceRows").innerHTML = (data.entries || []).map(item =>
-        '<tr><td>' + escapeHtml(item.title) + '</td><td>' + escapeHtml(item.platform || "—") +
-        '</td><td>' + escapeHtml(item.postedAt ? new Date(item.postedAt).toLocaleDateString("en-IN") : "—") +
-        '</td><td>' + (item.views ?? "—") + '</td><td>' + (item.reach ?? "—") +
-        '</td><td>' + (item.reactions ?? "—") + '</td><td>' + (item.saves ?? "—") +
-        '</td><td>' + (item.shares ?? "—") + '</td><td>' + (item.comments ?? "—") + '</td></tr>'
-      ).join("") || '<tr><td colspan="9">अभी Studio से कोई post Buffer पर publish नहीं हुई है, या Buffer ने metrics process नहीं किए हैं।</td></tr>';
-      note.textContent = (data.entries || []).length + " published post(s) sync हुईं।";
+        '<div class="panel" style="padding:14px"><strong style="font-size:12px;color:var(--gold)">Connected Analytics Sources</strong><p style="margin:8px 0 0;color:#c6d2e0;font-size:11px;line-height:1.7">Active sources: <strong>' + escapeHtml((data.sourcesSynced || []).join(", ") || data.source || "none") + '</strong> · YouTube से Views, Avg Watch Time, Retention % और Subscribers मिलते हैं; Instagram/Facebook से Views, Reach, Watch Time, Saves, Replays और Shares मिलते हैं।</p>' + warnHtml + '<p style="margin:6px 0 0;color:#91a2b7;font-size:10px">Last sync: ' + escapeHtml(data.syncedAt ? new Date(data.syncedAt).toLocaleString("en-IN") : "—") + '</p></div>';
+      document.getElementById("performanceRows").innerHTML = (data.entries || []).map(item => {
+        const titleCell = item.externalLink
+          ? '<a href="' + escapeHtml(item.externalLink) + '" target="_blank" rel="noopener" style="color:var(--gold)">' + escapeHtml(item.title) + '</a>'
+          : escapeHtml(item.title);
+        const srcBadge = item.source ? " · " + String(item.source).replace("_", " ") : "";
+        const eng = [item.reactions ?? "—", item.saves ?? "—", item.shares ?? "—", item.comments ?? "—"].join(" · ");
+        return '<tr><td>' + titleCell + '</td><td>' + escapeHtml((item.platform || "—") + srcBadge) +
+          '</td><td>' + escapeHtml(item.postedAt ? new Date(item.postedAt).toLocaleDateString("en-IN") : "—") +
+          '</td><td>' + (item.views ?? "—") +
+          '</td><td>' + (item.averageViewDuration != null ? item.averageViewDuration + "s" : "—") +
+          '</td><td>' + (item.averageViewPercentage != null ? item.averageViewPercentage + "%" : (item.replays != null ? item.replays + " replays" : "—")) +
+          '</td><td>' + (item.subscribersGained != null ? "+" + item.subscribersGained : "—") +
+          '</td><td>' + (item.reach ?? "—") +
+          '</td><td>' + eng + '</td></tr>';
+      }).join("") || '<tr><td colspan="9">अभी कोई published video/metric नहीं मिला। पहले Direct YouTube/Meta या Buffer connect करें।</td></tr>';
+      note.textContent = (data.entries || []).length + " post(s) sync हुईं (" + (data.sourcesSynced || []).join(", ") + ")।";
     } catch (error) {
       note.textContent = error.message || "Performance sync failed.";
     } finally {
@@ -4426,6 +4608,31 @@
   }
 
   document.getElementById("refreshPerformanceBtn").addEventListener("click", loadPerformance);
+  document.getElementById("refreshDirectChannelsBtn")?.addEventListener("click", refreshDirectChannels);
+  document.getElementById("disconnectYoutubeDirectBtn")?.addEventListener("click", async () => {
+    await fetch("/api/youtube/disconnect", { method: "POST" });
+    await refreshDirectChannels();
+  });
+  document.getElementById("disconnectMetaDirectBtn")?.addEventListener("click", async () => {
+    await fetch("/api/direct/meta/disconnect", { method: "POST" });
+    await refreshDirectChannels();
+  });
+  document.getElementById("directPublishMode")?.addEventListener("change", event => {
+    const field = document.getElementById("directScheduleAtField");
+    if (field) field.hidden = event.currentTarget.value !== "schedule";
+  });
+  document.getElementById("directChannelList")?.addEventListener("change", refreshDirectPublishControls);
+  document.getElementById("sendDirectPublishBtn")?.addEventListener("click", publishOrScheduleDirect);
+  refreshDirectChannels();
+  (() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("youtube_connected")) setMessage("YouTube Channel सफलतापूर्वक Direct connect हो गया!");
+    else if (params.get("meta_direct_connected")) setMessage("Meta Direct (Instagram + Facebook) सफलतापूर्वक connect हो गया!");
+    else if (params.get("direct_error")) setMessage("Direct OAuth error: " + params.get("direct_error"), true);
+    if (params.has("youtube_connected") || params.has("meta_direct_connected") || params.has("direct_error")) {
+      window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+    }
+  })();
 
 </script>
 </body>

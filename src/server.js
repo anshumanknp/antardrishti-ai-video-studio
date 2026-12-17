@@ -53,6 +53,15 @@ import {
   validateUploadedPresenterVideo,
   writePresenterConsent
 } from "./presenter-consent.js";
+import { createYouTubeDirectService } from "./youtube-direct.js";
+import { createMetaDirectService } from "./meta-direct.js";
+import {
+  enqueueDirectScheduleEntry,
+  findDueDirectScheduleEntries,
+  listDirectScheduleEntries,
+  removeDirectScheduleEntry,
+  updateDirectScheduleEntry
+} from "./direct-scheduler.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -82,6 +91,7 @@ const JOBS_FILE = path.join(DATA_DIR, "jobs.json");
 const BUFFER_AUTO_REFILL_FILE = path.join(DATA_DIR, "buffer-auto-refill.json");
 const RENDER_QUEUE_FILE = path.join(DATA_DIR, "render-queue.json");
 const PRESENTER_CONSENT_FILE = path.join(DATA_DIR, "presenter-consent.json");
+const DIRECT_SCHEDULE_FILE = path.join(DATA_DIR, "direct-schedule.json");
 const FFMPEG_PATH = process.env.FFMPEG_PATH || "ffmpeg";
 const ANTARDRISHTI_FONT_FILE = resolveDevanagariFontFile();
 const BRAND_LOGO_META_FILE = path.join(DATA_DIR, "brand-logo.json");
@@ -155,43 +165,114 @@ app.use("/api", authSecurity.apiMiddleware);
 app.use("/outputs", authSecurity.outputsMiddleware, express.static(OUTPUT_DIR));
 
 const metaAds = createMetaAdsService({ dataDir: DATA_DIR });
+const youtubeDirect = createYouTubeDirectService({ dataDir: DATA_DIR });
+const metaDirect = createMetaDirectService({ dataDir: DATA_DIR });
+
+function readRequestCookies(req) {
+  return Object.fromEntries(
+    String(req.headers.cookie || "").split(";").map(part => {
+      const index = part.indexOf("=");
+      return index < 0 ? ["", ""] : [part.slice(0, index).trim(), decodeURIComponent(part.slice(index + 1).trim())];
+    }).filter(([name]) => name)
+  );
+}
+
+function registerOAuthConnectAndCallback({
+  connectPath,
+  callbackPath,
+  cookieName,
+  successRedirect,
+  errorRedirect,
+  service,
+  logTag
+}) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  app.get(connectPath, (_req, res) => {
+    try {
+      const authorization = service.createAuthorizationUrl();
+      res.setHeader("Set-Cookie", cookieName + "=" + authorization.state +
+        "; HttpOnly; SameSite=Lax; Path=" + callbackPath + "; Max-Age=600" + secure);
+      return res.redirect(302, authorization.url);
+    } catch (error) {
+      return res.status(error.status || 500).send(error.message || "OAuth start failed.");
+    }
+  });
+
+  app.get(callbackPath, async (req, res) => {
+    const cookies = readRequestCookies(req);
+    res.setHeader("Set-Cookie", cookieName + "=; HttpOnly; SameSite=Lax; Path=" + callbackPath + "; Max-Age=0" + secure);
+    try {
+      await service.completeAuthorization({
+        code: req.query.code,
+        state: req.query.state,
+        expectedState: cookies[cookieName],
+        error: req.query.error,
+        errorDescription: req.query.error_description
+      });
+      return res.redirect(successRedirect);
+    } catch (error) {
+      console.error("[" + logTag + "] " + (error.message || "Authorization failed"));
+      return res.redirect(errorRedirect + encodeURIComponent(error.message || "Connection failed."));
+    }
+  });
+}
 
 app.get("/api/meta/status", (_req, res) => {
   res.json(metaAds.status());
 });
 
-app.get("/api/meta/connect", (_req, res) => {
-  try {
-    const authorization = metaAds.createAuthorizationUrl();
-    const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-    res.setHeader("Set-Cookie", "meta_oauth_state=" + authorization.state +
-      "; HttpOnly; SameSite=Lax; Path=/api/meta/callback; Max-Age=600" + secure);
-    return res.redirect(302, authorization.url);
-  } catch (error) {
-    return res.status(error.status || 500).send(error.message || "Meta OAuth start failed.");
-  }
+registerOAuthConnectAndCallback({
+  connectPath: "/api/meta/connect",
+  callbackPath: "/api/meta/callback",
+  cookieName: "meta_oauth_state",
+  successRedirect: "/meta-ads.html?connected=1",
+  errorRedirect: "/meta-ads.html?error=",
+  service: metaAds,
+  logTag: "meta-oauth"
 });
 
-app.get("/api/meta/callback", async (req, res) => {
-  const cookies = Object.fromEntries(String(req.headers.cookie || "").split(";").map(part => {
-    const index = part.indexOf("=");
-    return index < 0 ? ["", ""] : [part.slice(0, index).trim(), decodeURIComponent(part.slice(index + 1).trim())];
-  }).filter(([name]) => name));
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  res.setHeader("Set-Cookie", "meta_oauth_state=; HttpOnly; SameSite=Lax; Path=/api/meta/callback; Max-Age=0" + secure);
-  try {
-    await metaAds.completeAuthorization({
-      code: req.query.code,
-      state: req.query.state,
-      expectedState: cookies.meta_oauth_state,
-      error: req.query.error,
-      errorDescription: req.query.error_description
-    });
-    return res.redirect("/meta-ads.html?connected=1");
-  } catch (error) {
-    console.error("[meta-oauth] " + (error.message || "Authorization failed"));
-    return res.redirect("/meta-ads.html?error=" + encodeURIComponent(error.message || "Meta connection failed."));
-  }
+registerOAuthConnectAndCallback({
+  connectPath: "/api/youtube/connect",
+  callbackPath: "/api/youtube/callback",
+  cookieName: "youtube_oauth_state",
+  successRedirect: "/?youtube_connected=1",
+  errorRedirect: "/?direct_error=",
+  service: youtubeDirect,
+  logTag: "youtube-oauth"
+});
+
+registerOAuthConnectAndCallback({
+  connectPath: "/api/direct/meta/connect",
+  callbackPath: "/api/direct/meta/callback",
+  cookieName: "meta_direct_oauth_state",
+  successRedirect: "/?meta_direct_connected=1",
+  errorRedirect: "/?direct_error=",
+  service: metaDirect,
+  logTag: "meta-direct-oauth"
+});
+
+app.get("/api/direct/status", (_req, res) => {
+  const yt = youtubeDirect.status();
+  const meta = metaDirect.status();
+  const channels = [
+    ...(yt.connected ? [{ id: "yt:" + (yt.channelId || "mine"), targetId: yt.channelId || "mine", platform: "youtube", name: yt.channelTitle || "YouTube Channel" }] : []),
+    ...metaDirect.listChannels()
+  ];
+  res.json({
+    ok: true,
+    youtube: yt,
+    meta,
+    channels,
+    scheduledQueue: listDirectScheduleEntries(DIRECT_SCHEDULE_FILE)
+  });
+});
+
+app.post("/api/youtube/disconnect", (_req, res) => {
+  res.json(youtubeDirect.disconnect());
+});
+
+app.post("/api/direct/meta/disconnect", (_req, res) => {
+  res.json(metaDirect.disconnect());
 });
 
 app.post("/api/meta/disconnect", async (_req, res) => {
@@ -2009,6 +2090,14 @@ function getBufferMetricMap(post) {
 
 function buildBufferPerformanceSummary(entries) {
   const sum = key => entries.reduce((total, item) => total + (Number.isFinite(Number(item[key])) ? Number(item[key]) : 0), 0);
+  const watchDurations = entries.map(i => Number(i.averageViewDuration)).filter(n => Number.isFinite(n) && n > 0);
+  const retentionPcts = entries.map(i => Number(i.averageViewPercentage)).filter(n => Number.isFinite(n) && n > 0);
+  const avgWatchDurationSec = watchDurations.length
+    ? Number((watchDurations.reduce((a, b) => a + b, 0) / watchDurations.length).toFixed(1))
+    : null;
+  const avgRetentionPercent = retentionPcts.length
+    ? Number((retentionPcts.reduce((a, b) => a + b, 0) / retentionPcts.length).toFixed(1))
+    : null;
   return {
     reelCount: entries.length,
     totals: {
@@ -2017,10 +2106,14 @@ function buildBufferPerformanceSummary(entries) {
       reactions: sum("reactions"),
       comments: sum("comments"),
       shares: sum("shares"),
-      saves: sum("saves")
+      saves: sum("saves"),
+      subscribersGained: sum("subscribersGained"),
+      replays: sum("replays")
     },
-    metricsUpdatedAt: entries.map(item => item.metricsUpdatedAt).filter(Boolean).sort().at(-1) || null,
-    unavailableMetrics: ["3-second views", "average watch time", "hold rate", "WhatsApp enquiries"]
+    avgWatchDurationSec,
+    avgRetentionPercent,
+    metricsUpdatedAt: entries.map(item => item.metricsUpdatedAt || item.postedAt).filter(Boolean).sort().at(-1) || null,
+    unavailableMetrics: ["WhatsApp enquiries"]
   };
 }
 
@@ -2085,17 +2178,262 @@ async function syncBufferReelPerformance() {
 
 app.get("/api/reel-performance", (_req, res) => {
   const entries = readPerformanceEntries(PERFORMANCE_FILE);
-  res.json({ entries, summary: buildBufferPerformanceSummary(entries), syncedAt: null, source: "buffer" });
+  res.json({ entries, summary: buildBufferPerformanceSummary(entries), syncedAt: null, source: "combined" });
 });
 
 app.post("/api/reel-performance/sync", async (_req, res) => {
-  try {
-    const result = await syncBufferReelPerformance();
-    return res.json(result);
-  } catch (error) {
-    console.error("[reel-performance-sync] " + (error.message || "Unknown error"));
-    return res.status(error.status || 502).json({ error: error.message || "Buffer performance sync नहीं हो पाया।" });
+  const ytConnected = youtubeDirect.status().connected;
+  const metaConnected = metaDirect.status().connected;
+  const bufferConfigured = Boolean(BUFFER_API_KEY);
+  if (!ytConnected && !metaConnected && !bufferConfigured) {
+    return res.status(503).json({
+      error: "Analytics sync के लिए पहले YouTube Direct, Meta Direct (IG/FB) या Buffer connect करें।"
+    });
   }
+
+  const tasks = [];
+  if (ytConnected) {
+    tasks.push(youtubeDirect.fetchShortsAnalytics().then(rows => ({ source: "youtube_analytics", rows })));
+  }
+  if (metaConnected) {
+    tasks.push(metaDirect.fetchReelsInsights().then(rows => ({ source: "meta_insights", rows })));
+  }
+  if (bufferConfigured) {
+    tasks.push(syncBufferReelPerformance().then(result => ({ source: "buffer", rows: result.entries || [] })));
+  }
+
+  const settled = await Promise.allSettled(tasks);
+  const combined = [];
+  const errors = [];
+  const sourcesSynced = [];
+
+  for (const item of settled) {
+    if (item.status === "fulfilled") {
+      sourcesSynced.push(item.value.source);
+      combined.push(...item.value.rows);
+    } else {
+      errors.push(String(item.reason?.message || "Sync source failed").slice(0, 220));
+    }
+  }
+
+  if (!sourcesSynced.length && errors.length) {
+    return res.status(502).json({ error: errors[0], errors });
+  }
+
+  combined.sort((a, b) => String(b.postedAt || "").localeCompare(String(a.postedAt || "")));
+  const saved = combined.slice(0, 500);
+  writePerformanceEntries(PERFORMANCE_FILE, saved);
+  return res.json({
+    entries: saved,
+    summary: buildBufferPerformanceSummary(saved),
+    syncedAt: new Date().toISOString(),
+    source: sourcesSynced.join(" + "),
+    sourcesSynced,
+    errors
+  });
+});
+
+async function dispatchDirectPlatformPost({ job, platform, targetId, scheduledAt = null }) {
+  if (platform === "youtube") {
+    if (!job?.renderedVideoFile) throw new Error("Rendered MP4 file missing; पहले Create Slide Video चलाएँ।");
+    const filePath = path.join(OUTPUT_DIR, path.basename(String(job.renderedVideoFile)));
+    const videoBuffer = await fs.promises.readFile(filePath);
+    const title = job.platformCopy?.youtubeTitle || job.scriptData?.title || job.topic;
+    const description = job.platformCopy?.youtubeDescription || job.scriptData?.voiceover || job.topic;
+    const tags = job.platformCopy?.youtubeTags || "";
+    return youtubeDirect.uploadShort({
+      videoBuffer,
+      mimeType: job.renderedVideoMimeType || "video/mp4",
+      title,
+      description,
+      tags,
+      publishAt: scheduledAt
+    });
+  }
+  const publicUrl = await ensureBufferHostedVideo(job);
+  if (platform === "instagram") {
+    return metaDirect.publishInstagramReel({
+      igUserId: targetId,
+      videoUrl: publicUrl,
+      caption: job.platformCopy?.instagramCaption || job.scriptData?.title || job.topic
+    });
+  }
+  if (platform === "facebook") {
+    return metaDirect.publishFacebookReel({
+      pageId: targetId,
+      videoUrl: publicUrl,
+      description: job.platformCopy?.facebookCaption || job.scriptData?.title || job.topic,
+      scheduledPublishTime: scheduledAt
+    });
+  }
+  throw new Error("Unsupported direct platform: " + platform);
+}
+
+let directScheduleWorkerBusy = false;
+async function processDueDirectSchedules() {
+  if (directScheduleWorkerBusy) return { processed: 0, results: [] };
+  const due = findDueDirectScheduleEntries(DIRECT_SCHEDULE_FILE);
+  if (!due.length) return { processed: 0, results: [] };
+  directScheduleWorkerBusy = true;
+  const results = [];
+  try {
+    for (const entry of due) {
+      const { jobs, job } = findJob(entry.jobId);
+      if (!job) {
+        updateDirectScheduleEntry(DIRECT_SCHEDULE_FILE, entry.id, { status: "failed", error: "Job deleted." });
+        continue;
+      }
+      try {
+        const res = await dispatchDirectPlatformPost({
+          job,
+          platform: entry.platform,
+          targetId: entry.targetId,
+          scheduledAt: null
+        });
+        updateDirectScheduleEntry(DIRECT_SCHEDULE_FILE, entry.id, {
+          status: "published",
+          externalId: String(res.id || res.videoId || ""),
+          permalink: String(res.permalink || res.url || ""),
+          error: ""
+        });
+        job.directPublishHistory = Array.isArray(job.directPublishHistory) ? job.directPublishHistory : [];
+        job.directPublishHistory.push({
+          ...res,
+          platform: entry.platform,
+          channelName: entry.channelName,
+          status: "published",
+          publishedAt: new Date().toISOString()
+        });
+        job.status = "published";
+        job.updatedAt = new Date().toISOString();
+        writeJobs(jobs);
+        results.push({ id: entry.id, status: "published", platform: entry.platform });
+      } catch (error) {
+        updateDirectScheduleEntry(DIRECT_SCHEDULE_FILE, entry.id, {
+          status: "failed",
+          error: String(error?.message || "Scheduled publish failed").slice(0, 350)
+        });
+        results.push({ id: entry.id, status: "failed", error: error.message });
+      }
+    }
+    return { processed: due.length, results };
+  } finally {
+    directScheduleWorkerBusy = false;
+  }
+}
+
+app.get("/api/direct/schedule", (_req, res) => {
+  res.json({ ok: true, items: listDirectScheduleEntries(DIRECT_SCHEDULE_FILE) });
+});
+
+app.delete("/api/direct/schedule/:entryId", (req, res) => {
+  const removed = removeDirectScheduleEntry(DIRECT_SCHEDULE_FILE, req.params.entryId);
+  if (!removed) return res.status(404).json({ error: "Scheduled entry not found." });
+  res.json({ ok: true });
+});
+
+app.post("/api/direct/schedule/run-now", async (_req, res) => {
+  const out = await processDueDirectSchedules();
+  res.json({ ok: true, ...out });
+});
+
+app.post("/api/jobs/:id/direct-publish", async (req, res) => {
+  const { jobs, job } = findJob(req.params.id);
+  if (!job) return res.status(404).json({ error: "Video brief not found." });
+  if (!["approved", "exported", "partially_published", "published"].includes(job.status)) {
+    return res.status(409).json({ error: "Direct publish करने से पहले Final Review · Approve पूरा करें।" });
+  }
+  const targets = Array.isArray(req.body?.targets) ? req.body.targets : [];
+  if (!targets.length) {
+    return res.status(400).json({ error: "कम से कम एक direct channel (YouTube / Instagram / Facebook) चुनें।" });
+  }
+
+  const mode = req.body?.mode === "schedule" ? "schedule" : "now";
+  const requestedAt = mode === "schedule" && req.body?.scheduledAt ? new Date(req.body.scheduledAt) : null;
+  if (mode === "schedule" && (!requestedAt || Number.isNaN(requestedAt.getTime()) || requestedAt.getTime() <= Date.now() + 60 * 1000)) {
+    return res.status(400).json({ error: "Valid future date और time चुनें (कम से कम 2 मिनट आगे)।" });
+  }
+  const scheduledIso = requestedAt ? requestedAt.toISOString() : null;
+
+  const results = [];
+  const failures = [];
+  job.directPublishHistory = Array.isArray(job.directPublishHistory) ? job.directPublishHistory : [];
+
+  for (const target of targets) {
+    const platform = String(target?.platform || "").toLowerCase();
+    const targetId = String(target?.targetId || "").trim();
+    const channelName = String(target?.name || platform).trim();
+    try {
+      if (platform === "instagram" && scheduledIso) {
+        const queued = enqueueDirectScheduleEntry(DIRECT_SCHEDULE_FILE, {
+          jobId: job.id,
+          topic: job.topic,
+          platform: "instagram",
+          targetId,
+          channelName,
+          scheduledAt: scheduledIso
+        });
+        const record = {
+          platform: "instagram",
+          channelName,
+          status: "scheduled_local",
+          scheduleEntryId: queued.id,
+          scheduledAt: scheduledIso
+        };
+        job.directPublishHistory.push(record);
+        results.push(record);
+        continue;
+      }
+
+      const published = await dispatchDirectPlatformPost({
+        job,
+        platform,
+        targetId,
+        scheduledAt: scheduledIso
+      });
+      const record = {
+        ...published,
+        platform,
+        channelName,
+        status: scheduledIso ? "scheduled" : "published",
+        scheduledAt: scheduledIso,
+        publishedAt: new Date().toISOString()
+      };
+      job.directPublishHistory.push(record);
+      results.push(record);
+    } catch (error) {
+      failures.push({
+        platform,
+        channelName,
+        error: String(error?.message || "Direct publish failed.").slice(0, 350)
+      });
+    }
+  }
+
+  if (results.length > 0) {
+    job.status = failures.length > 0 ? "partially_published" : "published";
+  }
+  const latestJobs = readJobs();
+  const idx = latestJobs.findIndex(item => item.id === job.id);
+  if (idx >= 0) {
+    job.bufferVideoUrl = latestJobs[idx].bufferVideoUrl || job.bufferVideoUrl;
+    job.updatedAt = new Date().toISOString();
+    latestJobs[idx] = job;
+    writeJobs(latestJobs);
+  } else {
+    job.updatedAt = new Date().toISOString();
+    writeJobs(jobs);
+  }
+
+  const statusCode = results.length === 0 && failures.length > 0 ? 502 : 200;
+  res.status(statusCode).json({
+    ok: results.length > 0 && failures.length === 0,
+    job,
+    results,
+    failures,
+    publishedCount: results.length,
+    failedCount: failures.length
+  });
 });
 
 app.get("/api/jobs", (_req, res) => {
@@ -3767,6 +4105,11 @@ const renderWorkerInterval = setInterval(() => {
   processNextRenderTask().catch(error => console.error("[server-render-worker] " + (error?.message || "Unknown error")));
 }, 2000);
 renderWorkerInterval.unref?.();
+
+const directScheduleInterval = setInterval(() => {
+  processDueDirectSchedules().catch(error => console.error("[direct-scheduler] " + (error?.message || "Unknown error")));
+}, 30000);
+directScheduleInterval.unref?.();
 
 const HOST = process.env.HOST || "127.0.0.1";
 
