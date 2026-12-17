@@ -77,6 +77,33 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
 
   <div class="notice" id="notice"></div>
 
+  <section class="panel" aria-labelledby="directHubTitle">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:10px">
+      <div>
+        <h2 id="directHubTitle">Direct Publishing & Scheduled Queue (No Buffer Limit)</h2>
+        <p class="help" style="margin:5px 0 0">YouTube Shorts (Data API v3), Instagram Reels और Facebook Page Reels सीधे Antardrishti से publish और schedule करें।</p>
+        <p class="help" id="directHubStatus" style="margin:6px 0 0">Direct connections जाँचे जा रहे हैं…</p>
+      </div>
+      <div class="toplinks">
+        <a class="btn" id="pubConnectYoutubeBtn" href="/api/youtube/connect">Connect YouTube</a>
+        <button class="btn" id="pubDisconnectYoutubeBtn" type="button" hidden>Disconnect YT</button>
+        <a class="btn" id="pubConnectMetaBtn" href="/api/direct/meta/connect">Connect Meta (IG + FB)</a>
+        <button class="btn" id="pubDisconnectMetaBtn" type="button" hidden>Disconnect Meta</button>
+        <button class="btn" id="refreshDirectHubBtn" type="button">↻ Refresh Direct</button>
+        <button class="btn primary" id="runDirectDueBtn" type="button">▶ Run Due Now</button>
+      </div>
+    </div>
+    <div class="table-wrap" style="margin-top:10px">
+      <table>
+        <thead><tr>
+          <th>Type</th><th>Platform & channel</th><th>Video / topic</th><th>Status</th><th>Scheduled / published time</th><th>Link / details</th><th>Actions</th>
+        </tr></thead>
+        <tbody id="directRecordsBody"><tr><td colspan="7" class="empty">Direct records load हो रहे हैं…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="footer" id="directHubFooter">YouTube और Facebook schedules सीधे उनके platform cloud पर save होते हैं; future Instagram Reels यहाँ से auto-dispatch होती हैं।</div>
+  </section>
+
   <section class="panel" aria-labelledby="autoRefillTitle">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
       <div>
@@ -180,6 +207,89 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
   var autoRefillStatus=document.getElementById("autoRefillStatus");
   var refillNowBtn=document.getElementById("refillNowBtn");
   var autoRefillEmailStatus=document.getElementById("autoRefillEmailStatus");
+  var directHubStatus=document.getElementById("directHubStatus");
+  var directRecordsBody=document.getElementById("directRecordsBody");
+  var directHubFooter=document.getElementById("directHubFooter");
+
+  async function loadDirectHub(){
+    try{
+      var responses=await Promise.all([
+        fetch("/api/direct/status",{cache:"no-store"}),
+        fetch("/api/jobs",{cache:"no-store"})
+      ]);
+      var directData=await responses[0].json().catch(function(){return {};});
+      var jobsData=await responses[1].json().catch(function(){return [];});
+      if(!responses[0].ok)throw new Error(directData.error||"Direct status load नहीं हो पाया।");
+
+      var yt=directData.youtube||{};
+      var meta=directData.meta||{};
+      var ytConnect=document.getElementById("pubConnectYoutubeBtn");
+      var ytDisc=document.getElementById("pubDisconnectYoutubeBtn");
+      var metaConnect=document.getElementById("pubConnectMetaBtn");
+      var metaDisc=document.getElementById("pubDisconnectMetaBtn");
+      if(ytConnect)ytConnect.textContent=yt.connected?"Reconnect YouTube":"Connect YouTube";
+      if(ytDisc)ytDisc.hidden=!yt.connected;
+      if(metaConnect)metaConnect.textContent=meta.connected?"Reconnect Meta (IG+FB)":"Connect Meta (IG + FB)";
+      if(metaDisc)metaDisc.hidden=!meta.connected;
+
+      var channels=Array.isArray(directData.channels)?directData.channels:[];
+      directHubStatus.textContent="Connected Direct Channels: "+channels.length+" · "+[yt.message,meta.message].filter(Boolean).join(" · ");
+
+      var rows=[];
+      var queue=Array.isArray(directData.scheduledQueue)?directData.scheduledQueue:[];
+      queue.forEach(function(item){
+        rows.push({
+          kind:"Direct Queue",
+          platform:item.platform||"—",
+          channel:item.channelName||item.targetId||"—",
+          topic:item.topic||item.jobId||"—",
+          status:item.status||"scheduled",
+          time:item.scheduledAt||item.createdAt||"",
+          link:item.permalink||"",
+          details:item.error||("Target ID: "+(item.targetId||"—")),
+          queueId:item.status==="scheduled"?item.id:""
+        });
+      });
+      var jobsList=Array.isArray(jobsData)?jobsData:(Array.isArray(jobsData.jobs)?jobsData.jobs:[]);
+      jobsList.forEach(function(job){
+        var hist=Array.isArray(job&&job.directPublishHistory)?job.directPublishHistory:[];
+        hist.forEach(function(entry){
+          if(entry.status==="scheduled_local")return;
+          rows.push({
+            kind:"Direct Post",
+            platform:entry.platform||"—",
+            channel:entry.channelName||"—",
+            topic:job.topic||job.id||"—",
+            status:entry.status||"published",
+            time:entry.scheduledAt||entry.publishedAt||job.updatedAt||"",
+            link:entry.permalink||entry.url||"",
+            details:entry.id||entry.videoId||"",
+            queueId:""
+          });
+        });
+      });
+      rows.sort(function(a,b){return String(b.time||"").localeCompare(String(a.time||""));});
+      var topRows=rows.slice(0,40);
+      directRecordsBody.innerHTML=topRows.length?topRows.map(function(row){
+        var linkHtml=row.link?'<a class="link" href="'+escapeHtml(row.link)+'" target="_blank" rel="noopener">Open Post ↗</a>':"";
+        var detailHtml=linkHtml+(linkHtml&&row.details?" · ":"")+escapeHtml(row.details||"");
+        var actHtml=row.queueId?'<button class="row-action cancel" type="button" data-direct-cancel="'+escapeHtml(row.queueId)+'">Cancel</button>':'<span class="muted">—</span>';
+        return "<tr>"+
+          '<td><span class="tag">'+escapeHtml(row.kind)+'</span></td>'+
+          '<td><div class="platform">'+escapeHtml(String(row.platform).toUpperCase())+'</div><div class="channel">'+escapeHtml(row.channel)+'</div></td>'+
+          '<td class="content">'+escapeHtml(shortText(row.topic,140))+'</td>'+
+          '<td>'+statusBadge(row.status==="published"?"sent":row.status)+'</td>'+
+          '<td class="date">'+escapeHtml(formatDate(row.time))+'</td>'+
+          '<td class="content">'+(detailHtml||'<span class="muted">—</span>')+'</td>'+
+          '<td>'+actHtml+'</td>'+
+          "</tr>";
+      }).join(""):'<tr><td colspan="7" class="empty">अभी कोई Direct scheduled या published post नहीं है। Studio → 2. Captions & Publishing से सीधे publish करें।</td></tr>';
+      directHubFooter.textContent="Direct Queue में "+queue.length+" item(s) और history में "+Math.max(0,rows.length-queue.length)+" direct post(s) मिले।";
+    }catch(error){
+      directHubStatus.textContent=error.message||"Direct connections unavailable.";
+      directRecordsBody.innerHTML='<tr><td colspan="7" class="empty">'+escapeHtml(error.message||"Load error")+'</td></tr>';
+    }
+  }
 
   async function loadAutoRefillSettings(){
     try{
@@ -620,11 +730,53 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
     renderRows();renderCalendar();
     document.getElementById("recordsPanel").scrollIntoView({behavior:"smooth",block:"start"});
   });
+  document.getElementById("refreshDirectHubBtn").addEventListener("click",loadDirectHub);
+  document.getElementById("pubDisconnectYoutubeBtn").addEventListener("click",async function(){
+    await fetch("/api/youtube/disconnect",{method:"POST"});
+    await loadDirectHub();
+    showNotice("YouTube Direct disconnect कर दिया गया।",false);
+  });
+  document.getElementById("pubDisconnectMetaBtn").addEventListener("click",async function(){
+    await fetch("/api/direct/meta/disconnect",{method:"POST"});
+    await loadDirectHub();
+    showNotice("Meta Direct (IG + FB) disconnect कर दिया गया।",false);
+  });
+  document.getElementById("runDirectDueBtn").addEventListener("click",async function(){
+    var btn=document.getElementById("runDirectDueBtn");
+    btn.disabled=true;btn.textContent="Running…";
+    try{
+      var res=await fetch("/api/direct/schedule/run-now",{method:"POST"});
+      var out=await res.json().catch(function(){return {};});
+      if(!res.ok)throw new Error(out.error||"Run failed.");
+      showNotice("Due direct schedule check पूरा: "+Number(out.processed||0)+" post(s) process हुईं।",false);
+      await loadDirectHub();
+    }catch(error){
+      showNotice(error.message||"Direct schedule run failed.",true);
+    }finally{btn.disabled=false;btn.textContent="▶ Run Due Now";}
+  });
+  directRecordsBody.addEventListener("click",async function(event){
+    var btn=event.target.closest("[data-direct-cancel]");
+    if(!btn)return;
+    var entryId=btn.dataset.directCancel;
+    if(!entryId||!window.confirm("क्या इस scheduled direct post को cancel करना है?"))return;
+    btn.disabled=true;
+    try{
+      var res=await fetch("/api/direct/schedule/"+encodeURIComponent(entryId),{method:"DELETE"});
+      var out=await res.json().catch(function(){return {};});
+      if(!res.ok)throw new Error(out.error||"Cancel failed.");
+      showNotice("Scheduled direct post cancel कर दी गई।",false);
+      await loadDirectHub();
+    }catch(error){
+      showNotice(error.message||"Cancel failed.",true);
+      btn.disabled=false;
+    }
+  });
   document.getElementById("recordsBody").addEventListener("click",handlePostAction);
   syncBtn.addEventListener("click",sync);
   refillNowBtn.addEventListener("click",runAutoRefillNow);
   window.setInterval(loadAutoRefillSettings,60000);
   renderCalendar();
+  loadDirectHub();
   loadAutoRefillSettings();
   // Buffer history sync is manual to avoid expensive API calls and rate limits on page entry.
   document.getElementById("syncInfo").textContent="Ready. Sync with Buffer दबाकर latest posts और statuses पढ़ें।";

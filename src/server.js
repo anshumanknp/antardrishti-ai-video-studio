@@ -194,7 +194,8 @@ function registerOAuthConnectAndCallback({
         "; HttpOnly; SameSite=Lax; Path=" + callbackPath + "; Max-Age=600" + secure);
       return res.redirect(302, authorization.url);
     } catch (error) {
-      return res.status(error.status || 500).send(error.message || "OAuth start failed.");
+      console.error("[" + logTag + "] " + (error.message || "OAuth start failed."));
+      return res.redirect(errorRedirect + encodeURIComponent(error.message || "OAuth start failed."));
     }
   });
 
