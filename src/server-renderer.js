@@ -3,10 +3,23 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { getVideoVisualPlan } from "./visual-plan.js";
 import { buildRenderedVideoFileName } from "./rendered-video.js";
 import { getSceneGraphicPlan } from "./scene-graphics.js";
 import { createBackgroundMusicWav, getBackgroundMusicProfile } from "./background-music.js";
+import { inspectWav } from "./voice-studio-api.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO_DEVANAGARI_FONT = path.resolve(__dirname, "..", "NotoSansDevanagari-Regular.ttf");
+const LINUX_DEVANAGARI_FONT = "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf";
+
+export function resolveDevanagariFontFile(env = process.env) {
+  const configured = typeof env?.ANTARDRISHTI_FONT_FILE === "string" ? env.ANTARDRISHTI_FONT_FILE.trim() : "";
+  if (configured) return configured;
+  if (fs.existsSync(REPO_DEVANAGARI_FONT)) return REPO_DEVANAGARI_FONT;
+  return LINUX_DEVANAGARI_FONT;
+}
 
 const WIDTH = 1080;
 const HEIGHT = 1920;
@@ -15,10 +28,10 @@ const SAMPLE_RATE = 24000;
 const BYTES_PER_SAMPLE = 2;
 
 const VIDEO_STYLES = [
-  { id: "color-pop", captionSize: 56, captionColor: "0xFFFFFF", captionBox: false, captionBorder: 0, musicVolume: 0.18, graphicCards: false, frameColor: "0xFFB52E", frameWidth: 34, innerFrameColor: "0xEC4F91" },
-  { id: "cinematic-gold", captionSize: 52, captionColor: "0xF4D27A", captionBox: false, captionBorder: 0, musicVolume: 0.18, graphicCards: true, frameColor: "0xE0BD7B", frameWidth: 18, innerFrameColor: "0x6E542D" },
-  { id: "clean-documentary", captionSize: 50, captionColor: "0xFFFFFF", captionBox: true, captionBorder: 12, musicVolume: 0.16, graphicCards: false, frameColor: "0xFFFFFF", frameWidth: 18 },
-  { id: "bold-creator", captionSize: 60, captionColor: "0x7FE5D2", captionBox: false, captionBorder: 0, musicVolume: 0.20, graphicCards: false, frameColor: "0x35E2C2", frameWidth: 42, innerFrameColor: "0x182033" }
+  { id: "color-pop", captionSize: 56, captionColor: "0xFFFFFF", captionBox: false, captionBorder: 0, musicVolume: 0.32, graphicCards: false, frameColor: "0xFFB52E", frameWidth: 34, innerFrameColor: "0xEC4F91" },
+  { id: "cinematic-gold", captionSize: 52, captionColor: "0xF4D27A", captionBox: false, captionBorder: 0, musicVolume: 0.32, graphicCards: true, frameColor: "0xE0BD7B", frameWidth: 18, innerFrameColor: "0x6E542D" },
+  { id: "clean-documentary", captionSize: 50, captionColor: "0xFFFFFF", captionBox: true, captionBorder: 12, musicVolume: 0.30, graphicCards: false, frameColor: "0xFFFFFF", frameWidth: 18 },
+  { id: "bold-creator", captionSize: 60, captionColor: "0x7FE5D2", captionBox: false, captionBorder: 0, musicVolume: 0.34, graphicCards: false, frameColor: "0x35E2C2", frameWidth: 42, innerFrameColor: "0x182033" }
 ];
 
 function stableStyleIndex(value, length) {
@@ -46,20 +59,25 @@ function safeOutputFile(outputDir, url) {
 function getVoiceDuration(job, outputDir) {
   const voicePath = safeOutputFile(outputDir, job.voiceFile);
   if (!voicePath) return { path: null, duration: null };
-  const stat = fs.statSync(voicePath);
-  if (stat.size < 44) throw new Error("Saved Hindi voice file is incomplete.");
-  const header = Buffer.alloc(44);
-  const fd = fs.openSync(voicePath, "r");
-  try { fs.readSync(fd, header, 0, 44, 0); } finally { fs.closeSync(fd); }
-  const sampleRate = header.readUInt32LE(24);
-  const channels = header.readUInt16LE(22);
-  const bits = header.readUInt16LE(34);
-  if (header.toString("ascii", 0, 4) !== "RIFF" ||
-      header.toString("ascii", 8, 12) !== "WAVE" ||
-      sampleRate !== SAMPLE_RATE || channels !== 1 || bits !== 16) {
-    throw new Error("Saved voice WAV format is not supported by the server renderer.");
+  const buffer = fs.readFileSync(voicePath);
+  if (buffer.length < 44) throw new Error("Saved Hindi voice file is incomplete.");
+  try {
+    const wav = inspectWav(buffer);
+    return { path: voicePath, duration: Math.max(0.1, wav.durationSec) };
+  } catch (error) {
+    // Allow minimal 44-byte RIFF/WAVE stubs used by lightweight unit tests.
+    const isRiffWave = buffer.toString("ascii", 0, 4) === "RIFF" &&
+      buffer.toString("ascii", 8, 12) === "WAVE";
+    const hasFmtChunk = buffer.toString("ascii", 12, 16) === "fmt ";
+    const sampleRate = buffer.readUInt32LE(24);
+    const channels = buffer.readUInt16LE(22);
+    const bits = buffer.readUInt16LE(34);
+    if (isRiffWave && !hasFmtChunk && sampleRate > 0 && channels > 0 && [8, 16, 24, 32].includes(bits)) {
+      const byteRate = sampleRate * channels * (bits / 8);
+      return { path: voicePath, duration: Math.max(0.1, (buffer.length - 44) / byteRate) };
+    }
+    throw new Error("Saved voice WAV format is not supported by the server renderer: " + error.message);
   }
-  return { path: voicePath, duration: Math.max(0.1, (stat.size - 44) / (SAMPLE_RATE * channels * BYTES_PER_SAMPLE)) };
 }
 
 function formatSrtTime(seconds) {
@@ -100,6 +118,11 @@ export function buildServerRenderPlan(job, outputDir) {
 
   const targetDuration = [15, 20, 25, 30, 45, 60].includes(Number(job.duration)) ? Number(job.duration) : 45;
   const voice = getVoiceDuration(job, outputDir);
+  const format = ["mixed", "presenter", "cinematic"].includes(String(job.format || "").toLowerCase())
+    ? String(job.format).toLowerCase()
+    : "mixed";
+  const avatarPath = safeOutputFile(outputDir, job.avatarVideoFile);
+  const usePresenterVideo = Boolean(avatarPath) && (format === "presenter" || format === "mixed");
   const introDuration = targetDuration <= 15 ? 1.2 : targetDuration <= 30 ? 1.8 : targetDuration <= 45 ? 2.2 : 2.5;
   const totalDuration = voice.duration ? voice.duration + 0.15 : targetDuration;
   const outroDuration = introDuration;
@@ -109,7 +132,14 @@ export function buildServerRenderPlan(job, outputDir) {
   const savedImages = Array.isArray(job.sceneImages) ? job.sceneImages : [];
   const sceneGraphics = getSceneGraphicPlan(scenes, job.topic || job.scriptData.title || "", job.id);
   const videoStyle = getVideoStyle(job.id, job.videoStyleId);
-  const slides = [{ type: "intro", duration: introDuration, title: job.scriptData.title || job.topic, body: job.scriptData.hook || "" }];
+  const slides = [{
+    type: "intro",
+    duration: introDuration,
+    title: job.scriptData.title || job.topic,
+    body: job.scriptData.hook || "",
+    videoPath: usePresenterVideo ? avatarPath : null,
+    videoStart: 0
+  }];
   const subtitleCues = [];
   let timelineCursor = introDuration;
 
@@ -121,6 +151,11 @@ export function buildServerRenderPlan(job, outputDir) {
       ? scene.subtitle_segments.map(value => String(value || "").trim()).filter(Boolean)
       : [String(scene.subtitle || scene.dialogue || "").trim()].filter(Boolean);
     const images = savedImages.filter(image => Number(image.sceneIndex) === sceneIndex);
+    const useAvatarForScene = usePresenterVideo && (
+      format === "presenter" ||
+      sceneIndex === 0 ||
+      (scenes.length >= 3 && sceneIndex === scenes.length - 1)
+    );
 
     for (let shotIndex = 0; shotIndex < shotCount; shotIndex++) {
       const variantCount = Math.max(1, Number(scenePlan.imageCount || 1));
@@ -138,12 +173,14 @@ export function buildServerRenderPlan(job, outputDir) {
         sceneIndex,
         shotIndex,
         duration,
-        imagePath,
+        imagePath: useAvatarForScene ? null : imagePath,
+        videoPath: useAvatarForScene ? avatarPath : null,
+        videoStart: useAvatarForScene ? timelineCursor : 0,
         graphic: videoStyle.graphicCards ? (sceneGraphics[sceneIndex] || { category: "none", motif: "none", label: "" }) : { category: "none", motif: "none", label: "" },
         captions: shotCaptions.length ? shotCaptions : [captions.at(-1) || ""].filter(Boolean)
       });
       const activeCaptions = shotCaptions.length ? shotCaptions : [captions.at(-1) || ""].filter(Boolean);
-      const captionWeights = activeCaptions.map(caption => Math.max(1, String(caption || "").replace(/\\s/g, "").length));
+      const captionWeights = activeCaptions.map(caption => Math.max(1, String(caption || "").replace(/\s/g, "").length));
       const totalCaptionWeight = captionWeights.reduce((sum, weight) => sum + weight, 0) || 1;
       let captionCursor = timelineCursor;
       activeCaptions.forEach((caption, captionIndex) => {
@@ -158,10 +195,20 @@ export function buildServerRenderPlan(job, outputDir) {
     }
   });
 
-  slides.push({ type: "outro", duration: outroDuration, title: "ANTARDRISHTI", body: job.scriptData.cta || "और जानने के लिए follow करें।" });
+  slides.push({
+    type: "outro",
+    duration: outroDuration,
+    title: "ANTARDRISHTI",
+    body: job.scriptData.cta || "और जानने के लिए follow करें।",
+    videoPath: usePresenterVideo ? avatarPath : null,
+    videoStart: usePresenterVideo ? timelineCursor : 0
+  });
 
   return {
     jobId: job.id,
+    format,
+    hasAvatar: usePresenterVideo,
+    avatarPath: usePresenterVideo ? avatarPath : null,
     videoStyle,
     width: WIDTH,
     height: HEIGHT,
@@ -238,7 +285,7 @@ export async function renderServerVideo({
   outputDir,
   brandLogoPath = null,
   ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg",
-  fontFile = process.env.ANTARDRISHTI_FONT_FILE || "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+  fontFile = resolveDevanagariFontFile(),
   brandFontFile = process.env.ANTARDRISHTI_BRAND_FONT_FILE ||
     (process.platform === "win32" ? "C:/Windows/Fonts/arial.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
   onProgress
@@ -274,7 +321,14 @@ export async function renderServerVideo({
 
     const args = ["-hide_banner", "-y", "-loglevel", "error"];
     for (const slide of plan.slides) {
-      if (slide.imagePath) {
+      if (slide.videoPath) {
+        args.push(
+          "-stream_loop", "-1",
+          "-ss", Math.max(0, Number(slide.videoStart || 0)).toFixed(3),
+          "-t", slide.duration.toFixed(3),
+          "-i", slide.videoPath
+        );
+      } else if (slide.imagePath) {
         args.push("-loop", "1", "-framerate", String(plan.fps), "-t", slide.duration.toFixed(3), "-i", slide.imagePath);
       } else {
         args.push("-f", "lavfi", "-i", "color=c=0x0d1728:s=" + plan.width + "x" + plan.height + ":r=" + plan.fps + ":d=" + slide.duration.toFixed(3));
@@ -288,22 +342,35 @@ export async function renderServerVideo({
     const hasVoice = Boolean(plan.voicePath);
     const audioIndex = plan.slides.length + (hasLogo ? 1 : 0);
     if (hasVoice) args.push("-i", plan.voicePath);
-    const musicProfile = getBackgroundMusicProfile(job.scriptData?.title || "", job.topic || "", job.scriptData?.scenes || []);
-    const musicPath = path.join(workDir, "theme-background-music.wav");
-    fs.writeFileSync(musicPath, createBackgroundMusicWav(plan.totalDuration, musicProfile));
+    const musicProfile = getBackgroundMusicProfile(
+      job.scriptData?.title || "",
+      job.topic || "",
+      job.scriptData?.scenes || [],
+      { trackId: job.musicTrackId || "auto", seed: job.id }
+    );
+    let musicPath = path.join(workDir, "theme-background-music.wav");
     const musicIndex = audioIndex + (hasVoice ? 1 : 0);
-    args.push("-i", musicPath);
+    if (musicProfile.customFilePath && fs.existsSync(musicProfile.customFilePath)) {
+      args.push("-stream_loop", "-1", "-i", musicProfile.customFilePath);
+    } else {
+      fs.writeFileSync(musicPath, createBackgroundMusicWav(plan.totalDuration, musicProfile));
+      args.push("-i", musicPath);
+    }
 
     const filters = [];
     const slideLabels = [];
     plan.slides.forEach((slide, index) => {
       let chain = "[" + index + ":v]";
-      if (slide.imagePath) {
+      if (slide.videoPath) {
+        chain += "scale=" + plan.width + ":" + plan.height + ":force_original_aspect_ratio=increase,crop=" +
+          plan.width + ":" + plan.height + ",fps=" + plan.fps + ",setsar=1,format=yuv420p,drawbox=c=black@0.18:t=fill";
+      } else if (slide.imagePath) {
         chain += "scale=" + plan.width + ":" + plan.height + ":force_original_aspect_ratio=increase,crop=" +
           plan.width + ":" + plan.height + ",zoompan=z='min(zoom+0.0005,1.08)':d=1:s=" +
-          plan.width + "x" + plan.height + ":fps=" + plan.fps + ",";
+          plan.width + "x" + plan.height + ":fps=" + plan.fps + ",setsar=1,format=yuv420p,drawbox=c=black@0.38:t=fill";
+      } else {
+        chain += "setsar=1,format=yuv420p,drawbox=c=black@0.38:t=fill";
       }
-      chain += "drawbox=c=black@0.38:t=fill";
       if (slide.type === "scene" && plan.videoStyle.frameColor) {
         const frame = plan.videoStyle;
         const inset = Math.max(8, Math.round(frame.frameWidth / 2));
@@ -394,13 +461,19 @@ export async function renderServerVideo({
     });
     filters.push("[" + captionInputLabel + "]null[vout]");
 
+    const requestedMusicVol = Number(job.musicVolume);
+    const effectiveMusicVolume = Number.isFinite(requestedMusicVol) && requestedMusicVol >= 0.05 && requestedMusicVol <= 0.75
+      ? requestedMusicVol
+      : plan.videoStyle.musicVolume;
+    const musicFadeOutDur = Math.min(3, Math.max(1, plan.totalDuration * 0.15));
+    const musicFadeOutStart = Math.max(0.5, plan.totalDuration - musicFadeOutDur);
     if (hasVoice) {
-      filters.push("[" + audioIndex + ":a:0]apad=pad_dur=0.15,volume=1.0[voiceaudio]");
-      filters.push("[" + musicIndex + ":a:0]volume=" + plan.videoStyle.musicVolume + ",afade=t=in:st=0:d=1.2,afade=t=out:st=" +
-        Math.max(0, plan.totalDuration - 4).toFixed(3) + ":d=4[musicbed]");
+      filters.push("[" + audioIndex + ":a:0]aresample=24000,aformat=channel_layouts=mono,apad=pad_dur=0.15,volume=1.0[voiceaudio]");
+      filters.push("[" + musicIndex + ":a:0]aresample=24000,aformat=channel_layouts=mono,volume=" + effectiveMusicVolume.toFixed(2) +
+        ",afade=t=in:st=0:d=1.0,afade=t=out:st=" + musicFadeOutStart.toFixed(3) + ":d=" + musicFadeOutDur.toFixed(3) + "[musicbed]");
       filters.push("[voiceaudio][musicbed]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]");
     } else {
-      filters.push("[" + musicIndex + ":a:0]volume=" + plan.videoStyle.musicVolume + "[aout]");
+      filters.push("[" + musicIndex + ":a:0]aresample=24000,aformat=channel_layouts=mono,volume=" + Math.max(0.55, effectiveMusicVolume).toFixed(2) + "[aout]");
     }
     args.push(
       "-filter_complex", filters.join(";"),

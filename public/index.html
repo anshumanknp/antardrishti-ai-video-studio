@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827">
+  <meta name="theme-color" content="#080a10">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon.svg">
@@ -13,144 +13,210 @@
   <style>
     :root {
       color-scheme: dark;
-      --bg: #0d1421;
-      --panel: #151f30;
-      --panel-soft: #1b293d;
-      --line: #2a3a50;
-      --text: #edf2f8;
-      --muted: #91a0b4;
-      --gold: #d7ae69;
-      --gold-dark: #9c783f;
-      --green: #72c6a0;
-      --blue: #83b9ec;
-      --orange: #e6a66d;
-      --red: #e58e8e;
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      --bg: #080a10;
+      --panel: #111521;
+      --panel-soft: #171d2d;
+      --line: #232b3e;
+      --text: #f3f5fa;
+      --muted: #94a0b8;
+      --gold: #ff944d;
+      --gold-dark: #ff6b4a;
+      --accent-grad: linear-gradient(135deg, #ff9f43, #ff6348);
+      --green: #2dd4bf;
+      --blue: #60a5fa;
+      --orange: #fbbf24;
+      --red: #fb7185;
+      --violet: #a78bfa;
+      font-family: Inter, "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); }
+    body {
+      margin: 0; min-height: 100vh; color: var(--text);
+      background:
+        radial-gradient(900px 480px at 12% -8%, rgba(255, 148, 77, 0.12), transparent 62%),
+        radial-gradient(760px 420px at 92% 4%, rgba(45, 212, 191, 0.09), transparent 58%),
+        var(--bg);
+    }
     button, input, select { font: inherit; }
     button, a, select { -webkit-tap-highlight-color: transparent; }
     a { color: inherit; text-decoration: none; }
-    .app { min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr); }
+    .app { min-height: 100vh; display: grid; grid-template-columns: 256px minmax(0, 1fr); }
     .sidebar {
-      position: sticky; top: 0; height: 100vh; padding: 28px 18px;
-      background: #111b2b; border-right: 1px solid var(--line);
-      display: flex; flex-direction: column; gap: 28px;
+      position: sticky; top: 0; height: 100vh; padding: 26px 18px;
+      background: rgba(13, 17, 27, 0.94); backdrop-filter: blur(12px);
+      border-right: 1px solid var(--line);
+      display: flex; flex-direction: column; gap: 26px;
     }
     .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; }
     .brand-mark {
-      width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px;
-      color: #172033; background: linear-gradient(145deg, #e8c98e, #bd8d4e);
-      font-family: Georgia, serif; font-size: 21px; font-weight: 700;
+      width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px;
+      color: #160c07; background: var(--accent-grad);
+      box-shadow: 0 8px 24px rgba(255, 118, 72, 0.28);
+      font-family: Georgia, serif; font-size: 22px; font-weight: 800;
     }
-    .brand-name { font-family: Georgia, serif; font-size: 17px; letter-spacing: .2px; }
-    .brand-sub { margin-top: 3px; font-size: 10px; letter-spacing: 1.7px; color: var(--muted); text-transform: uppercase; }
-    .nav-label { padding: 0 12px; color: #718198; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
-    .nav { display: grid; gap: 7px; }
-    .nav a { padding: 11px 12px; display: flex; align-items: center; gap: 12px; color: #aab7c9; border: 1px solid transparent; border-radius: 9px; font-size: 13px; }
-    .nav a.active, .nav a:hover { color: var(--text); background: #1b2a3e; border-color: #2d4058; }
+    .brand-name { font-size: 17px; font-weight: 700; letter-spacing: .2px; }
+    .brand-sub { margin-top: 3px; font-size: 10px; letter-spacing: 1.7px; color: var(--green); text-transform: uppercase; font-weight: 650; }
+    .nav-label { padding: 0 12px; color: #6f7c96; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
+    .nav { display: grid; gap: 6px; }
+    .nav a {
+      padding: 11px 13px; display: flex; align-items: center; gap: 12px;
+      color: #aeb8cc; border: 1px solid transparent; border-radius: 11px; font-size: 13px; font-weight: 500;
+      transition: background .16s ease, border-color .16s ease, color .16s ease;
+    }
+    .nav a.active, .nav a:hover {
+      color: var(--text);
+      background: linear-gradient(90deg, rgba(255, 148, 77, 0.14), rgba(255, 148, 77, 0.03));
+      border-color: rgba(255, 148, 77, 0.34);
+    }
     .nav-icon { width: 19px; text-align: center; color: var(--gold); font-size: 16px; }
-    .side-note { margin-top: auto; padding: 15px; background: #182438; border: 1px solid var(--line); border-radius: 11px; }
-    .side-note strong { display: block; margin-bottom: 6px; font-size: 12px; }
-    .side-note p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
-    .side-version { padding: 0 10px; color: #64748b; font-size: 10px; }
-    .main { min-width: 0; padding: 30px clamp(18px, 3.5vw, 48px) 48px; max-width: 1600px; width: 100%; margin: 0 auto; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 34px; }
-    .crumb { color: var(--muted); font-size: 12px; }
-    .top-actions { display: flex; align-items: center; gap: 10px; }
-    .connection { display: inline-flex; align-items: center; gap: 8px; padding: 8px 11px; border-radius: 30px; border: 1px solid var(--line); color: #bdc9d8; font-size: 11px; }
-    .dot { width: 7px; height: 7px; display: inline-block; background: var(--green); border-radius: 50%; box-shadow: 0 0 0 3px #72c6a01c; }
+    .side-note {
+      margin-top: auto; padding: 15px;
+      background: linear-gradient(160deg, rgba(25, 32, 48, 0.9), rgba(17, 21, 33, 0.95));
+      border: 1px solid var(--line); border-radius: 13px;
+    }
+    .side-note strong { display: block; margin-bottom: 6px; font-size: 12px; color: var(--gold); }
+    .side-note p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.65; }
+    .side-version { padding: 0 10px; color: #5e6b85; font-size: 10px; letter-spacing: .6px; }
+    .main { min-width: 0; padding: 28px clamp(18px, 3.5vw, 48px) 52px; max-width: 1600px; width: 100%; margin: 0 auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 30px; flex-wrap: wrap; }
+    .crumb { color: var(--muted); font-size: 12px; font-weight: 500; }
+    .top-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .connection { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(45, 212, 191, 0.28); background: rgba(45, 212, 191, 0.07); color: #cbf5ee; font-size: 11px; font-weight: 600; }
+    .dot { width: 7px; height: 7px; display: inline-block; background: var(--green); border-radius: 50%; box-shadow: 0 0 0 4px rgba(45, 212, 191, 0.2); }
     .primary-btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      border: 0; border-radius: 8px; padding: 11px 15px; background: var(--gold);
-      color: #1b2432; font-size: 12px; font-weight: 750; cursor: pointer;
+      border: 0; border-radius: 10px; padding: 11px 16px; background: var(--accent-grad);
+      color: #160c07; font-size: 12px; font-weight: 750; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(255, 118, 72, 0.24);
+      transition: transform .12s ease, filter .15s ease;
     }
-    .primary-btn:hover { background: #e5c181; }
-    .page-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 23px; }
-    .eyebrow { color: var(--gold); text-transform: uppercase; letter-spacing: 2px; font-size: 10px; font-weight: 750; }
-    h1 { margin: 8px 0 7px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(29px, 3vw, 39px); font-weight: 500; letter-spacing: -.6px; }
+    .primary-btn:hover { filter: brightness(1.07); transform: translateY(-1px); }
+    .page-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 22px; }
+    .eyebrow { color: var(--green); text-transform: uppercase; letter-spacing: 2.2px; font-size: 10px; font-weight: 750; }
+    h1 { margin: 7px 0 6px; font-size: clamp(28px, 3vw, 38px); font-weight: 750; letter-spacing: -.7px; }
     .subtitle { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
-    .date-chip { color: #bac5d3; border: 1px solid var(--line); padding: 9px 12px; border-radius: 8px; font-size: 11px; white-space: nowrap; }
-    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 16px; }
-    .stat-card, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
-    .stat-card { padding: 17px 18px; min-height: 117px; }
-    .stat-top { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 11px; }
+    .date-chip { color: #d5dce9; border: 1px solid var(--line); background: var(--panel); padding: 9px 13px; border-radius: 10px; font-size: 11px; white-space: nowrap; }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .stat-card, .panel {
+      background: linear-gradient(180deg, rgba(21, 26, 40, 0.96), rgba(15, 19, 30, 0.98));
+      border: 1px solid var(--line); border-radius: 15px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    }
+    .stat-card { position: relative; overflow: hidden; padding: 18px 19px; min-height: 118px; }
+    .stat-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--accent-grad); opacity: .75; }
+    .stat-card:nth-child(2)::before { background: linear-gradient(90deg, #60a5fa, #a78bfa); }
+    .stat-card:nth-child(3)::before { background: linear-gradient(90deg, #fbbf24, #ff944d); }
+    .stat-card:nth-child(4)::before { background: linear-gradient(90deg, #2dd4bf, #60a5fa); }
+    .stat-top { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 11px; font-weight: 600; }
     .stat-symbol { color: var(--gold); font-size: 16px; }
-    .stat-value { margin-top: 15px; font-size: 29px; letter-spacing: -.8px; font-weight: 650; }
-    .stat-foot { margin-top: 4px; color: #78899f; font-size: 10px; }
-    .overview-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr); gap: 15px; margin-bottom: 16px; }
+    .stat-value { margin-top: 14px; font-size: 31px; letter-spacing: -.9px; font-weight: 750; font-variant-numeric: tabular-nums; }
+    .stat-foot { margin-top: 5px; color: #7e8aa3; font-size: 10px; }
+    .overview-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(290px, .7fr); gap: 15px; margin-bottom: 16px; }
     .panel { padding: 20px; }
-    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 17px; }
-    .panel-heading h2 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 18px; font-weight: 500; }
-    .panel-kicker { color: var(--muted); font-size: 10px; }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    .panel-heading h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.2px; }
+    .panel-kicker { color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .4px; }
+    .month-toolbar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .month-nav-btn {
+      border: 1px solid var(--line); background: var(--panel-soft); color: var(--text);
+      border-radius: 8px; min-height: 32px; padding: 5px 10px; font-size: 11px; cursor: pointer;
+    }
+    .month-nav-btn:hover { border-color: var(--gold); }
+    .month-picker-input { width: auto !important; min-height: 32px !important; padding: 5px 9px !important; font-size: 11px !important; border-radius: 8px !important; }
+    .month-target-select { width: auto !important; min-height: 32px !important; padding: 5px 9px !important; font-size: 11px !important; border-radius: 8px !important; }
     .target-row { display: flex; justify-content: space-between; align-items: end; gap: 15px; }
-    .target-number { font-size: 26px; font-weight: 650; }
+    .target-number { font-size: 28px; font-weight: 750; font-variant-numeric: tabular-nums; }
     .target-caption { margin-top: 4px; color: var(--muted); font-size: 11px; }
-    .target-percent { color: var(--gold); font-size: 13px; }
-    .progress-track { height: 8px; margin: 16px 0 12px; border-radius: 10px; background: #26364b; overflow: hidden; }
-    .progress-fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #9e7944, #e4c184); transition: width .25s ease; }
-    .target-foot { display: flex; justify-content: space-between; color: #8292a7; font-size: 10px; }
+    .target-percent { color: var(--green); font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums; }
+    .progress-track { height: 9px; margin: 15px 0 12px; border-radius: 999px; background: #1d2538; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #ff9f43, #2dd4bf); transition: width .25s ease; }
+    .target-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; color: #8c98b0; font-size: 11px; }
+    .month-breakdown { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 14px; }
+    .month-chip { padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; background: rgba(11, 14, 22, 0.65); }
+    .month-chip small { display: block; color: var(--muted); font-size: 10px; }
+    .month-chip strong { display: block; margin-top: 4px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .month-rollover-note {
+      margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 11px; line-height: 1.5;
+      border: 1px solid rgba(45, 212, 191, 0.28); background: rgba(45, 212, 191, 0.08); color: #bdf6ed;
+    }
+    .month-rollover-note.pending {
+      border-color: rgba(255, 148, 77, 0.28); background: rgba(255, 148, 77, 0.08); color: #ffd9bd;
+    }
+    @media (max-width: 520px) { .month-breakdown { grid-template-columns: 1fr; } }
     .pipeline { display: grid; gap: 12px; }
     .pipeline-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 11px; }
-    .pipeline-name { display: flex; align-items: center; gap: 9px; color: #c8d2df; }
+    .pipeline-name { display: flex; align-items: center; gap: 9px; color: #d0d7e6; }
     .pipeline-icon { color: var(--gold); width: 17px; text-align: center; }
-    .state-pending { color: #d5ad70; background: #d5ad7015; border: 1px solid #d5ad7035; padding: 4px 8px; border-radius: 20px; font-size: 9px; }
+    .state-pending { color: #fbbf24; background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.34); padding: 4px 9px; border-radius: 20px; font-size: 9px; font-weight: 650; }
+    .state-ready { color: #5eead4; background: rgba(45, 212, 191, 0.12); border: 1px solid rgba(45, 212, 191, 0.36); padding: 4px 9px; border-radius: 20px; font-size: 9px; font-weight: 650; }
     .create-panel { margin-bottom: 16px; }
     .form-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(170px, .8fr) minmax(120px, .5fr) auto; align-items: end; gap: 12px; }
-    label { display: block; margin-bottom: 7px; color: #aab8ca; font-size: 10px; font-weight: 650; }
+    label { display: block; margin-bottom: 7px; color: #aeb9cf; font-size: 10px; font-weight: 700; letter-spacing: .5px; }
     input, select {
       width: 100%; min-height: 41px; padding: 10px 11px; color: var(--text);
-      background: #0f1928; border: 1px solid #34465e; border-radius: 7px; outline: none; font-size: 11px;
+      background: #0c0f18; border: 1px solid #2b354b; border-radius: 9px; outline: none; font-size: 11px;
     }
-    input:focus, select:focus { border-color: var(--gold-dark); box-shadow: 0 0 0 2px #d7ae6918; }
-    input::placeholder { color: #65758a; }
+    input[type="checkbox"] {
+      width: 18px; min-height: 18px; height: 18px; padding: 0; border-radius: 5px;
+      accent-color: var(--green); flex-shrink: 0; cursor: pointer;
+    }
+    input:focus, select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255, 148, 77, 0.15); }
+    input::placeholder { color: #62708c; }
     .form-grid .primary-btn { min-height: 41px; white-space: nowrap; }
-    #message { min-height: 15px; margin: 11px 0 0; color: var(--green); font-size: 10px; }
+    #message { min-height: 15px; margin: 11px 0 0; color: var(--green); font-size: 11px; }
     .queue-panel { padding: 0; overflow: hidden; }
     .queue-head { display: flex; justify-content: space-between; align-items: center; gap: 15px; padding: 19px 20px; border-bottom: 1px solid var(--line); }
-    .queue-head h2 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 18px; font-weight: 500; }
-    .queue-tools { display: flex; align-items: center; gap: 9px; }
+    .queue-head h2 { margin: 0; font-size: 17px; font-weight: 700; }
+    .queue-tools { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
     .queue-tools input { width: 190px; min-height: 35px; }
-    .queue-tools select { width: 145px; min-height: 35px; }
+    .queue-tools select { width: 155px; min-height: 35px; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; min-width: 760px; text-align: left; }
-    th { padding: 11px 17px; color: #78899f; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; background: #131d2c; }
-    td { padding: 13px 17px; border-top: 1px solid #243348; vertical-align: middle; font-size: 11px; }
-    tbody tr:hover { background: #1a293d; }
-    .video-title { color: #e6edf5; font-weight: 650; max-width: 270px; line-height: 1.4; }
-    .video-meta { margin-top: 4px; color: #7f90a6; font-size: 9px; }
-    .format-pill { display: inline-block; color: #b6c5d8; border: 1px solid #34465e; border-radius: 20px; padding: 5px 8px; font-size: 9px; white-space: nowrap; }
+    th { padding: 11px 17px; color: #8492ab; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; background: #0e121c; }
+    td { padding: 13px 17px; border-top: 1px solid #1e2536; vertical-align: middle; font-size: 11px; }
+    tbody tr:hover { background: rgba(255, 148, 77, 0.04); }
+    .video-title { color: #eef2fa; font-weight: 650; max-width: 270px; line-height: 1.4; }
+    .video-meta { margin-top: 4px; color: #8492ab; font-size: 9px; }
+    .format-pill { display: inline-block; color: #c4cde0; border: 1px solid #2e3850; background: #141a28; border-radius: 20px; padding: 5px 9px; font-size: 9px; font-weight: 600; white-space: nowrap; }
+    .status-pill { display: inline-block; border-radius: 20px; padding: 5px 10px; font-size: 9px; font-weight: 700; white-space: nowrap; border: 1px solid #2e3850; background: #161d2e; color: #cbd5e6; }
+    .status-pill.status-published { background: rgba(45, 212, 191, 0.14); border-color: rgba(45, 212, 191, 0.4); color: #5eead4; }
+    .status-pill.status-exported, .status-pill.status-approved { background: rgba(96, 165, 250, 0.14); border-color: rgba(96, 165, 250, 0.4); color: #93c5fd; }
+    .status-pill.status-partially_published { background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.4); color: #fcd34d; }
+    .status-pill.status-review { background: rgba(255, 148, 77, 0.16); border-color: rgba(255, 148, 77, 0.42); color: #ffb380; }
+    .status-pill.status-in_production { background: rgba(167, 139, 250, 0.16); border-color: rgba(167, 139, 250, 0.42); color: #c4b5fd; }
     .status-select { min-width: 145px; min-height: 32px; padding: 6px 8px; font-size: 10px; }
-    .save-status { padding: 7px 9px; border: 1px solid #485a70; border-radius: 6px; background: #223148; color: #d9e2ee; font-size: 9px; cursor: pointer; }
+    .save-status { padding: 7px 9px; border: 1px solid #35415c; border-radius: 8px; background: #192033; color: #dfe6f2; font-size: 9px; cursor: pointer; }
     .save-status:hover { border-color: var(--gold); }
-    .delete-job { padding: 7px 9px; border: 1px solid #78494f; border-radius: 6px; background: #3a222b; color: #f0b4b4; font-size: 9px; cursor: pointer; }
-    .delete-job:hover { background: #512a34; border-color: #c87979; }
+    .delete-job { padding: 7px 9px; border: 1px solid rgba(251, 113, 133, 0.4); border-radius: 8px; background: rgba(251, 113, 133, 0.1); color: #fda4af; font-size: 9px; font-weight: 600; cursor: pointer; }
+    .delete-job:hover { background: rgba(251, 113, 133, 0.22); border-color: #fb7185; }
     .delete-job:disabled { opacity: .55; cursor: wait; }
-    .open-script { padding: 7px 9px; border: 1px solid #8a704a; border-radius: 6px; background: #403522; color: #f0d29d; font-size: 9px; cursor: pointer; white-space: nowrap; }
-    .open-script:hover { background: #58472a; border-color: var(--gold); }
+    .open-script { padding: 7px 10px; border: 1px solid rgba(255, 148, 77, 0.45); border-radius: 8px; background: rgba(255, 148, 77, 0.13); color: #ffba8a; font-size: 9px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+    .open-script:hover { background: rgba(255, 148, 77, 0.24); border-color: var(--gold); }
+    .approve-job { padding: 7px 10px; border: 0; border-radius: 8px; background: rgba(45, 212, 191, 0.18); border: 1px solid rgba(45, 212, 191, 0.45); color: #5eead4; font-size: 9px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .approve-job:hover { background: rgba(45, 212, 191, 0.3); }
     .modal {
-      width: min(900px, calc(100vw - 28px)); max-width: 900px; max-height: 90vh;
-      padding: 0; color: var(--text); background: #111c2c; border: 1px solid #43536a;
-      border-radius: 14px; box-shadow: 0 22px 80px #000a;
+      width: min(920px, calc(100vw - 28px)); max-width: 920px; max-height: 90vh;
+      padding: 0; color: var(--text); background: #0e121d; border: 1px solid #2b354b;
+      border-radius: 16px; box-shadow: 0 26px 90px #000c;
     }
-    .modal::backdrop { background: #050a12cc; backdrop-filter: blur(4px); }
-    .modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 20px; border-bottom:1px solid var(--line); }
-    .modal-head h2 { margin:0; font:500 21px Georgia,serif; }
-    .modal-close { border:1px solid #46566d; background:#1b293d; color:#eaf0f8; border-radius:7px; padding:7px 10px; cursor:pointer; }
+    .modal::backdrop { background: rgba(4, 6, 12, 0.8); backdrop-filter: blur(6px); }
+    .modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 20px; border-bottom:1px solid var(--line); background: #121725; }
+    .modal-head h2 { margin:0; font-size:19px; font-weight: 700; }
+    .modal-close { border:1px solid #323c54; background:#192032; color:#eef2fa; border-radius:8px; padding:7px 11px; cursor:pointer; }
     .modal-body { padding:20px; overflow-y:auto; max-height:calc(90vh - 150px); }
     .modal-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
     .modal-field { margin-bottom:13px; }
-    .modal-field textarea { min-height:170px; resize:vertical; line-height:1.65; }
+    .modal-field textarea { min-height:170px; resize:vertical; line-height:1.65; background:#0c0f18; border:1px solid #2b354b; border-radius:9px; color:var(--text); padding:10px 11px; width:100%; }
     .modal-field input { width:100%; }
     .script-scenes { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0; }
-    .scene-card { padding:13px; background:#19273a; border:1px solid #30435d; border-radius:9px; }
-    .scene-card strong { display:block; margin-bottom:7px; color:#e6c78e; font-size:11px; }
-    .scene-card p { margin:6px 0; color:#bac7d7; font-size:11px; line-height:1.55; }
-    .scene-card small { display:block; color:#8293a9; font-size:9px; line-height:1.5; }
+    .scene-card { padding:13px; background:#141928; border:1px solid #262f45; border-radius:11px; }
+    .scene-card strong { display:block; margin-bottom:7px; color:var(--gold); font-size:11px; }
+    .scene-card p { margin:6px 0; color:#c4cde0; font-size:11px; line-height:1.55; }
+    .scene-card small { display:block; color:#8692ab; font-size:9px; line-height:1.5; }
     .modal-actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:14px; }
-    .secondary-btn { border:1px solid #40536c; background:#1d2b40; color:#dce5ef; padding:10px 13px; border-radius:7px; font-size:11px; cursor:pointer; }
-    .secondary-btn:disabled, .primary-btn:disabled { opacity:.6; cursor:wait; }
+    .secondary-btn { border:1px solid #2e3850; background:#171d2d; color:#e1e7f2; padding:10px 13px; border-radius:9px; font-size:11px; font-weight:600; cursor:pointer; }
+    .secondary-btn:hover { border-color: #465475; background: #1d2438; }
+    .secondary-btn:disabled, .primary-btn:disabled { opacity:.55; cursor:wait; }
     .modal-status { min-height:18px; margin:10px 0; color:var(--green); font-size:11px; }
     .modal-status.error { color:var(--red); }
     .voice-player { width:100%; margin-top:10px; }
@@ -161,9 +227,14 @@
     .brand-logo-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; flex:1; }
     .brand-logo-note { flex-basis:100%; margin:0; color:#9eafc4; font-size:10px; line-height:1.5; }
     .scene-image-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:12px 0; }
-    .scene-image-card { min-width:0; padding:8px; background:#19273a; border:1px solid #30435d; border-radius:9px; }
-    .scene-image-card img { display:block; width:100%; aspect-ratio:9/16; object-fit:cover; border-radius:6px; background:#0c1522; }
-    .scene-image-card small { display:block; margin-top:7px; color:#aab9cb; font-size:10px; }
+    .scene-image-card { min-width:0; padding:10px; background:#0d111b; border:1px solid var(--line); border-radius:12px; display:flex; flex-direction:column; gap:7px; }
+    .scene-image-card img { display:block; width:100%; aspect-ratio:9/16; object-fit:cover; border-radius:8px; background:#080a10; }
+    .scene-image-placeholder { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; width:100%; aspect-ratio:9/16; padding:12px; border-radius:8px; border:1px dashed #34415c; background:rgba(17,21,33,.7); color:var(--muted); font-size:11px; line-height:1.5; }
+    .scene-image-placeholder strong { color:var(--text); font-size:12px; margin-bottom:4px; }
+    .scene-image-card small { display:block; color:var(--muted); font-size:10px; line-height:1.4; }
+    .scene-card-actions { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:auto; }
+    .scene-card-actions .scene-full-btn { grid-column:1 / -1; }
+    .scene-image-card .secondary-btn { margin:0; padding:6px 8px; font-size:10.5px; min-height:30px; }
     .scene-image-note { margin:8px 0; color:#d5ad70; font-size:10px; line-height:1.55; }
     .theme-picker { margin:16px 0; padding:14px; border:1px solid var(--line); border-radius:10px; background:#101b2a; }
     .theme-picker-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
@@ -202,6 +273,25 @@
     .studio-step-tab { flex:1; padding:11px 12px; border:1px solid transparent; border-radius:7px; background:transparent; color:#9eafc4; font-size:12px; font-weight:650; cursor:pointer; }
     .studio-step-tab.active { color:#1b2432; background:var(--gold); }
     .studio-step-page[hidden] { display:none !important; }
+    .production-mode-bar { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 14px; padding:6px; border:1px solid var(--line); border-radius:12px; background:#0b0f19; }
+    .mode-pill-btn { padding:10px 12px; border:1px solid transparent; border-radius:9px; background:transparent; color:var(--muted); font-size:12px; font-weight:700; cursor:pointer; text-align:left; transition:.15s ease; }
+    .mode-pill-btn small { display:block; margin-top:2px; font-size:10px; font-weight:500; opacity:.85; }
+    .mode-pill-btn.active { background:rgba(255,148,77,.14); border-color:rgba(255,148,77,.48); color:var(--text); }
+    .smart-auto-box { margin:0 0 16px; padding:14px; border:1px solid rgba(45,212,191,.35); border-radius:12px; background:linear-gradient(155deg, rgba(45,212,191,.09), rgba(17,21,33,.96)); }
+    .smart-auto-box[hidden] { display:none !important; }
+    .smart-auto-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+    .smart-auto-meta { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 10px; }
+    .smart-auto-chip { font-size:11px; padding:4px 9px; border-radius:999px; border:1px solid var(--line); background:#0c101a; color:#dbe4f3; }
+    .smart-auto-controls { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    .smart-auto-check { display:inline-flex; align-items:center; gap:7px; font-size:12px; color:var(--muted); cursor:pointer; }
+    .bgm-preview-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:8px; }
+    .bgm-preview-row audio { height:32px; flex:1; min-width:200px; }
+    .presenter-panel { margin:14px 0; padding:14px; border:1px solid var(--line); border-radius:12px; background:#0d111b; }
+    .presenter-panel[hidden] { display:none !important; }
+    .presenter-consent-row { display:grid; grid-template-columns:1fr auto; gap:10px; align-items:end; margin:10px 0; }
+    .presenter-preview-video { display:block; width:min(210px,100%); aspect-ratio:9/16; border-radius:10px; background:#000; margin-top:10px; }
+    .kaggle-guide-box { margin-top:10px; padding:12px; border:1px solid var(--line); border-radius:10px; background:#080a10; max-height:340px; overflow:auto; }
+    .kaggle-guide-box pre { margin:0; white-space:pre-wrap; font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace; color:#dbe4f3; }
     .studio-step-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:18px 0; padding:14px; border:1px solid var(--line); border-radius:9px; background:#121d2d; }
     .studio-step-actions .primary-btn { white-space:nowrap; }
     @media (max-width:520px) { .studio-step-tab { font-size:10px; padding:10px 6px; } .studio-step-actions { align-items:stretch; } .studio-step-actions .primary-btn { width:100%; } }
@@ -301,13 +391,14 @@
         <a href="#queue"><span class="nav-icon">▤</span>Production Queue</a>
         <a href="#create"><span class="nav-icon">＋</span>Create Video Brief</a>
         <a href="#performance"><span class="nav-icon">▥</span>Reel Performance</a>
+        <a href="/meta-ads.html"><span class="nav-icon">◎</span>Meta Ads</a>
         <a href="/publishing.html"><span class="nav-icon">▣</span>Publishing Centre</a>
       </nav>
     </div>
 
     <div class="side-note">
       <strong>Production goal</strong>
-      <p>30 Reels per month<br>Hindi-first · 9:16 vertical<br>Manual approval before publishing</p>
+      <p id="sidebarGoalSummary">Month-wise flexible plan<br>Hindi-first · 9:16 vertical<br>Manual approval before publishing</p>
     </div>
     <div class="side-version">ANTARDRISHTI STUDIO · VERSION 0.2</div>
   </aside>
@@ -316,6 +407,8 @@
     <header class="topbar">
       <div class="crumb">Workspace&nbsp; / &nbsp;Dashboard</div>
       <div class="top-actions">
+        <button class="secondary-btn" id="checkBufferNowBtn" type="button">Check Buffer now</button>
+        <button class="secondary-btn" id="testEmailBtn" type="button">Test email</button>
         <span class="connection"><span class="dot"></span>Local workspace</span>
         <a class="secondary-btn" href="/publishing.html">Publishing Centre</a>
         <a class="primary-btn" href="#create">＋ New video brief</a>
@@ -358,18 +451,38 @@
       <div class="overview-grid">
         <section class="panel">
           <div class="panel-heading">
-            <h2>Monthly production target</h2>
-            <span class="panel-kicker" id="monthPlanLabel">THIS MONTH</span>
+            <div>
+              <h2>Monthly production plan</h2>
+              <span class="panel-kicker" id="monthPlanLabel">THIS MONTH</span>
+            </div>
+            <div class="month-toolbar">
+              <button class="month-nav-btn" id="prevMonthBtn" type="button" aria-label="Previous month">‹</button>
+              <input class="month-picker-input" id="selectedMonthInput" type="month" aria-label="Select month">
+              <button class="month-nav-btn" id="nextMonthBtn" type="button" aria-label="Next month">›</button>
+              <select class="month-target-select" id="monthlyTargetSelect" aria-label="Monthly target">
+                <option value="auto">Auto (days in month)</option>
+                <option value="30">30 / month (1/day)</option>
+                <option value="45">45 / month</option>
+                <option value="60">60 / month (2/day)</option>
+                <option value="90">90 / month (3/day)</option>
+              </select>
+            </div>
           </div>
           <div class="target-row">
             <div>
-              <div class="target-number"><span id="monthCount">0</span> <span style="color:#8392a6;font-size:14px;font-weight:400">/ 30 videos</span></div>
-              <div class="target-caption">Briefs added this month</div>
+              <div class="target-number"><span id="monthCount">0</span> <span id="monthTargetDenominator" style="color:var(--muted);font-size:14px;font-weight:500">/ 30 videos</span></div>
+              <div class="target-caption" id="monthTargetCaption">Videos created in selected month</div>
             </div>
             <div class="target-percent" id="targetPercent">0%</div>
           </div>
           <div class="progress-track"><div class="progress-fill" id="targetProgress"></div></div>
-          <div class="target-foot"><span>Monthly target: 30 videos</span><span id="remainingCount">30 remaining</span></div>
+          <div class="target-foot"><span id="monthTargetSummary">Monthly target: 30 videos</span><span id="remainingCount">30 remaining</span></div>
+          <div class="month-breakdown">
+            <div class="month-chip"><small>Created in month</small><strong id="monthCreatedCount">0</strong></div>
+            <div class="month-chip"><small>Approved / Ready</small><strong id="monthReadyCount">0</strong></div>
+            <div class="month-chip"><small>Buffer Scheduled / Sent</small><strong id="monthBufferCount">0</strong></div>
+          </div>
+          <div class="month-rollover-note pending" id="monthRolloverNote">इस महीने का target progress यहाँ दिखेगा।</div>
         </section>
 
         <section class="panel">
@@ -378,12 +491,12 @@
             <span class="panel-kicker">BUILD STATUS</span>
           </div>
           <div class="pipeline">
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">✎</span>AI Hindi script generation</span><span class="state-pending">API key required</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">◉</span>AI presenter / avatar</span><span class="state-pending">Not connected</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▧</span>Cinematic AI video clips</span><span class="state-pending">Paid API later</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▣</span>AI image generation</span><span class="state-pending">Paid API later</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">♫</span>Hindi voice generation</span><span class="state-pending">API key required</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▶</span>Animated slide video export</span><span class="state-pending">Local browser</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">✎</span>AI Hindi script generation</span><span id="setupStatusScript" class="state-pending">Checking…</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">◉</span>AI presenter / avatar</span><span id="setupStatusPresenter" class="state-pending">Free Kaggle setup</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▧</span>Cinematic AI video clips</span><span class="state-pending">Optional later</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▣</span>AI image generation</span><span id="setupStatusImages" class="state-pending">Checking…</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">♫</span>Hindi voice generation</span><span id="setupStatusVoice" class="state-pending">Checking…</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▶</span>Video rendering</span><span id="setupStatusRender" class="state-pending">Checking…</span></div>
           </div>
         </section>
       </div>
@@ -442,6 +555,7 @@
         </div>
         <div class="queue-tools">
           <button id="startQueuedProductionBtn" class="primary-btn" type="button" style="min-height:35px;padding:8px 11px">Start Production</button>
+          <button id="toggleMonthFilterBtn" class="secondary-btn" type="button" style="min-height:35px;padding:7px 10px" aria-pressed="false">Month: All</button>
           <input id="searchInput" type="search" aria-label="Search videos" placeholder="Search topics…">
           <select id="filterStatus" aria-label="Filter by status">
             <option value="all">All statuses</option>
@@ -451,6 +565,7 @@
             <option value="review">Needs review</option>
             <option value="approved">Approved</option>
             <option value="exported">Exported</option>
+            <option value="partially_published">Partially published</option>
             <option value="published">Published</option>
             <option value="on_hold">On hold</option>
           </select>
@@ -475,9 +590,35 @@
       <div class="modal-body">
         <nav class="studio-step-nav" aria-label="Video workflow steps">
           <button class="studio-step-tab active" id="productionStepTab" type="button" aria-current="step">1. Video Production</button>
-          <button class="studio-step-tab" id="publishingStepTab" type="button">2. Captions & Buffer</button>
+          <button class="studio-step-tab" id="publishingStepTab" type="button">2. Captions & Publishing</button>
         </nav>
         <section class="studio-step-page" id="productionStepPage">
+
+        <div class="production-mode-bar" role="group" aria-label="Production Workflow Mode">
+          <button class="mode-pill-btn active" id="modeAutoBtn" type="button" aria-pressed="true">
+            ⚡ Smart Auto Mode
+            <small>1 क्लिक में अलग Voice, Music, Theme & Visuals</small>
+          </button>
+          <button class="mode-pill-btn" id="modeManualBtn" type="button" aria-pressed="false">
+            🎛 Manual Studio Mode
+            <small>Nano Banana Upload, BGM व हर step खुद कंट्रोल करें</small>
+          </button>
+        </div>
+
+        <div class="smart-auto-box" id="smartAutoPanel">
+          <div class="smart-auto-head">
+            <div>
+              <strong style="font-size:13px;color:var(--green)">Smart Auto Variety</strong>
+              <p class="brand-logo-note" style="margin-top:2px">हर वीडियो पर आवाज़, delivery tone, background music और lighting/theme अपने आप बदलते हैं ताकि सब एक जैसा न लगे।</p>
+            </div>
+            <button class="secondary-btn" id="shuffleVarietyBtn" type="button">↻ Pick Fresh Combination</button>
+          </div>
+          <div class="smart-auto-meta" id="smartAutoMeta"></div>
+          <div class="smart-auto-controls">
+            <label class="smart-auto-check"><input id="autoForceFresh" type="checkbox"> पहले से बनी Voice व AI Images भी नए सिरे से दुबारा बनाएँ (Fresh)</label>
+            <button class="primary-btn" id="smartAutoCreateBtn" type="button">⚡ Smart Auto Create Video</button>
+          </div>
+        </div>
 
         <p class="panel-kicker" id="scriptTopicLabel"></p>
         <div class="modal-grid">
@@ -567,6 +708,68 @@
           <p class="privacy-note" id="voiceStudioStatus">VoiceStudio server configure होने के बाद आपकी saved cloned voice यहाँ दिखेगी।</p>
         </div>
         <p class="privacy-note" id="voiceModeNote">एक महिला आवाज़ पूरी narration बोलेगी।</p>
+        <div class="panel-heading"><h2>Background music (Audible Ambient)</h2><span class="panel-kicker">BUILTIN + ASSETS/MUSIC</span></div>
+        <div class="modal-grid voice-settings">
+          <div class="modal-field">
+            <label for="musicTrackSelect">MUSIC TRACK</label>
+            <select id="musicTrackSelect">
+              <option value="auto">Auto · Topic & Video के हिसाब से अलग Track</option>
+            </select>
+          </div>
+          <div class="modal-field">
+            <label for="musicVolumeSelect">MUSIC LEVEL (BEHIND VOICE)</label>
+            <select id="musicVolumeSelect">
+              <option value="0.22">Soft · हल्का (22%)</option>
+              <option value="0.32" selected>Balanced · साफ़ व मधुर (32%)</option>
+              <option value="0.45">Rich · गहरा संगीत (45%)</option>
+            </select>
+          </div>
+        </div>
+        <div class="bgm-preview-row">
+          <button class="secondary-btn" id="previewMusicBtn" type="button">▶ Listen Selected Music (10s)</button>
+          <audio id="musicPreviewPlayer" controls hidden></audio>
+        </div>
+        <p class="brand-logo-note">Built-in melodic tracks अब normalized & audible हैं। आप चाहें तो <code>assets/music/</code> फोल्डर में अपनी <code>.mp3</code> / <code>.wav</code> फाइलें भी रख सकते हैं — वे यहाँ अपने आप दिखेंगी।</p>
+
+        <div class="panel-heading"><h2>Personal Digital Twin Presenter</h2><span class="panel-kicker">FREE KAGGLE MUSETALK 1.5 · 9:16</span></div>
+        <div class="modal-grid voice-settings">
+          <div class="modal-field">
+            <label for="studioFormatSelect">RENDER VIDEO FORMAT</label>
+            <select id="studioFormatSelect">
+              <option value="mixed">Mixed · Presenter Hook/Outro + AI Scene Visuals</option>
+              <option value="presenter">Full AI Presenter · Lip-Synced Video Only</option>
+              <option value="cinematic">Cinematic · AI Scene Images Only (Existing Workflow)</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-actions" id="presenterCinematicHint" hidden style="margin:6px 0 12px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;background:#0b0f19;align-items:center;justify-content:space-between">
+          <span class="brand-logo-note" style="flex:1">यह वीडियो अभी <strong>Cinematic</strong> (केवल AI Images) मोड में है। अपना Digital Twin Presenter (.mp4) जोड़ने के लिए <strong>Mixed</strong> या <strong>Full AI Presenter</strong> चुनें।</span>
+          <button class="secondary-btn" id="enablePresenterModeBtn" type="button">Enable Presenter / Mixed Mode</button>
+        </div>
+        <div class="presenter-panel" id="presenterStudioPanel">
+          <div class="presenter-consent-row">
+            <div class="modal-field" style="margin:0">
+              <label for="presenterConsentName">PRESENTER NAME (EXPLICIT CONSENT REQUIRED)</label>
+              <input id="presenterConsentName" maxlength="80" placeholder="आपका नाम (जैसे Anshuman)">
+            </div>
+            <button class="secondary-btn" id="savePresenterConsentBtn" type="button">Save Consent</button>
+          </div>
+          <label class="smart-auto-check" style="margin:6px 0 10px">
+            <input id="presenterConsentCheck" type="checkbox">
+            मैं पुष्टि करता हूँ कि यह मेरी अपनी शक्ल और क्लोन की गई आवाज़ है, और मैं अपने Digital Twin वीडियो बनाने की स्पष्ट सहमति देता हूँ।
+          </label>
+          <div class="modal-actions" style="margin:8px 0">
+            <a class="secondary-btn" id="downloadVoiceWavBtn" href="#" download hidden style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none">Download Hindi Voice (.wav)</a>
+            <button class="secondary-btn" id="openKaggleGuideBtn" type="button">Open Free Kaggle MuseTalk 1.5 Guide</button>
+            <input id="avatarVideoFileInput" type="file" accept="video/mp4,video/quicktime,video/webm" hidden>
+            <button class="primary-btn" id="uploadAvatarVideoBtn" type="button">Upload Presenter Clip (.mp4)</button>
+            <button class="secondary-btn" id="removeAvatarVideoBtn" type="button" hidden>Remove Presenter Clip</button>
+          </div>
+          <p class="brand-logo-note" id="presenterStatusNote">पहले Hindi Voice बनाएँ → .wav download करें → Free Kaggle T4 (30 hrs/wk) पर MuseTalk 1.5 से 9:16 .mp4 बनाकर यहाँ upload करें। यदि presenter clip upload न हो तो Mixed format सामान्य AI images से ही render होगा।</p>
+          <video class="presenter-preview-video" id="avatarVideoPreview" controls playsinline hidden></video>
+          <div class="kaggle-guide-box" id="kaggleGuideBox" hidden><pre id="kaggleGuideText"></pre></div>
+        </div>
+
         <div class="panel-heading"><h2>Brand logo</h2><span class="panel-kicker">USED ON EVERY SLIDE</span></div>
         <div class="brand-logo-panel">
           <div id="brandLogoPreviewHost"><div class="brand-logo-placeholder">No logo</div></div>
@@ -578,9 +781,29 @@
           </div>
         </div>
         <div class="panel-heading"><h2>Scene visuals</h2><span class="panel-kicker">AI SHOTS · 9:16</span></div>
-        <p class="scene-image-note" id="imageGenerationNote">Cloudflare Workers AI free image API configure करने के बाद यहाँ से image generation चालू होगी।</p>
+        <div class="modal-grid voice-settings">
+          <div class="modal-field">
+            <label for="imageProvider">IMAGE ENGINE</label>
+            <select id="imageProvider">
+              <option value="cloudflare">Cloudflare FLUX · Free Tier</option>
+              <option value="gemini">Google Gemini · Nano Banana</option>
+            </select>
+          </div>
+          <div class="modal-field" id="geminiImageModelField" hidden>
+            <label for="geminiImageModel">NANO BANANA MODEL</label>
+            <select id="geminiImageModel">
+              <option value="gemini-3.1-flash-image">Nano Banana 2 · Gemini 3.1 Flash Image</option>
+              <option value="gemini-2.5-flash-image">Nano Banana · Gemini 2.5 Flash Image</option>
+              <option value="gemini-3-pro-image-preview">Nano Banana Pro · Gemini 3 Pro Image</option>
+            </select>
+          </div>
+        </div>
+        <p class="scene-image-note" id="imageGenerationNote">AI image configuration जाँची जा रही है…</p>
         <div class="modal-actions">
-          <button class="secondary-btn" id="generateImagesBtn" type="button" disabled>Generate Missing AI Images (Free API)</button>
+          <button class="secondary-btn" id="generateImagesBtn" type="button" disabled>Generate Missing AI Images</button>
+          <button class="secondary-btn" id="copyAllPromptsBtn" type="button" disabled>Copy All Nano Banana Prompts</button>
+          <input id="bulkUploadImagesInput" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+          <button class="secondary-btn" id="bulkUploadImagesBtn" type="button" disabled>Bulk Upload Images (1-5)</button>
         </div>
         <div id="sceneImageGallery" class="scene-image-grid"></div>
         <div class="panel-heading"><h2>Scene-by-scene slide plan</h2><span class="panel-kicker">9:16 VERTICAL</span></div>
@@ -670,6 +893,46 @@
           </div>
         </section>
 
+        <section class="buffer-publish-panel" id="directPublishPanel" aria-labelledby="directPublishTitle" style="margin-bottom:16px;border-color:rgba(45,212,191,.35)">
+          <div class="buffer-panel-head">
+            <h2 id="directPublishTitle">Direct Publishing (No Buffer Limit)</h2>
+            <span class="buffer-status-pill" id="directConnectionStatus">Checking…</span>
+          </div>
+          <p class="buffer-help">Buffer की 10-post सीमा के बिना सीधे <strong>YouTube Shorts (100/day)</strong>, <strong>Instagram Reels (100/24h)</strong> और <strong>Facebook Reels (30/24h)</strong> पर publish या schedule करें।</p>
+          <div class="buffer-actions" style="margin:10px 0">
+            <a class="secondary-btn" id="connectYoutubeDirectBtn" href="/api/youtube/connect" style="display:inline-flex;align-items:center;text-decoration:none">Connect YouTube</a>
+            <button class="secondary-btn" id="disconnectYoutubeDirectBtn" type="button" hidden>Disconnect YT</button>
+            <a class="secondary-btn" id="connectMetaDirectBtn" href="/api/direct/meta/connect" style="display:inline-flex;align-items:center;text-decoration:none">Connect Meta (IG + FB)</a>
+            <button class="secondary-btn" id="disconnectMetaDirectBtn" type="button" hidden>Disconnect Meta</button>
+            <button class="secondary-btn" id="refreshDirectChannelsBtn" type="button">↻ Refresh Direct</button>
+          </div>
+          <p class="buffer-help" id="directAccountsNote">YouTube / Meta connections जाँचे जा रहे हैं…</p>
+          <div class="buffer-channel-selector">
+            <label>DIRECT CHANNELS · SELECT TARGETS</label>
+            <div class="buffer-channel-list" id="directChannelList" aria-live="polite">
+              <p class="buffer-help">YouTube या Meta (IG + FB) connect करने के बाद channels यहाँ दिखेंगे।</p>
+            </div>
+          </div>
+          <div class="modal-grid" style="margin-top:10px">
+            <div class="modal-field" style="margin:0">
+              <label for="directPublishMode">DELIVERY TIMING</label>
+              <select id="directPublishMode">
+                <option value="now">Publish Now (तुरंत लाइव करें)</option>
+                <option value="schedule">Schedule Date & Time</option>
+              </select>
+            </div>
+            <div class="modal-field" id="directScheduleAtField" hidden style="margin:0">
+              <label for="directScheduleAt">SCHEDULE DATE & TIME (LOCAL)</label>
+              <input id="directScheduleAt" type="datetime-local">
+            </div>
+          </div>
+          <div class="buffer-actions" style="margin-top:12px">
+            <button class="primary-btn" id="sendDirectPublishBtn" type="button" disabled>Publish / Schedule Directly</button>
+          </div>
+          <div class="buffer-help" id="directPublishHistory" style="margin-top:10px">अभी कोई Direct publish record नहीं है।</div>
+          <p class="buffer-result" id="directPublishResult" role="status"></p>
+        </section>
+
         <section class="buffer-publish-panel" aria-labelledby="bufferPublishTitle">
           <div class="buffer-panel-head">
             <h2 id="bufferPublishTitle">Buffer Publishing</h2>
@@ -689,6 +952,7 @@
           <p class="buffer-help">Automatic daily scheduling ON · हर Buffer account पर एक calendar date में अधिकतम 1 post। अगली खाली तारीख अपने-आप चुनी जाएगी (channel के local time में सुबह 10:00 बजे)।</p>
           <div class="buffer-actions">
             <button class="secondary-btn" id="refreshBufferChannelsBtn" type="button">Connect / Refresh Buffer</button>
+            <button class="primary-btn" id="studioApproveBtn" type="button" hidden>Final Review · Approve</button>
             <button class="primary-btn" id="sendToBufferBtn" type="button" disabled>Queue / Schedule Selected Channels</button>
           </div>
           <p class="buffer-help" id="bufferSetupNote">Buffer API key project की local .env file में सुरक्षित रखें। इसे chat या GitHub में share न करें।</p>
@@ -704,13 +968,13 @@
     </dialog>
     <section id="performance" class="panel" style="margin:18px 0">
       <div class="panel-heading">
-        <div><h2>Reel Performance Intelligence</h2><div class="panel-kicker">Buffer से automatic metrics sync · Facebook, Instagram और YouTube</div></div>
-        <button class="secondary-btn" id="refreshPerformanceBtn" type="button">Sync Now</button>
+        <div><h2>Reel Performance Intelligence</h2><div class="panel-kicker">Direct YouTube Analytics + Instagram & Facebook Insights + Buffer</div></div>
+        <button class="secondary-btn" id="refreshPerformanceBtn" type="button">Sync Analytics</button>
       </div>
-      <p class="subtitle" id="performanceMessage" style="margin:10px 0 16px" aria-live="polite">Published posts के metrics Buffer से अपने-आप sync होंगे। Buffer metrics लगभग 24 घंटे पीछे हो सकते हैं।</p>
+      <p class="subtitle" id="performanceMessage" style="margin:10px 0 16px" aria-live="polite">YouTube Direct, Meta Direct (IG/FB) और Buffer से Watch Time, Retention %, Subscribers, Views व Saves sync होते हैं।</p>
       <div id="performanceSummary" style="margin-top:20px"></div>
       <div id="performanceRecommendations" style="margin-top:12px"></div>
-      <div style="overflow-x:auto;margin-top:16px"><table style="min-width:760px"><thead><tr><th>Reel</th><th>Platform</th><th>Published</th><th>Views</th><th>Reach</th><th>Reactions</th><th>Saves</th><th>Shares</th><th>Comments</th></tr></thead><tbody id="performanceRows"><tr><td colspan="9">Buffer से data sync हो रहा है…</td></tr></tbody></table></div>
+      <div style="overflow-x:auto;margin-top:16px"><table style="min-width:960px"><thead><tr><th>Reel</th><th>Platform · Source</th><th>Published</th><th>Views</th><th>Avg Watch</th><th>Retention %</th><th>Subs +</th><th>Reach</th><th>Reactions · Saves · Shares · Comments</th></tr></thead><tbody id="performanceRows"><tr><td colspan="9">Analytics sync करने के लिए Sync Analytics दबाएँ या connect करें…</td></tr></tbody></table></div>
     </section>
     <p class="footer-note">यह dashboard video briefs और production status manage करता है। Script Studio में Hindi script, voice, scene images, subtitles और cloud-based video rendering उपलब्ध हैं। Buffer Queue में post भेजने से पहले dashboard में status Approved होना जरूरी है।</p>
   </main>
@@ -723,6 +987,44 @@
   const emptyState = document.getElementById("emptyState");
   const messageEl = document.getElementById("message");
   const searchInput = document.getElementById("searchInput");
+
+  document.getElementById("checkBufferNowBtn")?.addEventListener("click", async () => {
+    const button = document.getElementById("checkBufferNowBtn");
+    button.disabled = true;
+    const previous = button.textContent;
+    button.textContent = "Checking...";
+    try {
+      const response = await fetch("/api/monitoring/check", { method: "POST" });
+      const result = await response.json();
+      messageEl.textContent = result.message || result.error || "Buffer check complete.";
+      messageEl.style.color = result.ok ? "var(--green)" : "var(--red)";
+    } catch (error) {
+      messageEl.textContent = error.message || "Buffer check failed.";
+      messageEl.style.color = "var(--red)";
+    } finally {
+      button.disabled = false;
+      button.textContent = previous;
+    }
+  });
+
+  document.getElementById("testEmailBtn")?.addEventListener("click", async () => {
+    const button = document.getElementById("testEmailBtn");
+    button.disabled = true;
+    const previous = button.textContent;
+    button.textContent = "Sending...";
+    try {
+      const response = await fetch("/api/monitoring/test-email", { method: "POST" });
+      const result = await response.json();
+      messageEl.textContent = result.message || result.error || "Email test complete.";
+      messageEl.style.color = result.ok ? "var(--green)" : "var(--red)";
+    } catch (error) {
+      messageEl.textContent = error.message || "Email test failed.";
+      messageEl.style.color = "var(--red)";
+    } finally {
+      button.disabled = false;
+      button.textContent = previous;
+    }
+  });
   const filterStatus = document.getElementById("filterStatus");
   let jobs = [];
 
@@ -756,26 +1058,142 @@
     messageEl.classList.toggle("toast-error", isError);
   }
 
+  function getMonthKeyFromDate(value) {
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
+  }
+
+  function shiftMonthKey(monthKey, delta) {
+    const [y, m] = String(monthKey || "").split("-").map(Number);
+    if (!y || !m) return getMonthKeyFromDate(new Date());
+    const d = new Date(y, m - 1 + delta, 1);
+    return getMonthKeyFromDate(d);
+  }
+
+  function formatMonthLabel(monthKey) {
+    const [y, m] = String(monthKey || "").split("-").map(Number);
+    if (!y || !m) return "THIS MONTH";
+    return new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(new Date(y, m - 1, 1));
+  }
+
+  function getMonthlyTargetCount(monthKey, mode) {
+    if (mode === "auto") {
+      const [y, m] = String(monthKey || "").split("-").map(Number);
+      return y && m ? new Date(y, m, 0).getDate() : 30;
+    }
+    const parsed = Number(mode);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 30;
+  }
+
+  let selectedMonthKey = getMonthKeyFromDate(new Date());
+  let filterBySelectedMonth = false;
+  let monthlyTargetMode = (() => {
+    try { return localStorage.getItem("antardrishti_monthly_target_mode") || "auto"; }
+    catch { return "auto"; }
+  })();
+
+  function getJobScheduledMonthKeys(job) {
+    const keys = new Set();
+    const items = [
+      ...(Array.isArray(job?.bufferQueueBatches) ? job.bufferQueueBatches.flatMap(b => Array.isArray(b.items) ? b.items : []) : []),
+      ...(Array.isArray(job?.bufferQueuedPosts) ? job.bufferQueuedPosts : [])
+    ];
+    for (const item of items) {
+      const k = getMonthKeyFromDate(item?.dueAt || item?.sentAt);
+      if (k) keys.add(k);
+    }
+    return keys;
+  }
+
   function renderStats() {
     const count = jobs.length;
     const production = jobs.filter(job => job.status === "in_production").length;
     const review = jobs.filter(job => job.status === "review").length;
     const approved = jobs.filter(job => ["approved", "exported", "partially_published", "published"].includes(job.status)).length;
-    const now = new Date();
-    const monthCount = jobs.filter(job => {
-      const created = new Date(job.createdAt);
-      return !Number.isNaN(created.getTime()) && created.getMonth() === now.getMonth() && created.getFullYear() === now.getFullYear();
-    }).length;
-    const percent = Math.min(100, Math.round((monthCount / 30) * 100));
+
+    const monthInput = document.getElementById("selectedMonthInput");
+    if (monthInput && monthInput.value !== selectedMonthKey) monthInput.value = selectedMonthKey;
+    const targetSelect = document.getElementById("monthlyTargetSelect");
+    if (targetSelect && targetSelect.value !== monthlyTargetMode) targetSelect.value = monthlyTargetMode;
+
+    const currentMonthKey = getMonthKeyFromDate(new Date());
+    const isPastMonth = selectedMonthKey < currentMonthKey;
+    const isFutureMonth = selectedMonthKey > currentMonthKey;
+
+    const target = getMonthlyTargetCount(selectedMonthKey, monthlyTargetMode);
+    const createdInMonth = jobs.filter(job => getMonthKeyFromDate(job.createdAt) === selectedMonthKey);
+    const readyInMonth = createdInMonth.filter(job =>
+      ["approved", "exported", "partially_published", "published"].includes(job.status)
+    );
+    const bufferScheduledInMonth = jobs.filter(job => getJobScheduledMonthKeys(job).has(selectedMonthKey));
+    const approvedBacklog = jobs.filter(job => job.status === "approved").length;
+
+    const actualCount = createdInMonth.length;
+    const percent = Math.min(100, Math.round((actualCount / target) * 100));
+    const surplus = Math.max(0, actualCount - target);
+    const remaining = Math.max(0, target - actualCount);
+    const nextMonthLabel = formatMonthLabel(shiftMonthKey(selectedMonthKey, 1));
+    const selectedLabel = formatMonthLabel(selectedMonthKey);
 
     document.getElementById("totalCount").textContent = count;
     document.getElementById("productionCount").textContent = production;
     document.getElementById("reviewCount").textContent = review;
     document.getElementById("approvedCount").textContent = approved;
-    document.getElementById("monthCount").textContent = monthCount;
+    document.getElementById("monthPlanLabel").textContent = selectedLabel.toUpperCase() + (isPastMonth ? " · PAST" : isFutureMonth ? " · UPCOMING" : " · CURRENT");
+    document.getElementById("monthCount").textContent = actualCount;
+    document.getElementById("monthTargetDenominator").textContent = "/ " + target + " videos";
     document.getElementById("targetPercent").textContent = percent + "%";
     document.getElementById("targetProgress").style.width = percent + "%";
-    document.getElementById("remainingCount").textContent = Math.max(0, 30 - monthCount) + " remaining";
+    document.getElementById("monthTargetSummary").textContent = "Target (" + selectedLabel + "): " + target + " videos";
+    document.getElementById("remainingCount").textContent = isPastMonth
+      ? "Closed · " + actualCount + " created"
+      : surplus > 0
+        ? "+" + surplus + " beyond target"
+        : remaining + " remaining";
+    document.getElementById("monthCreatedCount").textContent = actualCount;
+    document.getElementById("monthReadyCount").textContent = readyInMonth.length;
+    document.getElementById("monthBufferCount").textContent = bufferScheduledInMonth.length;
+    document.getElementById("monthTargetCaption").textContent = isPastMonth
+      ? "Historical count for " + selectedLabel
+      : isFutureMonth
+        ? "Videos created/planned specifically for " + selectedLabel
+        : "Videos created in " + selectedLabel;
+
+    const rolloverNote = document.getElementById("monthRolloverNote");
+    if (isPastMonth) {
+      rolloverNote.className = "month-rollover-note pending";
+      rolloverNote.textContent = selectedLabel + " बीत चुका है (" + actualCount + " created, " + readyInMonth.length +
+        " ready, " + bufferScheduledInMonth.length + " Buffer posts)। यह केवल पुराना record है — इसके लिए नए videos बनाने की ज़रूरत नहीं है।";
+    } else if (isFutureMonth) {
+      rolloverNote.className = actualCount >= target ? "month-rollover-note" : "month-rollover-note pending";
+      rolloverNote.textContent = selectedLabel + " के लिए अभी " + actualCount + " video(s) created और " +
+        bufferScheduledInMonth.length + " Buffer में scheduled हैं (Target: " + target + ")।" +
+        (approvedBacklog > 0
+          ? " Studio में " + approvedBacklog + " unscheduled Approved video(s) अगले खाली slots भरने के लिए तैयार हैं।"
+          : "");
+    } else if (surplus > 0) {
+      rolloverNote.className = "month-rollover-note";
+      rolloverNote.textContent = selectedLabel + " का target (" + target + ") पूरा हो चुका है! इस महीने +" + surplus +
+        " अतिरिक्त video(s) बन चुके हैं — चाहें तो अगले महीने (" + nextMonthLabel + ") की तैयारी शुरू करें या ऊपर target बढ़ाएँ।";
+    } else {
+      rolloverNote.className = "month-rollover-note pending";
+      rolloverNote.textContent = selectedLabel + " के लिए " + remaining + " और video(s) बाकी हैं। पूरे होते ही अतिरिक्त videos " +
+        nextMonthLabel + " की queue में आगे काम आएँगे।";
+    }
+
+    const sidebarGoal = document.getElementById("sidebarGoalSummary");
+    if (sidebarGoal) {
+      sidebarGoal.innerHTML = escapeHtml(selectedLabel) + ": " + actualCount + " / " + target + " Reels<br>" +
+        (!isPastMonth && surplus > 0 ? "+" + surplus + " beyond target<br>" : "") +
+        "Hindi-first · 9:16 vertical";
+    }
+
+    const monthBtn = document.getElementById("toggleMonthFilterBtn");
+    if (monthBtn) {
+      monthBtn.setAttribute("aria-pressed", String(filterBySelectedMonth));
+      monthBtn.textContent = filterBySelectedMonth ? "Month: " + selectedLabel : "Month: All";
+    }
   }
 
   function renderQueue() {
@@ -784,7 +1202,10 @@
     const visibleJobs = jobs.filter(job => {
       const matchesText = String(job.topic || "").toLowerCase().includes(query);
       const matchesStatus = status === "all" || job.status === status;
-      return matchesText && matchesStatus;
+      const matchesMonth = !filterBySelectedMonth ||
+        getMonthKeyFromDate(job.createdAt) === selectedMonthKey ||
+        getJobScheduledMonthKeys(job).has(selectedMonthKey);
+      return matchesText && matchesStatus && matchesMonth;
     });
 
     emptyState.hidden = visibleJobs.length > 0;
@@ -796,32 +1217,33 @@
         '<option value="' + value + '"' + (job.status === value ? " selected" : "") + ">" + label + "</option>"
       ).join("");
       const formatLabel = job.format === "presenter" ? "AI Presenter" : job.format === "cinematic" ? "Cinematic" : "Mixed";
-      const latestBufferBatch = Array.isArray(job.bufferQueueBatches)
-        ? job.bufferQueueBatches.filter(batch => Array.isArray(batch.items) && batch.items.some(item => item.postId)).at(-1)
-        : null;
-      const platformStatus = latestBufferBatch
-        ? latestBufferBatch.items.filter(item => item.postId).map(item => {
-            const rawStatus = String(item.bufferStatus || item.attemptStatus || "").toLowerCase();
-            const label = ["published", "sent"].includes(rawStatus) ? "Published"
-              : ["scheduled", "pending"].includes(rawStatus) ? "Scheduled"
-              : ["failed", "error"].includes(rawStatus) ? "Failed"
-              : rawStatus ? rawStatus.replace(/_/g, " ") : "Awaiting status";
-            return escapeHtml(item.platform || item.channelName || "Platform") + ": " + escapeHtml(label);
-          }).join(" · ")
-        : "";
+      const allBufferItems = [
+        ...(Array.isArray(job.bufferQueueBatches) ? job.bufferQueueBatches.flatMap(batch => Array.isArray(batch.items) ? batch.items : []) : []),
+        ...(Array.isArray(job.bufferQueuedPosts) ? job.bufferQueuedPosts : [])
+      ];
+      const uniqueBufferItems = [...new Map(allBufferItems.filter(item => item.postId).map(item => [String(item.postId), item])).values()];
+      const platformStatus = uniqueBufferItems.map(item => {
+        const rawStatus = String(item.bufferStatus || item.attemptStatus || "awaiting_status").toLowerCase();
+        const label = ["published", "sent"].includes(rawStatus) ? "Published"
+          : ["scheduled", "pending", "submitted"].includes(rawStatus) ? "Scheduled"
+          : ["failed", "error"].includes(rawStatus) ? "Failed" : rawStatus.replace(/_/g, " ");
+        return escapeHtml(item.platform || item.channelName || "Platform") + ": " + escapeHtml(label);
+      }).join(" · ");
       return `
         <tr data-job-id="${escapeHtml(job.id)}">
           <td><div class="video-title">${escapeHtml(job.topic)}</div><div class="video-meta">Hindi 90% · English 10% · 9:16 vertical</div></td>
           <td><span class="format-pill">${formatLabel}</span></td>
           <td>${escapeHtml(job.duration)} sec</td>
           <td>${formatDate(job.createdAt)}</td>
-          <td><span class="format-pill">${escapeHtml(statusLabels[job.status] || job.status || "Brief created")}</span>${platformStatus ? '<div class="video-meta">' + platformStatus + '</div>' : ""}</td>
+          <td><span class="status-pill status-${escapeHtml(job.status || "brief_created")}">${escapeHtml(statusLabels[job.status] || job.status || "Brief created")}</span>${platformStatus ? '<div class="video-meta">' + platformStatus + '</div>' : ""}</td>
           <td><button class="open-script" type="button">Open Studio</button></td>
-          <td>${job.status === "review" && job.renderedVideoFile
-            ? '<button class="approve-job" type="button">Approve</button>'
-            : job.status === "review"
-              ? '<span class="video-meta">Render pending</span>'
-              : '<span class="video-meta">—</span>'}</td>
+          <td>${job.status === "review" && job.renderedVideoFile && job.platformCopy?.facebookCaption && job.platformCopy?.instagramCaption && job.platformCopy?.youtubeTitle && job.platformCopy?.youtubeDescription && job.platformCopy?.youtubeTags
+            ? '<button class="approve-job" type="button">Final Review · Approve</button>'
+            : job.status === "review" && job.renderedVideoFile
+              ? '<span class="video-meta">Captions pending</span>'
+              : job.status === "review"
+                ? '<span class="video-meta">Render pending</span>'
+                : '<span class="video-meta">—</span>'}</td>
           <td><button class="delete-job" type="button">Delete</button></td>
         </tr>`;
     }).join("");
@@ -849,8 +1271,18 @@
   let currentVideoNeedsUpload = false;
   let currentSubtitleUrl = null;
   let imageGenerationEnabled = false;
+  let imageCapabilities = {
+    cloudflare: false,
+    gemini: false,
+    geminiModel: "gemini-3.1-flash-image",
+    cloudflareLimit: 30,
+    cloudflareUsed: 0,
+    cloudflareRemaining: 0,
+    geminiLimit: 30,
+    geminiUsed: 0,
+    geminiRemaining: 0
+  };
   let bufferChannels = [];
-  let bufferScheduleValues = {};
   let cloudinaryConfig = null;
   let brandLogoImage = null;
   let brandLogoMeta = null;
@@ -1018,6 +1450,8 @@
     if (activeJob?.visualPlan?.scenes?.length) return activeJob.visualPlan;
     const specs = {
       15: { totalShots: 5, totalImages: 4 },
+      20: { totalShots: 6, totalImages: 5 },
+      25: { totalShots: 7, totalImages: 6 },
       30: { totalShots: 8, totalImages: 6 },
       45: { totalShots: 10, totalImages: 8 },
       60: { totalShots: 13, totalImages: 10 }
@@ -1055,9 +1489,19 @@
     return Number(sceneIndex) + ":" + Number(variantIndex || 0);
   }
 
+  function getSelectedImageProvider() {
+    return document.getElementById("imageProvider")?.value === "gemini" ? "gemini" : "cloudflare";
+  }
+
+  function isSelectedImageProviderReady(provider = getSelectedImageProvider()) {
+    return provider === "gemini" ? imageCapabilities.gemini : imageCapabilities.cloudflare;
+  }
+
   function updateImageGenerationControls() {
     const button = document.getElementById("generateImagesBtn");
     if (!button) return;
+    const provider = getSelectedImageProvider();
+    const providerReady = isSelectedImageProviderReady(provider);
     const plan = getActiveVisualPlan();
     const existing = Array.isArray(activeJob?.sceneImages) ? activeJob.sceneImages : [];
     const existingKeys = new Set(existing.map(item =>
@@ -1075,57 +1519,331 @@
           plan.totalImages + " AI images. Ready: " + (plan.totalImages - missing) + "; missing: " + missing + "."
         : note.dataset.baseText;
     }
-    button.disabled = !imageGenerationEnabled || !activeScriptData || missing === 0;
-    button.textContent = !imageGenerationEnabled
+    button.disabled = !providerReady || !activeScriptData || missing === 0;
+    button.textContent = !providerReady
       ? "Scene Images · Not configured"
       : missing > 0
-        ? "Generate " + missing + " Missing AI Images"
+        ? "Generate " + missing + " Missing AI Images (" + (provider === "gemini" ? "Nano Banana" : "Cloudflare") + ")"
         : "All " + plan.totalImages + " AI Images Ready";
+    const autoBtn = document.getElementById("autoCreateVideoBtn");
+    if (autoBtn) autoBtn.disabled = !providerReady || !activeJobId;
+    const copyAllBtn = document.getElementById("copyAllPromptsBtn");
+    if (copyAllBtn) copyAllBtn.disabled = !activeJobId || !activeScriptData?.scenes?.length;
+    const bulkUploadBtn = document.getElementById("bulkUploadImagesBtn");
+    if (bulkUploadBtn) bulkUploadBtn.disabled = !activeJobId || !activeScriptData?.scenes?.length;
+  }
+
+  function refreshImageProviderFields() {
+    const provider = getSelectedImageProvider();
+    const modelField = document.getElementById("geminiImageModelField");
+    if (modelField) modelField.hidden = provider !== "gemini";
+    const note = document.getElementById("imageGenerationNote");
+    if (note) {
+      let baseText = "";
+      if (provider === "gemini") {
+        baseText = imageCapabilities.gemini
+          ? "Google Gemini Nano Banana चालू है। Studio safety cap: " + imageCapabilities.geminiLimit +
+            " images/day · आज इस्तेमाल: " + imageCapabilities.geminiUsed + " · शेष: " + imageCapabilities.geminiRemaining +
+            ". (Note: Google AI Studio plan/quota के अनुसार images बनेंगी।)"
+          : "Google Gemini Nano Banana उपलब्ध नहीं है। .env में GEMINI_API_KEY जाँचें और GEMINI_IMAGE_ENABLED=false न रखें।";
+      } else {
+        baseText = imageCapabilities.cloudflare
+          ? "Cloudflare का 10,000 Neurons/day free allocation पूरे account में shared है। Studio safety cap: " +
+            imageCapabilities.cloudflareLimit + " images/day। इस्तेमाल: " + imageCapabilities.cloudflareUsed +
+            " · Studio में शेष: " + imageCapabilities.cloudflareRemaining + ". Paid fallback नहीं होगा।"
+          : "Cloudflare free image API configure नहीं है। .env में Cloudflare Account ID/Token सेट करें या Nano Banana (Gemini) चुनें।";
+      }
+      note.dataset.baseText = baseText;
+      note.textContent = baseText;
+    }
+    updateImageGenerationControls();
+  }
+
+  let cachedScenePrompts = { key: "", prompts: [] };
+
+  async function fetchJobScenePrompts() {
+    if (!activeJobId) return [];
+    const cacheKey = activeJobId + ":" + String(activeJob?.updatedAt || "");
+    if (cachedScenePrompts.key === cacheKey && cachedScenePrompts.prompts.length) {
+      return cachedScenePrompts.prompts;
+    }
+    const response = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/scene-prompts");
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Scene prompts नहीं मिल पाए।");
+    const list = Array.isArray(result.prompts) ? result.prompts : [];
+    cachedScenePrompts = { key: cacheKey, prompts: list };
+    return list;
+  }
+
+  async function copyTextWithFallback(text, promptTitle) {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {}
+    }
+    window.prompt(promptTitle || "Copy prompt:", text);
+    return true;
+  }
+
+  async function copyScenePrompt(sceneIndex, variantIndex, button) {
+    if (!activeJobId) return;
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.textContent = "Copying…";
+    try {
+      const prompts = await fetchJobScenePrompts();
+      const match = prompts.find(p => Number(p.sceneIndex) === sceneIndex && Number(p.variantIndex) === variantIndex);
+      if (!match?.prompt) throw new Error("इस scene slot के लिए prompt नहीं मिला।");
+      await copyTextWithFallback(match.prompt, "Scene " + (sceneIndex + 1) + " · Visual " + (variantIndex + 1) + " Prompt");
+      button.textContent = "Copied ✓";
+      setStudioStatus("Scene " + (sceneIndex + 1) + " · Visual " + (variantIndex + 1) + " का Nano Banana prompt copy हो गया! अपने Gemini / Flow ऐप में paste करें और 9:16 image डाउनलोड करके यहाँ Upload करें।");
+      setTimeout(() => { if (button.isConnected) button.textContent = originalText; }, 1800);
+    } catch (error) {
+      setStudioStatus(error.message || "Prompt copy नहीं हो सका।", true);
+      button.textContent = originalText;
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function copyAllScenePrompts() {
+    if (!activeJobId) return;
+    const button = document.getElementById("copyAllPromptsBtn");
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.textContent = "Preparing…";
+    try {
+      const prompts = await fetchJobScenePrompts();
+      if (!prompts.length) throw new Error("पहले script generate करें।");
+      const bundled = prompts.map(p =>
+        "=== Scene " + (p.sceneIndex + 1) + " · Visual " + (p.variantIndex + 1) + " (" + p.shotType + ") ===\n" + p.prompt
+      ).join("\n\n");
+      await copyTextWithFallback(bundled, "All Nano Banana Prompts");
+      button.textContent = "All Prompts Copied ✓";
+      setStudioStatus("सभी " + prompts.length + " visual slots के Nano Banana prompts copy हो गए!");
+      setTimeout(() => { if (button.isConnected) button.textContent = originalText; }, 1800);
+    } catch (error) {
+      setStudioStatus(error.message || "Prompts copy नहीं हो सके।", true);
+      button.textContent = originalText;
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function uploadCustomSceneImage(sceneIndex, variantIndex, file, button) {
+    if (!activeJobId || !file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setStudioStatus("केवल PNG, JPG या WebP image upload करें।", true);
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setStudioStatus("Scene image file 8 MB से छोटी रखें।", true);
+      return;
+    }
+    const originalText = button.textContent;
+    button.disabled = true;
+    button.textContent = "Uploading…";
+    setStudioStatus("Scene " + (sceneIndex + 1) + " · Visual " + (variantIndex + 1) + " की custom image upload हो रही है…");
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Image file पढ़ी नहीं जा सकी।"));
+        reader.readAsDataURL(file);
+      });
+      const response = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/scene-images/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sceneIndex, variantIndex, dataUrl })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Scene image upload नहीं हुई।");
+      activeJob = result.job;
+      await refreshImageGenerationStatus();
+      await loadJobs();
+      displayScript(activeJob);
+      setStudioStatus("Scene " + (sceneIndex + 1) + " · Visual " + (variantIndex + 1) + " की custom image save हो गई।");
+    } catch (error) {
+      setStudioStatus(error.message || "Scene image upload नहीं हुई।", true);
+      button.disabled = false;
+      button.textContent = originalText;
+    }
+  }
+
+  async function bulkUploadSceneImages(fileList) {
+    if (!activeJobId || !activeScriptData?.scenes?.length) return;
+    const files = [...(fileList || [])]
+      .filter(file => ["image/png", "image/jpeg", "image/webp"].includes(file.type))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+    if (!files.length) {
+      setStudioStatus("कम से कम एक PNG, JPG या WebP image चुनें।", true);
+      return;
+    }
+    const oversized = files.find(file => file.size > 8 * 1024 * 1024);
+    if (oversized) {
+      setStudioStatus(oversized.name + " 8 MB से बड़ी है। हर image 8 MB से छोटी रखें।", true);
+      return;
+    }
+
+    const targets = getPlannedImageTargets();
+    const existing = Array.isArray(activeJob?.sceneImages) ? activeJob.sceneImages : [];
+    const existingKeys = new Set(existing.map(item =>
+      getImageTargetKey(item.sceneIndex, Number.isInteger(Number(item.variantIndex)) ? Number(item.variantIndex) : 0)
+    ));
+    const missingTargets = targets.filter(t => !existingKeys.has(getImageTargetKey(t.sceneIndex, t.variantIndex)));
+    const orderedSlots = (missingTargets.length ? missingTargets.concat(targets.filter(t => existingKeys.has(getImageTargetKey(t.sceneIndex, t.variantIndex)))) : targets)
+      .slice(0, files.length);
+
+    const btn = document.getElementById("bulkUploadImagesBtn");
+    const origText = btn ? btn.textContent : "Bulk Upload Images (1-5)";
+    if (btn) btn.disabled = true;
+
+    let uploadedCount = 0;
+    try {
+      for (let i = 0; i < orderedSlots.length; i++) {
+        const slot = orderedSlots[i];
+        const file = files[i];
+        if (btn) btn.textContent = "Uploading " + (i + 1) + "/" + orderedSlots.length + "…";
+        setStudioStatus("Bulk Upload: Scene " + (slot.sceneIndex + 1) + " · Visual " + (slot.variantIndex + 1) + " (" + (i + 1) + "/" + orderedSlots.length + ") upload हो रही है…");
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error(file.name + " पढ़ी नहीं जा सकी।"));
+          reader.readAsDataURL(file);
+        });
+        const response = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/scene-images/upload", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sceneIndex: slot.sceneIndex, variantIndex: slot.variantIndex, dataUrl })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || (file.name + " upload नहीं हुई।"));
+        activeJob = result.job;
+        uploadedCount++;
+      }
+      await refreshImageGenerationStatus();
+      await loadJobs();
+      displayScript(activeJob);
+      setStudioStatus(uploadedCount + " custom images सफलतापूर्वक scenes में लग गईं! अब Create Slide Video दबाएँ।");
+    } catch (error) {
+      setStudioStatus(error.message || "Bulk image upload अधूरी रही।", true);
+    } finally {
+      if (btn) {
+        btn.disabled = !activeJobId || !activeScriptData?.scenes?.length;
+        btn.textContent = origText;
+      }
+    }
   }
 
   function renderSceneImageGallery(images = []) {
     const gallery = document.getElementById("sceneImageGallery");
     gallery.replaceChildren();
-    const sorted = [...images].sort((a, b) =>
-      Number(a.sceneIndex) - Number(b.sceneIndex) ||
-      (Number(a.variantIndex) || 0) - (Number(b.variantIndex) || 0)
-    );
-    for (const item of sorted) {
-      const sceneIndex = Number(item.sceneIndex);
-      const variantIndex = Number.isInteger(Number(item.variantIndex)) ? Number(item.variantIndex) : 0;
+    const hasScenes = Array.isArray(activeScriptData?.scenes) && activeScriptData.scenes.length > 0;
+    const targets = hasScenes
+      ? getPlannedImageTargets()
+      : [...images]
+          .sort((a, b) => Number(a.sceneIndex) - Number(b.sceneIndex) || (Number(a.variantIndex) || 0) - (Number(b.variantIndex) || 0))
+          .map(item => ({ sceneIndex: Number(item.sceneIndex), variantIndex: Number(item.variantIndex) || 0 }));
+
+    for (const target of targets) {
+      const sceneIndex = Number(target.sceneIndex);
+      const variantIndex = Number(target.variantIndex) || 0;
+      const item = images.find(img =>
+        Number(img.sceneIndex) === sceneIndex &&
+        (Number.isInteger(Number(img.variantIndex)) ? Number(img.variantIndex) : 0) === variantIndex
+      );
+
       const card = document.createElement("div");
       card.className = "scene-image-card";
-      const image = document.createElement("img");
-      image.loading = "lazy";
-      image.alt = "Generated visual for scene " + (sceneIndex + 1) + ", image " + (variantIndex + 1);
-      image.src = item.url + "?v=" + encodeURIComponent(item.generatedAt || "");
+
+      if (item?.url) {
+        const image = document.createElement("img");
+        image.loading = "lazy";
+        image.alt = "Generated visual for scene " + (sceneIndex + 1) + ", image " + (variantIndex + 1);
+        image.src = item.url + "?v=" + encodeURIComponent(item.generatedAt || "");
+        card.append(image);
+      } else {
+        const empty = document.createElement("div");
+        empty.className = "scene-image-placeholder";
+        const heading = document.createElement("strong");
+        heading.textContent = "Scene " + (sceneIndex + 1) + " · Visual " + (variantIndex + 1);
+        const hint = document.createElement("span");
+        hint.textContent = "9:16 Slot खाली है — Copy Prompt दबाएँ, Gemini App से बनाएँ और Upload करें।";
+        empty.append(heading, hint);
+        card.append(empty);
+      }
+
       const label = document.createElement("small");
-      const imageTypeLabel = String(item.imageTypeLabel || item.imageType || "Auto selected").replace(/[-_]/g, " ");
-      label.textContent = "Scene " + (sceneIndex + 1) + " · Visual " + (variantIndex + 1) + " · " + imageTypeLabel + " · AI generated";
-      const regenerate = document.createElement("button");
-      regenerate.type = "button";
-      regenerate.className = "secondary-btn regenerate-scene-image";
-      regenerate.textContent = "Regenerate this image";
-      regenerate.addEventListener("click", () => regenerateSceneImage(sceneIndex, variantIndex, regenerate));
-      card.append(image, label, regenerate);
+      if (item?.url) {
+        const imageTypeLabel = String(item.imageTypeLabel || item.imageType || "Auto selected").replace(/[-_]/g, " ");
+        const engineLabel = item.provider === "gemini"
+          ? "Nano Banana"
+          : item.provider === "custom-upload"
+            ? "Custom Upload"
+            : "AI generated";
+        label.textContent = "Scene " + (sceneIndex + 1) + " · Visual " + (variantIndex + 1) + " · " + imageTypeLabel + " · " + engineLabel;
+      } else {
+        label.textContent = "Scene " + (sceneIndex + 1) + " · Visual " + (variantIndex + 1) + " · Waiting for image";
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "scene-card-actions";
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "secondary-btn";
+      copyBtn.textContent = "Copy Prompt";
+      copyBtn.addEventListener("click", () => copyScenePrompt(sceneIndex, variantIndex, copyBtn));
+
+      const uploadInput = document.createElement("input");
+      uploadInput.type = "file";
+      uploadInput.accept = "image/png,image/jpeg,image/webp";
+      uploadInput.hidden = true;
+      const uploadBtn = document.createElement("button");
+      uploadBtn.type = "button";
+      uploadBtn.className = "secondary-btn";
+      uploadBtn.textContent = item?.url ? "Replace File" : "Upload Image";
+      uploadBtn.addEventListener("click", () => uploadInput.click());
+      uploadInput.addEventListener("change", () => {
+        const file = uploadInput.files?.[0];
+        uploadInput.value = "";
+        if (file) uploadCustomSceneImage(sceneIndex, variantIndex, file, uploadBtn);
+      });
+
+      actions.append(copyBtn, uploadBtn, uploadInput);
+
+      if (item?.url) {
+        const regenerate = document.createElement("button");
+        regenerate.type = "button";
+        regenerate.className = "secondary-btn regenerate-scene-image scene-full-btn";
+        regenerate.textContent = "Regenerate via AI";
+        regenerate.addEventListener("click", () => regenerateSceneImage(sceneIndex, variantIndex, regenerate));
+        actions.append(regenerate);
+      }
+
+      card.append(label, actions);
       gallery.append(card);
     }
   }
 
   async function regenerateSceneImage(sceneIndex, variantIndex, button) {
-    if (!activeJobId || !imageGenerationEnabled) return;
-    if (!window.confirm("केवल Scene " + (sceneIndex + 1) + " की यह एक image दोबारा बनेगी। Daily free quota से 1 image इस्तेमाल होगी। आगे बढ़ें?")) return;
+    const provider = getSelectedImageProvider();
+    const geminiImageModel = document.getElementById("geminiImageModel").value;
+    if (!activeJobId || !isSelectedImageProviderReady(provider)) return;
+    if (!window.confirm("केवल Scene " + (sceneIndex + 1) + " की यह एक image (" + (provider === "gemini" ? "Nano Banana" : "Cloudflare FLUX") + ") दोबारा बनेगी। आगे बढ़ें?")) return;
     button.disabled = true;
     button.textContent = "Regenerating…";
     try {
       const response = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/generate-scene-images", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sceneIndex, variantIndex, force: true })
+        body: JSON.stringify({ sceneIndex, variantIndex, force: true, imageProvider: provider, geminiImageModel })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Image regenerate नहीं हुई।");
       activeJob = result.job;
+      await refreshImageGenerationStatus();
       await loadJobs();
       displayScript(activeJob);
       setStudioStatus("Scene " + (sceneIndex + 1) + " की selected image regenerate हो गई। बाकी images और Hindi voice सुरक्षित हैं।");
@@ -1136,24 +1854,62 @@
     }
   }
 
+  function setSetupBadge(id, text, ready) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.className = ready ? "state-ready" : "state-pending";
+  }
+
   async function refreshImageGenerationStatus() {
     const note = document.getElementById("imageGenerationNote");
     const button = document.getElementById("generateImagesBtn");
     try {
-      const response = await fetch("/api/health");
-      const health = await response.json();
-      imageGenerationEnabled = response.ok && health.imageGenerationEnabled === true;
-      if (imageGenerationEnabled) {
-        note.textContent = "Cloudflare का 10,000 Neurons/day free allocation पूरे account में shared है। Studio safety cap: " +
-          (health.imageDailyLimit || 30) + " images/day (Cloudflare की असली Neuron limit से अलग)। इस्तेमाल: " +
-          (health.imageUsageToday || 0) + " · Studio में शेष: " + (health.imageImagesRemaining ?? 0) +
-          ". Paid fallback नहीं होगा।";
-        note.dataset.baseText = note.textContent;
-      } else {
-        note.textContent = "Cloudflare free image API configure नहीं है। local .env में Account ID, API Token और CLOUDFLARE_IMAGE_ENABLED=true सेट करें। अभी कोई image request नहीं भेजी जाएगी।";
+      const [healthResponse, renderResponse] = await Promise.all([
+        fetch("/api/health"),
+        fetch("/api/rendering/mode").catch(() => null)
+      ]);
+      const health = await healthResponse.json();
+      imageCapabilities = {
+        cloudflare: healthResponse.ok && health.cloudflareImageEnabled === true,
+        gemini: healthResponse.ok && health.geminiImageEnabled === true,
+        geminiModel: health.geminiImageModel || "gemini-3.1-flash-image",
+        cloudflareLimit: health.imageDailyLimit || 30,
+        cloudflareUsed: health.imageUsageToday || 0,
+        cloudflareRemaining: health.imageImagesRemaining ?? 0,
+        geminiLimit: health.geminiImageDailyLimit || 30,
+        geminiUsed: health.geminiImageUsageToday || 0,
+        geminiRemaining: health.geminiImagesRemaining ?? 0
+      };
+      imageGenerationEnabled = imageCapabilities.cloudflare || imageCapabilities.gemini;
+      setSetupBadge("setupStatusScript", health.geminiConfigured ? "Gemini ready" : "API key required", Boolean(health.geminiConfigured));
+      setSetupBadge("setupStatusVoice", health.geminiConfigured ? "Gemini TTS ready" : "API key required", Boolean(health.geminiConfigured));
+      const imageBadgeText = imageCapabilities.cloudflare && imageCapabilities.gemini
+        ? "FLUX + Nano Banana"
+        : imageCapabilities.cloudflare
+          ? "Cloudflare ready"
+          : imageCapabilities.gemini
+            ? "Nano Banana ready"
+            : "Not configured";
+      setSetupBadge("setupStatusImages", imageBadgeText, imageGenerationEnabled);
+      setSetupBadge(
+        "setupStatusPresenter",
+        health.presenterConsentConfirmed ? "Consent saved · Kaggle Ready" : "Free Kaggle setup",
+        Boolean(health.presenterConsentConfirmed)
+      );
+      if (renderResponse?.ok) {
+        const renderMode = await renderResponse.json().catch(() => ({}));
+        setSetupBadge("setupStatusRender", renderMode.serverSideAvailable ? "FFmpeg ready" : "Local browser", Boolean(renderMode.serverSideAvailable));
       }
-      updateImageGenerationControls();
-      document.getElementById("autoCreateVideoBtn").disabled = !imageGenerationEnabled || !activeScriptData;
+      if (!activeJob) {
+        const providerSelect = document.getElementById("imageProvider");
+        if (providerSelect) {
+          providerSelect.value = imageCapabilities.cloudflare ? "cloudflare" : imageCapabilities.gemini ? "gemini" : "cloudflare";
+        }
+        const modelSelect = document.getElementById("geminiImageModel");
+        if (modelSelect && imageCapabilities.geminiModel) modelSelect.value = imageCapabilities.geminiModel;
+      }
+      refreshImageProviderFields();
     } catch {
       imageGenerationEnabled = false;
       note.textContent = "Image API status check नहीं हो पाया। Free API configure होने तक generation बंद रहेगी।";
@@ -1165,8 +1921,10 @@
 
   async function generateSceneImages() {
     if (!activeJobId || !activeScriptData) return;
-    if (!imageGenerationEnabled) {
-      setStudioStatus("Cloudflare free image API अभी configure नहीं है। .env settings जोड़कर server restart करें।", true);
+    const imageProvider = getSelectedImageProvider();
+    const geminiImageModel = document.getElementById("geminiImageModel").value;
+    if (!isSelectedImageProviderReady(imageProvider)) {
+      setStudioStatus("चुना हुआ Image Engine configured नहीं है। दूसरा engine चुनें या .env settings जाँचें।", true);
       return;
     }
 
@@ -1184,27 +1942,29 @@
       return;
     }
 
+    const engineTitle = imageProvider === "gemini" ? "Google Gemini Nano Banana" : "Cloudflare Workers AI FLUX";
     const approved = window.confirm(
       "इस " + activeJob.duration + " सेकंड के video के लिए " + missing.length +
-      " missing AI images बनेंगी। कुल योजना: " + getActiveVisualPlan().totalShots +
+      " missing AI images (" + engineTitle + ") से बनेंगी। कुल योजना: " + getActiveVisualPlan().totalShots +
       " visual shots, " + getActiveVisualPlan().totalImages +
-      " AI images। मौजूदा images reuse होंगी। Studio safety cap 30 images/day है; कोई paid fallback नहीं। आगे बढ़ें?"
+      " AI images। मौजूदा images reuse होंगी। आगे बढ़ें?"
     );
     if (!approved) return;
 
     const button = document.getElementById("generateImagesBtn");
     button.disabled = true;
     button.textContent = "Generating " + missing.length + " images…";
-    setStudioStatus("Cloudflare FLUX केवल missing images बना रहा है; पुरानी images और voice सुरक्षित रहेंगी…");
+    setStudioStatus(engineTitle + " केवल missing images बना रहा है; पुरानी images और voice सुरक्षित रहेंगी…");
     try {
       const response = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/generate-scene-images", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ force: false })
+        body: JSON.stringify({ force: false, imageProvider, geminiImageModel })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Scene images generate नहीं हो पाईं।");
       activeJob = result.job;
+      await refreshImageGenerationStatus();
       await loadJobs();
       displayScript(activeJob);
       setStudioStatus(
@@ -1221,25 +1981,185 @@
     }
   }
 
+  let productionWorkflowMode = (() => {
+    try { return localStorage.getItem("antardrishti_studio_mode") || "auto"; }
+    catch { return "auto"; }
+  })();
+  let availableMusicTracks = [];
+
+  function setProductionWorkflowMode(mode) {
+    productionWorkflowMode = mode === "manual" ? "manual" : "auto";
+    try { localStorage.setItem("antardrishti_studio_mode", productionWorkflowMode); } catch {}
+    const isAuto = productionWorkflowMode === "auto";
+    const autoBtn = document.getElementById("modeAutoBtn");
+    const manualBtn = document.getElementById("modeManualBtn");
+    const autoPanel = document.getElementById("smartAutoPanel");
+    if (autoBtn) {
+      autoBtn.classList.toggle("active", isAuto);
+      autoBtn.setAttribute("aria-pressed", String(isAuto));
+    }
+    if (manualBtn) {
+      manualBtn.classList.toggle("active", !isAuto);
+      manualBtn.setAttribute("aria-pressed", String(!isAuto));
+    }
+    if (autoPanel) autoPanel.hidden = !isAuto;
+    renderSmartAutoSummary();
+  }
+
+  function renderSmartAutoSummary() {
+    const host = document.getElementById("smartAutoMeta");
+    if (!host) return;
+    const voiceLabel = activeJob?.voiceMode === "duet"
+      ? "Voice: Duet (" + (activeJob.femaleVoice || "Kore") + " + " + (activeJob.maleVoice || "Orus") + ")"
+      : activeJob?.voiceMode === "male"
+        ? "Voice: Male · " + (activeJob.maleVoice || "Orus")
+        : "Voice: Female · " + (activeJob?.femaleVoice || "Kore");
+    const trackId = document.getElementById("musicTrackSelect")?.value || activeJob?.musicTrackId || "auto";
+    const trackObj = availableMusicTracks.find(item => item.id === trackId);
+    const trackLabel = trackObj ? trackObj.label : (trackId === "auto" ? "Auto Match" : trackId);
+    const themeLabel = selectedVideoTheme || activeJob?.videoStyleId || "clean-documentary";
+    const chips = [
+      voiceLabel,
+      "Music: " + trackLabel,
+      "Theme: " + themeLabel
+    ];
+    if (activeJob?.visualAtmosphere) chips.push("Look: " + activeJob.visualAtmosphere.split(",")[0]);
+    host.replaceChildren(...chips.map(text => {
+      const span = document.createElement("span");
+      span.className = "smart-auto-chip";
+      span.textContent = text;
+      return span;
+    }));
+  }
+
+  async function loadMusicTracks() {
+    const select = document.getElementById("musicTrackSelect");
+    if (!select) return;
+    try {
+      const response = await fetch("/api/music/tracks");
+      const data = await response.json();
+      if (!response.ok) return;
+      availableMusicTracks = Array.isArray(data.tracks) ? data.tracks : [];
+      const currentValue = activeJob?.musicTrackId || select.value || "auto";
+      select.replaceChildren();
+      const autoOption = document.createElement("option");
+      autoOption.value = "auto";
+      autoOption.textContent = "Auto · Topic & Video के हिसाब से अलग Track";
+      select.append(autoOption);
+      for (const track of availableMusicTracks) {
+        const option = document.createElement("option");
+        option.value = track.id;
+        option.textContent = track.label;
+        select.append(option);
+      }
+      if ([...select.options].some(o => o.value === currentValue)) select.value = currentValue;
+      renderSmartAutoSummary();
+    } catch { /* Keep default Auto option */ }
+  }
+
+  async function saveAudioAndThemePreferences() {
+    if (!activeJobId) return;
+    const musicTrackId = document.getElementById("musicTrackSelect")?.value || "auto";
+    const musicVolume = Number(document.getElementById("musicVolumeSelect")?.value || 0.32);
+    try {
+      const response = await fetch("/api/jobs/" + encodeURIComponent(activeJobId), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ musicTrackId, musicVolume, videoStyleId: selectedVideoTheme })
+      });
+      if (response.ok) activeJob = await response.json();
+      renderSmartAutoSummary();
+    } catch { /* Non-fatal */ }
+  }
+
+  function previewSelectedBackgroundMusic() {
+    const trackId = document.getElementById("musicTrackSelect")?.value || "auto";
+    const player = document.getElementById("musicPreviewPlayer");
+    if (!player) return;
+    const topic = encodeURIComponent(activeJob?.topic || "");
+    const seed = encodeURIComponent(activeJobId || Date.now());
+    player.src = "/api/music/preview/" + encodeURIComponent(trackId) + "?topic=" + topic + "&seed=" + seed + "&v=" + Date.now();
+    player.hidden = false;
+    player.play().catch(() => {});
+  }
+
+  async function shuffleAutoCreativePreset() {
+    if (!activeJobId) return;
+    const btn = document.getElementById("shuffleVarietyBtn");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Picking…";
+    }
+    try {
+      const response = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/apply-auto-variety", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          keepExistingVoiceProvider: document.getElementById("voiceProvider")?.value === "voicestudio",
+          salt: Date.now()
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "New variety preset नहीं बन पाया।");
+      activeJob = result.job;
+      displayScript(activeJob);
+      setStudioStatus("नया Smart Combination चुना गया: " + (activeJob.voiceMode || "female") + " voice, " + (activeJob.musicTrackId || "auto") + " music और " + (activeJob.videoStyleId || "clean-documentary") + " theme।");
+    } catch (error) {
+      setStudioStatus(error.message || "Combination बदल नहीं पाया।", true);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "↻ Pick Fresh Combination";
+      }
+    }
+  }
+
   async function autoCreateVideo() {
     if (!activeJobId || !activeJob) return;
-    if (!imageGenerationEnabled) {
-      setStudioStatus("पहले Cloudflare free image API configure करें।", true);
+    const selectedImageProvider = getSelectedImageProvider();
+    const selectedGeminiImageModel = document.getElementById("geminiImageModel").value;
+    if (!isSelectedImageProviderReady(selectedImageProvider)) {
+      setStudioStatus("पहले चुना हुआ Image Engine configure करें या दूसरा image provider चुनें।", true);
       return;
     }
 
+    const forceFresh = document.getElementById("autoForceFresh")?.checked === true;
     const button = document.getElementById("autoCreateVideoBtn");
+    const smartButton = document.getElementById("smartAutoCreateBtn");
     button.disabled = true;
     button.textContent = "Auto creating…";
+    if (smartButton) {
+      smartButton.disabled = true;
+      smartButton.textContent = "Creating…";
+    }
     try {
       const healthResponse = await fetch("/api/health");
       const health = await healthResponse.json();
       if (!healthResponse.ok || !health.geminiConfigured) {
         throw new Error("Gemini API key configured नहीं है। पहले local .env में GEMINI_API_KEY जाँचें।");
       }
-      if (!health.imageGenerationEnabled) throw new Error("Cloudflare free image API configure नहीं है।");
+      const providerOk = selectedImageProvider === "gemini" ? health.geminiImageEnabled : health.cloudflareImageEnabled;
+      if (!providerOk) throw new Error("चुना हुआ Image API configured नहीं है।");
 
-      if (!activeScriptData) {
+      // Rotate voice, delivery tone, background music, and visual atmosphere when Smart Auto starts fresh or is requested
+      if (productionWorkflowMode === "auto" && (!activeJob.voiceFile || forceFresh || !activeJob.musicTrackId || activeJob.musicTrackId === "auto")) {
+        setStudioStatus("Step 0/4 · इस वीडियो के लिए अलग Voice, Music और Visual Look चुना जा रहा है…");
+        const varietyRes = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/apply-auto-variety", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            keepExistingVoiceProvider: document.getElementById("voiceProvider")?.value === "voicestudio",
+            salt: forceFresh ? Date.now() : activeJobId
+          })
+        });
+        if (varietyRes.ok) {
+          const varietyData = await varietyRes.json();
+          activeJob = varietyData.job || activeJob;
+          displayScript(activeJob);
+        }
+      }
+
+      if (!activeScriptData || forceFresh) {
         setStudioStatus("Step 1/4 · Devanagari Hindi script generate हो रही है…");
         const scriptResponse = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/generate-script", {
           method: "POST"
@@ -1251,7 +2171,7 @@
         displayScript(activeJob);
       }
 
-      setStudioStatus("Step 2/4 · Script और voice settings save हो रही हैं…");
+      setStudioStatus("Step 2/4 · Script, voice और music settings save हो रही हैं…");
       const data = {
         ...activeScriptData,
         title: document.getElementById("scriptTitle").value.trim(),
@@ -1266,7 +2186,13 @@
       const voiceMode = document.getElementById("voiceMode").value;
       const femaleVoice = document.getElementById("femaleVoice").value;
       const maleVoice = document.getElementById("maleVoice").value;
-      const voicePreferences = { voiceProvider, voiceProfileId, voiceMood, voiceStudioStyle, voiceMode, femaleVoice, maleVoice };
+      const musicTrackId = document.getElementById("musicTrackSelect")?.value || "auto";
+      const musicVolume = Number(document.getElementById("musicVolumeSelect")?.value || 0.32);
+      const voicePreferences = {
+        voiceProvider, voiceProfileId, voiceMood, voiceStudioStyle, voiceMode, femaleVoice, maleVoice,
+        ttsStyleInstruction: activeJob.ttsStyleInstruction || "",
+        musicTrackId, musicVolume, videoStyleId: selectedVideoTheme
+      };
       const patchResponse = await fetch("/api/jobs/" + encodeURIComponent(activeJobId), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -1277,25 +2203,27 @@
       activeJob = savedJob;
       activeScriptData = savedJob.scriptData;
 
-      setStudioStatus(voiceProvider === "voicestudio" ? "Step 3/4 · VoiceStudio cloned Hindi voice generate कर रहा है…" : "Step 3/4 · Gemini Free Tier से Hindi voice generate हो रही है…");
-      const voiceResponse = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/generate-voice", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ voiceover: data.voiceover, ...voicePreferences })
-      });
-      const voiceResult = await voiceResponse.json();
-      if (!voiceResponse.ok) throw new Error(voiceResult.error || "Hindi voice generate नहीं हुई।");
-      activeJob.voiceFile = voiceResult.voiceFile;
-      activeJob.voiceModeLabel = voiceResult.voiceModeLabel;
-      activeJob.voiceDurationSec = voiceResult.audioDurationSec;
+      if (!activeJob.voiceFile || forceFresh) {
+        setStudioStatus(voiceProvider === "voicestudio" ? "Step 3/4 · VoiceStudio cloned Hindi voice generate कर रहा है…" : "Step 3/4 · Gemini Free Tier से नया Hindi voiceover बन रहा है…");
+        const voiceResponse = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/generate-voice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ voiceover: data.voiceover, ...voicePreferences })
+        });
+        const voiceResult = await voiceResponse.json();
+        if (!voiceResponse.ok) throw new Error(voiceResult.error || "Hindi voice generate नहीं हुई।");
+        activeJob.voiceFile = voiceResult.voiceFile;
+        activeJob.voiceModeLabel = voiceResult.voiceModeLabel;
+        activeJob.voiceDurationSec = voiceResult.audioDurationSec;
+      }
       const targetVoiceDuration = Number(activeJob.duration || 45);
-      const actualVoiceDuration = Number(voiceResult.audioDurationSec);
+      const actualVoiceDuration = Number(activeJob.voiceDurationSec);
       if (!Number.isFinite(actualVoiceDuration) || actualVoiceDuration <= 0) {
         throw new Error("Voiceover की वास्तविक अवधि नहीं मिल पाई। Generate Hindi Voice दोबारा करें।");
       }
       setStudioStatus(
         "Voice तैयार है: " + actualVoiceDuration.toFixed(1) +
-        " sec। " + targetVoiceDuration + " sec चुना गया था; final video actual voice duration के अनुसार render होगी।"
+        " sec (" + (activeJob.voiceModeLabel || voiceMode) + ")। अब scene images जाँची जा रही हैं…"
       );
 
       const currentImages = Array.isArray(activeJob.sceneImages) ? activeJob.sceneImages : [];
@@ -1306,39 +2234,59 @@
       const missingImageCount = plannedTargets.filter(target =>
         !currentKeys.has(getImageTargetKey(target.sceneIndex, target.variantIndex))
       ).length;
-      if (missingImageCount > 0) {
+      if (forceFresh || missingImageCount > 0) {
         const visualPlan = getActiveVisualPlan();
+        const engineTitle = selectedImageProvider === "gemini" ? "Google Gemini Nano Banana" : "Cloudflare Workers AI FLUX";
+        const countToMake = forceFresh ? visualPlan.totalImages : missingImageCount;
         const approved = window.confirm(
-          "अब " + missingImageCount + " missing AI images Cloudflare Workers AI free allocation से बनेंगी। " +
+          (forceFresh ? "Fresh mode: सभी " : "अब ") + countToMake + " AI images (" + engineTitle + ") से बनेंगी। " +
           visualPlan.totalShots + " visual shots के लिए कुल " + visualPlan.totalImages +
-          " images plan हैं। Studio safety cap 30 images/day है। Paid fallback नहीं है। Continue?"
+          " images plan हैं। Continue?"
         );
         if (!approved) throw new Error("Scene image generation आपने रोक दी। Script और voice save हैं; आप बाद में जारी रख सकते हैं।");
 
-        setStudioStatus("Step 4/4 · Cloudflare free API से scene images बन रही हैं…");
+        setStudioStatus("Step 4/4 · " + engineTitle + " से नई scene images बन रही हैं…");
         const imageResponse = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/generate-scene-images", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ force: false })
+          body: JSON.stringify({
+            force: forceFresh,
+            imageProvider: selectedImageProvider,
+            geminiImageModel: selectedGeminiImageModel,
+            autoFallback: true
+          })
         });
         const imageResult = await imageResponse.json();
         if (!imageResponse.ok) throw new Error(imageResult.error || "Scene images generate नहीं हुईं।");
         activeJob = imageResult.job;
+        if (imageResult.fallbackUsed) {
+          setStudioStatus("Gemini Nano Banana quota उपलब्ध नहीं था — workflow बिना रुके Cloudflare FLUX · Free Tier से पूरा हुआ।");
+        }
+        if (Array.isArray(imageResult.failedTargets) && imageResult.failedTargets.length > 0 && !imageResult.complete) {
+          throw new Error(imageResult.failedTargets[0]?.error || "कुछ scene images अधूरी रहीं। पूरा वीडियो render करने के लिए एक बार फिर कोशिश करें।");
+        }
       }
 
       await loadJobs();
       displayScript(activeJob);
       voicePlayer.src = activeJob.voiceFile + "?v=" + Date.now();
       voicePlayer.hidden = false;
-      setStudioStatus("Final step · AI scene images, Hindi voice और subtitles के साथ video render हो रही है…");
+      setStudioStatus("Final step · AI scene images, अलग आवाज़, audible background music और subtitles के साथ video render हो रही है…");
       const rendered = await createSlideVideo();
-      if (rendered !== true) throw new Error("Video render पूरा नहीं हुआ। Voice और scene images save हैं; Create Slide Video से फिर कोशिश करें।");
-      setStudioStatus("Auto Create पूरा हुआ। Video और Hindi SRT दोनों download कर सकते हैं।");
+      if (rendered !== true || (!activeJob?.renderedVideoFile && !currentVideoBlob)) {
+        throw new Error("Video render पूरा नहीं हुआ। Voice और scene images save हैं; Create Slide Video से फिर कोशिश करें।");
+      }
+      setStudioStatus("Smart Auto Video तैयार है! नीचे video preview चलाकर देखें या MP4 व Hindi SRT download करें।");
     } catch (error) {
       setStudioStatus(error.message || "Auto video creation नहीं हो पाई।", true);
     } finally {
-      button.disabled = !imageGenerationEnabled || !activeScriptData;
+      const ready = isSelectedImageProviderReady() && Boolean(activeJobId);
+      button.disabled = !ready;
       button.textContent = "Auto Create Video (Free APIs)";
+      if (smartButton) {
+        smartButton.disabled = !ready;
+        smartButton.textContent = "⚡ Smart Auto Create Video";
+      }
     }
   }
 
@@ -1385,108 +2333,41 @@
       .map(input => input.value);
   }
 
-  function getTimeZoneParts(date, timeZone) {
-    let zone = timeZone || "Asia/Kolkata";
-    let parts;
-    try {
-      parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-      }).formatToParts(date);
-    } catch (_) {
-      zone = "Asia/Kolkata";
-      parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-      }).formatToParts(date);
-    }
-    const values = {};
-    parts.forEach(part => { if (part.type !== "literal") values[part.type] = part.value; });
-    return values;
-  }
-
-  function formatDateTimeLocalInZone(date, timeZone) {
-    const parts = getTimeZoneParts(date, timeZone);
-    return parts.year + "-" + parts.month + "-" + parts.day + "T" + parts.hour + ":" + parts.minute;
-  }
-
-  function dateTimeLocalToIso(value, timeZone) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(value || ""));
-    if (!match) throw new Error("हर custom schedule के लिए पूरी date और time चुनें।");
-    const [, year, month, day, hour, minute] = match.map((part, index) => index ? Number(part) : part);
-    const targetWallTime = Date.UTC(year, month - 1, day, hour, minute);
-    let guess = targetWallTime;
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const local = getTimeZoneParts(new Date(guess), timeZone);
-      const representedWallTime = Date.UTC(
-        Number(local.year), Number(local.month) - 1, Number(local.day),
-        Number(local.hour), Number(local.minute)
-      );
-      guess += targetWallTime - representedWallTime;
-    }
-    const confirmed = getTimeZoneParts(new Date(guess), timeZone);
-    const matches = Number(confirmed.year) === year &&
-      Number(confirmed.month) === month && Number(confirmed.day) === day &&
-      Number(confirmed.hour) === hour && Number(confirmed.minute) === minute;
-    if (!matches) throw new Error("इस channel timezone में चुना गया local time मौजूद नहीं है। दूसरा समय चुनें।");
-    if (guess <= Date.now() + 60000) throw new Error("Publishing time कम-से-कम एक मिनट भविष्य में चुनें।");
-    return new Date(guess).toISOString();
-  }
-
-  function renderBufferScheduleInputs() {
-    const host = document.getElementById("bufferScheduleList");
-    if (!host) return;
-    const selectedIds = new Set(getSelectedBufferChannelIds());
-    const selected = bufferChannels.filter(channel => selectedIds.has(channel.id));
-    if (!selected.length) {
-      host.innerHTML = '<p class="buffer-help">कम-से-कम एक Buffer channel चुनें।</p>';
-      return;
-    }
-    host.innerHTML = selected.map(channel => {
-      const timezone = channel.timezone || "Asia/Kolkata";
-      const value = bufferScheduleValues[channel.id] || "";
-      const min = formatDateTimeLocalInZone(new Date(), timezone);
-      return '<label class="buffer-schedule-row">' +
-        '<span><strong>' + escapeHtml(String(channel.service || "").toUpperCase() + " · " + channel.name) + '</strong>' +
-        '<small>Channel timezone: ' + escapeHtml(timezone) + '</small></span>' +
-        '<input type="datetime-local" data-channel-schedule="' + escapeHtml(channel.id) + '" min="' + escapeHtml(min) +
-        '" value="' + escapeHtml(value) + '" aria-label="Schedule ' + escapeHtml(channel.name) + '"></label>';
-    }).join("");
-  }
-
-  function getSelectedBufferChannelSchedules(channelIds) {
-    const schedules = {};
-    channelIds.forEach(channelId => {
-      const value = String(bufferScheduleValues[channelId] || "").trim();
-      if (!value) {
-        schedules[channelId] = null;
-        return;
-      }
-      const channel = bufferChannels.find(item => item.id === channelId);
-      schedules[channelId] = dateTimeLocalToIso(value, channel?.timezone || "Asia/Kolkata");
-    });
-    return schedules;
+  function hasCompletePlatformCopy(copy) {
+    return Boolean(copy?.facebookCaption && copy?.instagramCaption && copy?.youtubeTitle && copy?.youtubeDescription && copy?.youtubeTags);
   }
 
   function refreshBufferPublishControls() {
-    const approved = ["approved", "exported"].includes(activeJob?.status);
+    const approved = ["approved", "exported", "partially_published"].includes(activeJob?.status);
     const savedCopy = isCurrentPlatformCopySaved();
+    const copyComplete = savedCopy && hasCompletePlatformCopy(activeJob?.platformCopy);
     const selectedChannels = getSelectedBufferChannelIds();
-    const hasCurrentRender = Boolean(currentVideoBlob && currentVideoJobId === activeJobId);
+    const hasCurrentRender = Boolean((currentVideoBlob && currentVideoJobId === activeJobId) || activeJob?.renderedVideoFile);
     const hasVideo = Boolean(activeJob?.bufferVideoUrl || hasCurrentRender);
     const canHostVideo = Boolean(activeJob?.bufferVideoUrl ||
       (hasCurrentRender && cloudinaryConfig?.configured));
+    const canApproveInStudio = Boolean(activeJob && activeJob.status === "review" && activeJob.renderedVideoFile && copyComplete);
+    const studioApproveBtn = document.getElementById("studioApproveBtn");
+    if (studioApproveBtn) {
+      studioApproveBtn.hidden = !canApproveInStudio;
+      studioApproveBtn.disabled = !canApproveInStudio;
+    }
+    if (typeof refreshDirectPublishControls === "function") refreshDirectPublishControls();
     document.getElementById("sendToBufferBtn").disabled =
-      !(approved && savedCopy && selectedChannels.length && hasVideo && canHostVideo);
+      !(approved && copyComplete && selectedChannels.length && hasVideo && canHostVideo);
     document.getElementById("bufferApprovalNote").textContent = !approved
-      ? "Publishing बंद है। पहले final video और captions review करके dashboard में status Approved करें।"
+      ? (canApproveInStudio
+          ? "Final video और captions तैयार हैं। नीचे Final Review · Approve दबाएँ, फिर Buffer में queue करें।"
+          : "Publishing बंद है। पहले final video और captions review करके status Approved करें।")
       : !savedCopy
         ? "Platform copy में unsaved बदलाव हैं। Save Social Copy करें; फिर job को दोबारा Approved करें।"
-        : !hasVideo
-          ? "पहले Script Studio में final video बनाएं।"
-          : !selectedChannels.length
-            ? "कम-से-कम एक Buffer channel चुनें। तीनों selected रहने पर तीनों पर एक साथ queue होगा।"
-            : "Final video और saved platform copy Approved हैं। एक click से selected channels पर queue करें।";
+        : !copyComplete
+          ? "पहले ऊपर तीनों platforms की social copy generate और save करें।"
+          : !hasVideo
+            ? "पहले Script Studio में final video बनाएं।"
+            : !selectedChannels.length
+              ? "कम-से-कम एक Buffer channel चुनें। तीनों selected रहने पर तीनों पर एक साथ queue होगा।"
+              : "Final video और saved platform copy Approved हैं। एक click से selected channels पर queue करें।";
 
     const hostingNote = document.getElementById("bufferHostingNote");
     if (activeJob?.bufferVideoUrl && !currentVideoNeedsUpload) {
@@ -1547,6 +2428,7 @@
       writePlatformCopyToFields(result.platformCopy);
       renderBufferQueueHistory(activeJob);
       refreshBufferPublishControls();
+      refreshPresenterControls();
       document.getElementById("socialCopyNote").textContent = "तीनों platforms की copy generate और save हो गई। जरूरत हो तो edit करके Save करें।";
       // Queue refresh is secondary; never keep the Generate button in its busy state
       // while the dashboard list reloads.
@@ -1578,6 +2460,7 @@
       activeJob = result;
       renderBufferQueueHistory(activeJob);
       refreshBufferPublishControls();
+      refreshPresenterControls();
       await loadJobs();
       document.getElementById("socialCopyNote").textContent = "Edited social copy इस Job में save हो गई।";
     } catch (error) {
@@ -1633,19 +2516,20 @@
           '<span>' + escapeHtml(channelLabel) + orgLabel + '</span></label>';
       }).join("") || '<p class="buffer-help">Connected Buffer account में supported Facebook, Instagram या YouTube channel नहीं मिला।</p>';
 
-      renderBufferScheduleInputs();
       setBufferStatus(bufferChannels.length ? "Connected · " + bufferChannels.length + " channels" : "No supported channels", bufferChannels.length > 0);
       document.getElementById("bufferSetupNote").textContent = bufferChannels.length
         ? "Buffer connected. हर platform का पहला channel default selected है; चाहें तो selection बदलें।"
         : "Buffer connected, but no Facebook, Instagram or YouTube channel was found.";
       document.getElementById("bufferResult").textContent = "";
       refreshBufferPublishControls();
+      refreshPresenterControls();
     } catch (error) {
       if (error.message) document.getElementById("bufferSetupNote").textContent = error.message;
     } finally {
       button.disabled = false;
       button.textContent = "Connect / Refresh Buffer";
       refreshBufferPublishControls();
+      refreshPresenterControls();
     }
   }
 
@@ -1689,6 +2573,7 @@
   async function getHostedBufferVideoUrl() {
     if (activeJob?.bufferVideoUrl && !currentVideoNeedsUpload) return activeJob.bufferVideoUrl;
     if (!currentVideoBlob || currentVideoJobId !== activeJobId) {
+      if (activeJob?.renderedVideoFile) return null;
       throw new Error("पहले इसी video job में final video बनाएं।");
     }
     if (!cloudinaryConfig?.configured || !cloudinaryConfig.cloudName || !cloudinaryConfig.uploadPreset) {
@@ -1747,10 +2632,11 @@
     const resultHost = document.getElementById("bufferResult");
     const button = document.getElementById("sendToBufferBtn");
 
-    if (!activeJob || !["approved", "exported"].includes(activeJob.status)) {
+    if (!activeJob || !["approved", "exported", "partially_published"].includes(activeJob.status)) {
       resultHost.textContent = "पहले final video और captions review करें, फिर dashboard में status Approved करें।";
       resultHost.classList.add("error");
       refreshBufferPublishControls();
+      refreshPresenterControls();
       return;
     }
     if (!channelIds.length) {
@@ -1783,7 +2669,7 @@
         body: JSON.stringify({
           channelIds,
           channelSchedules,
-          videoUrl,
+          ...(videoUrl ? { videoUrl } : {}),
           isAiGenerated: document.getElementById("bufferAiDisclosure").checked
         }),
         signal: AbortSignal.timeout(110000)
@@ -1819,6 +2705,7 @@
     } finally {
       button.textContent = "Queue / Schedule Selected Channels";
       refreshBufferPublishControls();
+      refreshPresenterControls();
     }
   }
 
@@ -1852,8 +2739,6 @@
 
   function displayScript(job) {
     activeJob = job;
-    bufferScheduleValues = {};
-    renderBufferScheduleInputs();
     activeScriptData = job.scriptData || null;
     // Caption generation depends on the loaded script, not on the startup health check.
     document.getElementById("generateSocialCopyBtn").disabled = !activeScriptData;
@@ -1873,9 +2758,16 @@
     document.getElementById("scriptCta").value = activeScriptData?.cta || "";
     writePlatformCopyToFields(job.platformCopy);
     renderBufferQueueHistory(job);
+    renderDirectPublishHistory(job);
+    refreshDirectPublishControls();
     refreshBufferPublishControls();
     renderSceneImageGallery(job.sceneImages || []);
-    updateImageGenerationControls();
+    const defaultImageProvider = ["cloudflare", "gemini"].includes(job.imageProvider)
+      ? job.imageProvider
+      : imageCapabilities.cloudflare ? "cloudflare" : "gemini";
+    document.getElementById("imageProvider").value = defaultImageProvider;
+    document.getElementById("geminiImageModel").value = job.geminiImageModel || imageCapabilities.geminiModel || "gemini-3.1-flash-image";
+    refreshImageProviderFields();
     document.getElementById("voiceProvider").value = job.voiceProvider || "gemini";
     document.getElementById("voiceStudioProfile").value = job.voiceProfileId || "";
     document.getElementById("voiceMood").value = job.voiceMood || "calm";
@@ -1883,6 +2775,22 @@
     document.getElementById("voiceMode").value = job.voiceMode || "female";
     document.getElementById("femaleVoice").value = job.femaleVoice || "Kore";
     document.getElementById("maleVoice").value = job.maleVoice || "Orus";
+    const studioFormatSelect = document.getElementById("studioFormatSelect");
+    if (studioFormatSelect) {
+      studioFormatSelect.value = ["mixed", "presenter", "cinematic"].includes(job.format) ? job.format : "mixed";
+    }
+    refreshPresenterControls();
+    const musicSelect = document.getElementById("musicTrackSelect");
+    if (musicSelect && [...musicSelect.options].some(o => o.value === (job.musicTrackId || "auto"))) {
+      musicSelect.value = job.musicTrackId || "auto";
+    }
+    const volSelect = document.getElementById("musicVolumeSelect");
+    if (volSelect) {
+      const targetVol = String(job.musicVolume || "0.32");
+      if ([...volSelect.options].some(o => o.value === targetVol)) volSelect.value = targetVol;
+      else volSelect.value = "0.32";
+    }
+    renderSmartAutoSummary();
     refreshVoiceModeFields();
     if (job.voiceProvider === "voicestudio") loadVoiceStudioProfiles();
     drawSceneCards(activeScriptData?.scenes || []);
@@ -1894,13 +2802,16 @@
     }
     document.getElementById("renderVideoBtn").disabled = !activeScriptData || ["queued", "processing"].includes(job.renderStatus);
     document.getElementById("generateVoiceBtn").disabled = !activeScriptData;
-    document.getElementById("autoCreateVideoBtn").disabled = !imageGenerationEnabled || !activeScriptData;
+    document.getElementById("autoCreateVideoBtn").disabled = !isSelectedImageProviderReady() || !activeJobId;
   }
 
-  async function restoreSavedRenderedVideo(job) {
+  async function restoreSavedRenderedVideo(job, { forceReload = false } = {}) {
     if (!job?.renderedVideoFile) return false;
-    if (currentVideoBlob && currentVideoJobId === job.id && currentVideoSavedLocally) return true;
-    const response = await fetch("/outputs/" + encodeURIComponent(job.renderedVideoFile), { cache: "no-store" });
+    if (!forceReload && currentVideoBlob && currentVideoJobId === job.id && currentVideoSavedLocally) {
+      document.getElementById("videoResult").style.display = "block";
+      return true;
+    }
+    const response = await fetch("/outputs/" + encodeURIComponent(job.renderedVideoFile) + "?v=" + Date.now(), { cache: "no-store" });
     if (!response.ok) throw new Error("Project outputs folder से saved video वापस नहीं पढ़ पाई।");
     const blob = await response.blob();
     if (blob.size < 1000) throw new Error("Saved rendered video file खाली या खराब है।");
@@ -1939,14 +2850,32 @@
       if (task.status === "completed") {
         await loadJobs();
         activeJob = jobs.find(item => item.id === jobId) || result.job;
-        await restoreSavedRenderedVideo(activeJob);
+        const restored = await restoreSavedRenderedVideo(activeJob, { forceReload: true });
+        if (!restored || !activeJob?.renderedVideoFile) {
+          throw new Error("Server render complete दिखा, लेकिन video file नहीं मिली। कृपया दुबारा Create Slide Video दबाएँ।");
+        }
         if (activeJob.renderedSubtitleFile) {
           const subtitleDownload = document.getElementById("subtitleDownload");
           subtitleDownload.href = "/outputs/" + encodeURIComponent(activeJob.renderedSubtitleFile);
           subtitleDownload.download = activeJob.renderedSubtitleFile;
           subtitleDownload.textContent = "Download Hindi subtitles (.srt)";
         }
-        setStudioStatus("Oracle Cloud पर video तैयार है · MP4 और Hindi subtitles सुरक्षित हैं। अब preview, approve या Buffer पर schedule करें।");
+        setStudioStatus("Video तैयार है। अब Facebook, Instagram और YouTube captions/SEO अपने-आप बन रहे हैं…");
+        if (!activeJob.platformCopy?.facebookCaption || !activeJob.platformCopy?.instagramCaption || !activeJob.platformCopy?.youtubeTitle || !activeJob.platformCopy?.youtubeDescription || !activeJob.platformCopy?.youtubeTags) {
+          activeJobId = jobId;
+          activeScriptData = activeJob.scriptData || null;
+          await generateSocialCopy();
+          await loadJobs();
+          activeJob = jobs.find(item => item.id === jobId) || activeJob;
+          if (!activeJob.platformCopy?.facebookCaption || !activeJob.platformCopy?.instagramCaption || !activeJob.platformCopy?.youtubeTitle || !activeJob.platformCopy?.youtubeDescription || !activeJob.platformCopy?.youtubeTags) {
+            setStudioStatus("Video सुरक्षित है, लेकिन captions नहीं बन पाए। Captions & Buffer tab में Generate Captions दोबारा दबाएँ।", true);
+            return true;
+          }
+        }
+        writePlatformCopyToFields(activeJob.platformCopy);
+        refreshBufferPublishControls();
+      refreshPresenterControls();
+        setStudioStatus("Video और सभी platform captions/SEO तैयार हैं। अब एक ही बार Final Review करके Approve करें।");
         return true;
       }
       if (task.status === "failed") {
@@ -1973,12 +2902,17 @@
     const button = document.getElementById("renderVideoBtn");
     button.disabled = true;
     button.textContent = "Sending to Cloud…";
-    setStudioStatus("Video Oracle Cloud की render queue में भेजी जा रही है…");
+    currentVideoSavedLocally = false;
+    document.getElementById("videoResult").style.display = "none";
+    setStudioStatus("Video render queue में भेजी जा रही है…");
     try {
+      const musicTrackId = document.getElementById("musicTrackSelect")?.value || activeJob.musicTrackId || "auto";
+      const musicVolume = Number(document.getElementById("musicVolumeSelect")?.value || activeJob.musicVolume || 0.32);
+      const studioFormat = document.getElementById("studioFormatSelect")?.value || activeJob.format || "mixed";
       const response = await fetch("/api/jobs/" + encodeURIComponent(activeJob.id) + "/render", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ videoStyleId: selectedVideoTheme })
+        body: JSON.stringify({ videoStyleId: selectedVideoTheme, musicTrackId, musicVolume, format: studioFormat })
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Cloud render queue में video नहीं भेज पाए।");
@@ -2044,6 +2978,7 @@
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Script generation failed.");
       activeJob = result.job;
+      await refreshImageGenerationStatus();
       await loadJobs();
       displayScript(activeJob);
       setStudioStatus("Hindi script और scene plan तैयार हैं। अब आप इन्हें edit कर सकते हैं।");
@@ -2068,6 +3003,7 @@
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Devanagari conversion नहीं हो पाया।");
       activeJob = result.job;
+      await refreshImageGenerationStatus();
       await loadJobs();
       displayScript(activeJob);
       setStudioStatus("पुरानी script अब देवनागरी हिंदी में बदल गई है। Voice दोबारा generate करें।");
@@ -2082,7 +3018,7 @@
   async function saveScriptEdits() {
     if (!activeJobId || !activeScriptData) {
       setStudioStatus("पहले script generate करें।", true);
-      return;
+      return false;
     }
     const button = document.getElementById("saveScriptBtn");
     button.disabled = true;
@@ -2115,10 +3051,13 @@
         document.getElementById("socialCopyNote").textContent = "Script बदली है। नई platform copy generate करें।";
       }
       refreshBufferPublishControls();
+      refreshPresenterControls();
       await loadJobs();
       setStudioStatus("आपके script edits save हो गए।");
+      return true;
     } catch (error) {
       setStudioStatus(error.message || "Script save नहीं हुई।", true);
+      return false;
     } finally {
       button.disabled = false;
     }
@@ -2225,8 +3164,9 @@
   }
 
   async function generateHindiVoice() {
-    if (!activeJobId) return;
-    await saveScriptEdits();
+    if (!activeJobId || !activeScriptData) return;
+    const saved = await saveScriptEdits();
+    if (!saved) return;
     const button = document.getElementById("generateVoiceBtn");
     button.disabled = true;
     button.textContent = "Generating voice…";
@@ -2256,6 +3196,7 @@
         activeJob.voiceDurationMatchesTarget = result.durationMatchesTarget;
       }
       refreshBufferPublishControls();
+      refreshPresenterControls();
       voicePlayer.src = result.voiceFile + "?v=" + Date.now();
       voicePlayer.hidden = false;
       await loadJobs();
@@ -2339,7 +3280,7 @@
       canvas.width = 1080;
       canvas.height = 1920;
       const context = canvas.getContext("2d");
-      const targetDuration = [15, 30, 45, 60].includes(Number(activeJob.duration))
+      const targetDuration = [15, 20, 25, 30, 45, 60].includes(Number(activeJob.duration))
         ? Number(activeJob.duration)
         : 45;
       const introSec = targetDuration <= 15 ? 1.2 : targetDuration <= 30 ? 1.8 : targetDuration <= 45 ? 2.2 : 2.5;
@@ -2443,34 +3384,32 @@
         ]);
       }
 
-      // Browser fallback must carry the same background bed as the FFmpeg renderer.
-      // Earlier it attached only the narration track, so browser-rendered videos had no music.
-      const musicText = [activeScriptData.title, activeJob.topic, ...(scenes || []).map(scene => scene.dialogue || scene.visual_direction || "")].join(" ").toLowerCase();
-      const musicChords = /ॐ|आध्यात्म|मंत्र|ध्यान|spiritual|meditat|mantra|yoga/.test(musicText)
-        ? [[110, 130.81, 164.81], [98, 123.47, 146.83], [87.31, 110, 130.81], [98, 123.47, 146.83]]
-        : /रहस्य|डर|रोमांच|mystery|secret|ancient/.test(musicText)
-          ? [[110, 130.81, 164.81], [116.54, 138.59, 174.61], [98, 116.54, 146.83], [103.83, 123.47, 155.56]]
-          : /प्रेरणा|सफलता|motivat|success|confidence/.test(musicText)
-            ? [[130.81, 164.81, 196], [146.83, 185, 220], [110, 146.83, 174.61], [123.47, 155.56, 196]]
-            : [[123.47, 146.83, 185], [110, 138.59, 164.81], [130.81, 155.56, 196], [110, 130.81, 164.81]];
-      const musicSampleRate = audioContext.sampleRate;
-      const musicBuffer = audioContext.createBuffer(1, Math.max(1, Math.ceil(totalSec * musicSampleRate)), musicSampleRate);
-      const musicSamples = musicBuffer.getChannelData(0);
-      const chordSeconds = 4 * 60 / 68;
-      const fadeInSeconds = Math.min(2, totalSec * 0.15);
-      const fadeOutSeconds = Math.min(3, totalSec * 0.2);
-      for (let i = 0; i < musicSamples.length; i++) {
-        const t = i / musicSampleRate;
-        const chord = musicChords[Math.floor(t / chordSeconds) % musicChords.length];
-        const chordPosition = (t % chordSeconds) / chordSeconds;
-        const chordFade = Math.min(1, chordPosition * 5, (1 - chordPosition) * 5);
-        const edgeFade = Math.max(0, Math.min(1, t / fadeInSeconds, (totalSec - t) / fadeOutSeconds));
-        let sample = 0;
-        for (let n = 0; n < chord.length; n++) {
-          const phase = 2 * Math.PI * chord[n] * t;
-          sample += Math.sin(phase) * 0.38 + Math.sin(phase * 2 + n * 0.3) * 0.07 + Math.sin(phase * 0.5) * 0.12;
+      // Browser fallback fetches the normalized server BGM track (or synthesizes an audible melodic fallback).
+      const selectedTrackId = document.getElementById("musicTrackSelect")?.value || activeJob.musicTrackId || "auto";
+      const selectedMusicVol = Number(document.getElementById("musicVolumeSelect")?.value || activeJob.musicVolume || 0.32);
+      let musicBuffer = null;
+      try {
+        const bgmResponse = await fetch("/api/music/preview/" + encodeURIComponent(selectedTrackId) + "?topic=" + encodeURIComponent(activeJob.topic || "") + "&seed=" + encodeURIComponent(activeJob.id || ""));
+        if (bgmResponse.ok) {
+          musicBuffer = await audioContext.decodeAudioData(await bgmResponse.arrayBuffer());
         }
-        musicSamples[i] = sample / chord.length * chordFade * edgeFade * 0.42;
+      } catch { /* Fall back to inline synth buffer below */ }
+      if (!musicBuffer) {
+        const musicSampleRate = audioContext.sampleRate;
+        musicBuffer = audioContext.createBuffer(1, Math.max(1, Math.ceil(totalSec * musicSampleRate)), musicSampleRate);
+        const musicSamples = musicBuffer.getChannelData(0);
+        const chordSeconds = 4 * 60 / 68;
+        const melody = [440, 523.25, 659.25, 587.33, 493.88, 440, 392, 440];
+        for (let i = 0; i < musicSamples.length; i++) {
+          const t = i / musicSampleRate;
+          const chord = [[220, 277.18, 329.63], [196, 246.94, 293.66]][Math.floor(t / chordSeconds) % 2];
+          let pad = 0;
+          for (let n = 0; n < chord.length; n++) pad += Math.sin(2 * Math.PI * chord[n] * t) * 0.4;
+          const noteStep = Math.floor(t / 0.88);
+          const noteT = t - noteStep * 0.88;
+          const pluck = Math.sin(2 * Math.PI * melody[noteStep % melody.length] * t) * Math.min(1, noteT / 0.03) * Math.exp(-noteT * 2.5) * 0.35;
+          musicSamples[i] = Math.max(-0.85, Math.min(0.85, (pad / chord.length * 0.65 + pluck) * 0.85));
+        }
       }
 
       const canvasStream = canvas.captureStream(30);
@@ -2486,8 +3425,9 @@
       }
       const musicSource = audioContext.createBufferSource();
       musicSource.buffer = musicBuffer;
+      musicSource.loop = true;
       const musicGain = audioContext.createGain();
-      musicGain.gain.value = 0.24;
+      musicGain.gain.value = Number.isFinite(selectedMusicVol) ? selectedMusicVol : 0.32;
       musicSource.connect(musicGain);
       musicGain.connect(audioDestination);
       audioDestination.stream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
@@ -2758,8 +3698,13 @@
         activeJob = saved.job;
         currentVideoSavedLocally = true;
         localSaveMessage = "Project outputs में सुरक्षित save हो गई · refresh या server restart के बाद भी वापस खुलेगी।";
+        if (!hasCompletePlatformCopy(activeJob.platformCopy)) {
+          try { await generateSocialCopy(); } catch { /* Social copy error is shown in socialCopyNote. */ }
+        }
         await loadJobs();
+        activeJob = jobs.find(item => item.id === activeJob.id) || activeJob;
         refreshBufferPublishControls();
+      refreshPresenterControls();
       } catch (saveError) {
         localSaveMessage = "Local save नहीं हो पाई: " + (saveError.message || "Unknown error") +
           " · Refresh से पहले Download video दबाएँ।";
@@ -2796,6 +3741,207 @@
     }
   }
 
+  let presenterConsentState = null;
+
+  async function loadPresenterConsent() {
+    try {
+      const response = await fetch("/api/presenter/consent", { cache: "no-store" });
+      if (!response.ok) return;
+      const data = await response.json();
+      presenterConsentState = data.consent || null;
+      const nameInput = document.getElementById("presenterConsentName");
+      const checkInput = document.getElementById("presenterConsentCheck");
+      if (nameInput && presenterConsentState?.presenterName && !nameInput.value) {
+        nameInput.value = presenterConsentState.presenterName;
+      }
+      if (checkInput) checkInput.checked = Boolean(data.consentValid);
+      setSetupBadge(
+        "setupStatusPresenter",
+        data.consentValid ? "Consent saved · Kaggle Ready" : "Free Kaggle setup",
+        Boolean(data.consentValid)
+      );
+    } catch { /* Non-fatal */ }
+  }
+
+  async function savePresenterConsent() {
+    const presenterName = document.getElementById("presenterConsentName")?.value.trim() || "";
+    const consentConfirmed = document.getElementById("presenterConsentCheck")?.checked === true;
+    const voiceProfileId = document.getElementById("voiceStudioProfile")?.value || "";
+    const btn = document.getElementById("savePresenterConsentBtn");
+    if (btn) btn.disabled = true;
+    try {
+      const response = await fetch("/api/presenter/consent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ presenterName, consentConfirmed, voiceProfileId })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Consent save नहीं हो सकी।");
+      presenterConsentState = result.consent;
+      setSetupBadge("setupStatusPresenter", "Consent saved · Kaggle Ready", true);
+      setStudioStatus("Digital Twin Presenter consent save हो गई (" + presenterName + ")। अब आप Kaggle MuseTalk .mp4 upload कर सकते हैं।");
+    } catch (error) {
+      setStudioStatus(error.message || "Consent save नहीं हो सकी।", true);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function refreshPresenterControls() {
+    const formatSelect = document.getElementById("studioFormatSelect");
+    const formatValue = formatSelect ? formatSelect.value : (activeJob?.format || "mixed");
+    const panel = document.getElementById("presenterStudioPanel");
+    if (panel) panel.hidden = formatValue === "cinematic";
+    const cinematicHint = document.getElementById("presenterCinematicHint");
+    if (cinematicHint) cinematicHint.hidden = formatValue !== "cinematic";
+
+    const wavLink = document.getElementById("downloadVoiceWavBtn");
+    if (wavLink) {
+      if (activeJob?.voiceFile) {
+        wavLink.href = activeJob.voiceFile;
+        wavLink.download = "antardrishti-" + String(activeJob.id || "voice").slice(0, 8) + ".wav";
+        wavLink.hidden = false;
+      } else {
+        wavLink.hidden = true;
+        wavLink.removeAttribute("href");
+      }
+    }
+
+    const avatarPreview = document.getElementById("avatarVideoPreview");
+    const removeBtn = document.getElementById("removeAvatarVideoBtn");
+    const note = document.getElementById("presenterStatusNote");
+    if (activeJob?.avatarVideoFile) {
+      if (avatarPreview) {
+        const avatarKey = activeJob.avatarVideoFile + ":" + String(activeJob.avatarVideoUploadedAt || "");
+        if (avatarPreview.dataset.loadedAvatarKey !== avatarKey) {
+          avatarPreview.dataset.loadedAvatarKey = avatarKey;
+          avatarPreview.src = "/outputs/" + encodeURIComponent(activeJob.avatarVideoFile) + "?v=" + encodeURIComponent(activeJob.avatarVideoUploadedAt || Date.now());
+        }
+        avatarPreview.hidden = false;
+      }
+      if (removeBtn) removeBtn.hidden = false;
+      if (note) {
+        note.textContent = formatValue === "mixed"
+          ? "Presenter clip तैयार है: Mixed मोड में Hook व Outro में आपका Digital Twin दिखेगा और बीच के scenes में AI visuals आएँगे। Create Slide Video दबाएँ।"
+          : "Presenter clip तैयार है: Full AI Presenter वीडियो आपका Digital Twin clip + Hindi captions + BGM मिलाकर रेंडर होगा। Create Slide Video दबाएँ।";
+      }
+    } else {
+      if (avatarPreview) {
+        avatarPreview.hidden = true;
+        avatarPreview.removeAttribute("src");
+      }
+      if (removeBtn) removeBtn.hidden = true;
+      if (note) {
+        note.textContent = "पहले Hindi Voice बनाएँ → .wav download करें → Free Kaggle T4 (30 hrs/wk) पर MuseTalk 1.5 से 9:16 .mp4 बनाकर यहाँ upload करें। यदि presenter clip upload न हो तो Mixed format सामान्य AI images से ही render होगा।";
+      }
+    }
+  }
+
+  async function toggleKaggleGuideBox() {
+    const box = document.getElementById("kaggleGuideBox");
+    const textEl = document.getElementById("kaggleGuideText");
+    if (!box || !textEl) return;
+    if (!box.hidden) {
+      box.hidden = true;
+      return;
+    }
+    if (!textEl.textContent) {
+      try {
+        const res = await fetch("/api/presenter/kaggle-guide", { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+        textEl.textContent = res.ok && data.markdown
+          ? data.markdown
+          : "Guide file docs/musetalk-kaggle-notebook.md में उपलब्ध है।";
+      } catch {
+        textEl.textContent = "Guide file docs/musetalk-kaggle-notebook.md में उपलब्ध है।";
+      }
+    }
+    box.hidden = false;
+  }
+
+  async function uploadPresenterAvatarVideo(file) {
+    if (!activeJobId || !file) return;
+    if (file.size > 150 * 1024 * 1024) {
+      setStudioStatus("Presenter video file 150 MB से छोटी रखें।", true);
+      return;
+    }
+    const presenterName = document.getElementById("presenterConsentName")?.value.trim() || "";
+    const consentChecked = document.getElementById("presenterConsentCheck")?.checked === true;
+    if (!consentChecked || !presenterName) {
+      setStudioStatus("Presenter video upload करने से पहले ऊपर अपना नाम लिखें, Consent checkbox चुनें और Save Consent दबाएँ।", true);
+      return;
+    }
+    if (!presenterConsentState?.consentConfirmed || presenterConsentState.presenterName !== presenterName) {
+      await savePresenterConsent();
+      if (!presenterConsentState?.consentConfirmed) return;
+    }
+
+    const btn = document.getElementById("uploadAvatarVideoBtn");
+    const origText = btn ? btn.textContent : "Upload Presenter Clip (.mp4)";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Uploading MP4…";
+    }
+    setStudioStatus("Digital Twin presenter video (.mp4) upload हो रही है…");
+    try {
+      const response = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/avatar-video", {
+        method: "PUT",
+        headers: { "Content-Type": file.type || "video/mp4" },
+        body: file
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Presenter video upload नहीं हो सकी।");
+      activeJob = result.job;
+      await loadJobs();
+      displayScript(activeJob);
+      setStudioStatus("Presenter Digital Twin clip upload हो गई! अब Create Slide Video दबाकर final 9:16 वीडियो रेंडर करें।");
+    } catch (error) {
+      setStudioStatus(error.message || "Presenter video upload नहीं हो सकी।", true);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    }
+  }
+
+  async function removePresenterAvatarVideo() {
+    if (!activeJobId || !activeJob?.avatarVideoFile) return;
+    if (!window.confirm("क्या आप uploaded Digital Twin presenter clip हटाना चाहते हैं?")) return;
+    const btn = document.getElementById("removeAvatarVideoBtn");
+    if (btn) btn.disabled = true;
+    try {
+      const response = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/avatar-video", { method: "DELETE" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Presenter clip हटाई नहीं जा सकी।");
+      activeJob = result.job;
+      await loadJobs();
+      displayScript(activeJob);
+      setStudioStatus("Presenter clip हटा दी गई। अब यह वीडियो AI images workflow से render होगी।");
+    } catch (error) {
+      setStudioStatus(error.message || "Presenter clip हटाई नहीं जा सकी।", true);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function saveStudioFormatPreference() {
+    if (!activeJobId) return;
+    const nextFormat = document.getElementById("studioFormatSelect")?.value || "mixed";
+    refreshPresenterControls();
+    try {
+      const res = await fetch("/api/jobs/" + encodeURIComponent(activeJobId), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ format: nextFormat })
+      });
+      if (res.ok) {
+        activeJob = await res.json();
+        await loadJobs();
+      }
+    } catch { /* Non-fatal */ }
+  }
+
   function showStudioStep(step) {
     const production = step !== "publishing";
     document.getElementById("productionStepPage").hidden = !production;
@@ -2822,17 +3968,44 @@
   document.getElementById("copyYoutubeTagsBtn").addEventListener("click", () => copySocialField("youtubeTags", "YouTube SEO keywords"));
   document.getElementById("refreshBufferChannelsBtn").addEventListener("click", refreshBufferChannels);
   document.getElementById("bufferChannelList").addEventListener("change", () => {
-    renderBufferScheduleInputs();
     refreshBufferPublishControls();
-  });
-  document.getElementById("bufferScheduleList")?.addEventListener("input", event => {
-    const input = event.target.closest("[data-channel-schedule]");
-    if (!input) return;
-    bufferScheduleValues[input.dataset.channelSchedule] = input.value;
   });
   ["facebookCaption", "instagramCaption", "youtubeTitle", "youtubeDescription", "youtubeTags"].forEach(id => {
     document.getElementById(id).addEventListener("input", refreshBufferPublishControls);
   });
+  async function approveActiveJobInStudio() {
+    if (!activeJobId || !activeJob || activeJob.status !== "review" || !activeJob.renderedVideoFile) return;
+    const confirmed = window.confirm("क्या आपने final video, Hindi voice, subtitles, scene visuals और Facebook/Instagram/YouTube captions व SEO review कर लिए हैं?\n\nएक बार Approve करने पर video और सभी captions साथ में approved होंगे और Buffer publishing enable हो जाएगी।");
+    if (!confirmed) return;
+    const button = document.getElementById("studioApproveBtn");
+    const resultHost = document.getElementById("bufferResult");
+    button.disabled = true;
+    button.textContent = "Approving…";
+    try {
+      const response = await fetch("/api/jobs/" + encodeURIComponent(activeJobId), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "approved" })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Approval save नहीं हुआ।");
+      activeJob = result;
+      resultHost.classList.remove("error");
+      resultHost.textContent = "Video और सभी platform captions Approved हो गए। अब नीचे Buffer channels चुनकर Queue / Schedule करें।";
+      refreshBufferPublishControls();
+      refreshPresenterControls();
+      await loadJobs();
+    } catch (error) {
+      resultHost.classList.add("error");
+      resultHost.textContent = error.message || "Approval save नहीं हुआ।";
+      button.disabled = false;
+    } finally {
+      button.textContent = "Final Review · Approve";
+      refreshBufferPublishControls();
+      refreshPresenterControls();
+    }
+  }
+  document.getElementById("studioApproveBtn")?.addEventListener("click", approveActiveJobInStudio);
   document.getElementById("sendToBufferBtn").addEventListener("click", sendVideoToBufferAll);
   document.getElementById("reelsSafeAreaToggle").addEventListener("change", event => {
     document.getElementById("reelsSafeAreaOverlay").hidden = !event.target.checked;
@@ -2855,8 +4028,59 @@
   document.getElementById("generateVoiceBtn").addEventListener("click", generateHindiVoice);
   document.getElementById("uploadBrandLogoBtn").addEventListener("click", uploadBrandLogo);
   document.getElementById("removeBrandLogoBtn").addEventListener("click", removeBrandLogo);
-    document.getElementById("generateImagesBtn").addEventListener("click", generateSceneImages);
-  updateImageGenerationControls();
+  async function saveImagePreferences() {
+    refreshImageProviderFields();
+    if (!activeJobId) return;
+    try {
+      const response = await fetch("/api/jobs/" + encodeURIComponent(activeJobId), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imageProvider: getSelectedImageProvider(),
+          geminiImageModel: document.getElementById("geminiImageModel").value
+        })
+      });
+      if (response.ok) activeJob = await response.json();
+    } catch { /* Non-fatal UI preference sync. */ }
+  }
+  document.getElementById("imageProvider").addEventListener("change", saveImagePreferences);
+  document.getElementById("geminiImageModel").addEventListener("change", saveImagePreferences);
+  document.getElementById("generateImagesBtn").addEventListener("click", generateSceneImages);
+  document.getElementById("copyAllPromptsBtn")?.addEventListener("click", copyAllScenePrompts);
+  document.getElementById("bulkUploadImagesBtn")?.addEventListener("click", () => document.getElementById("bulkUploadImagesInput")?.click());
+  document.getElementById("bulkUploadImagesInput")?.addEventListener("change", event => {
+    const input = event.currentTarget;
+    const files = input.files ? [...input.files] : [];
+    input.value = "";
+    if (files.length) bulkUploadSceneImages(files);
+  });
+  document.getElementById("modeAutoBtn")?.addEventListener("click", () => setProductionWorkflowMode("auto"));
+  document.getElementById("modeManualBtn")?.addEventListener("click", () => setProductionWorkflowMode("manual"));
+  document.getElementById("shuffleVarietyBtn")?.addEventListener("click", shuffleAutoCreativePreset);
+  document.getElementById("smartAutoCreateBtn")?.addEventListener("click", autoCreateVideo);
+  document.getElementById("musicTrackSelect")?.addEventListener("change", saveAudioAndThemePreferences);
+  document.getElementById("musicVolumeSelect")?.addEventListener("change", saveAudioAndThemePreferences);
+  document.getElementById("previewMusicBtn")?.addEventListener("click", previewSelectedBackgroundMusic);
+  setProductionWorkflowMode(productionWorkflowMode);
+  loadMusicTracks();
+  loadPresenterConsent();
+  document.getElementById("savePresenterConsentBtn")?.addEventListener("click", savePresenterConsent);
+  document.getElementById("openKaggleGuideBtn")?.addEventListener("click", toggleKaggleGuideBox);
+  document.getElementById("studioFormatSelect")?.addEventListener("change", saveStudioFormatPreference);
+  document.getElementById("enablePresenterModeBtn")?.addEventListener("click", () => {
+    const sel = document.getElementById("studioFormatSelect");
+    if (sel) sel.value = "mixed";
+    saveStudioFormatPreference();
+  });
+  document.getElementById("uploadAvatarVideoBtn")?.addEventListener("click", () => document.getElementById("avatarVideoFileInput")?.click());
+  document.getElementById("avatarVideoFileInput")?.addEventListener("change", event => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (file) uploadPresenterAvatarVideo(file);
+  });
+  document.getElementById("removeAvatarVideoBtn")?.addEventListener("click", removePresenterAvatarVideo);
+  refreshImageProviderFields();
   document.getElementById("autoCreateVideoBtn").addEventListener("click", autoCreateVideo);
   document.getElementById("renderVideoBtn").addEventListener("click", createSlideVideo);
 
@@ -2884,6 +4108,17 @@
       try {
         let latestJobs = await fetch("/api/jobs", { cache: "no-store" }).then(response => response.json());
         let job = latestJobs.find(item => item.id === initialJob.id) || initialJob;
+        if (!job.musicTrackId || job.musicTrackId === "auto") {
+          const varietyRes = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/apply-auto-variety", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ keepExistingVoiceProvider: job.voiceProvider === "voicestudio" })
+          });
+          if (varietyRes.ok) {
+            const varietyData = await varietyRes.json().catch(() => ({}));
+            job = varietyData.job || job;
+          }
+        }
         let scriptData = job.scriptData;
         if (!scriptData?.scenes?.length) {
           setMessage(prefix + " — Hindi script तैयार हो रही है…");
@@ -2901,7 +4136,7 @@
         setMessage(prefix + " — सभी planned AI images जाँची/बनाई जा रही हैं…");
         const imageResponse = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-scene-images", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ force: false })
+          body: JSON.stringify({ force: false, autoFallback: true })
         });
         const imageResult = await imageResponse.json().catch(() => ({}));
         if (!imageResponse.ok) throw new Error(imageResult.error || "AI image service unavailable.");
@@ -2917,7 +4152,16 @@
           setMessage(prefix + " — Hindi voice तैयार हो रही है…");
           const response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-voice", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ voiceProvider: "gemini", voiceMode: "female", voiceMood: "calm" })
+            body: JSON.stringify({
+              voiceProvider: job.voiceProvider || "gemini",
+              voiceProfileId: job.voiceProfileId || "",
+              voiceMode: job.voiceMode || "female",
+              voiceMood: job.voiceMood || "calm",
+              voiceStudioStyle: job.voiceStudioStyle || "",
+              femaleVoice: job.femaleVoice || "Kore",
+              maleVoice: job.maleVoice || "Orus",
+              ttsStyleInstruction: job.ttsStyleInstruction || ""
+            })
           });
           const result = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(result.error || "Hindi voice generation failed.");
@@ -2934,10 +4178,28 @@
           continue;
         }
 
+        if (!job.platformCopy?.facebookCaption || !job.platformCopy?.instagramCaption || !job.platformCopy?.youtubeTitle) {
+          setMessage(prefix + " — Facebook/Instagram/YouTube captions तैयार हो रहे हैं…");
+          try {
+            const copyRes = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/generate-social-copy", {
+              method: "POST",
+              signal: AbortSignal.timeout(70000)
+            });
+            if (copyRes.ok) {
+              const copyData = await copyRes.json().catch(() => ({}));
+              if (copyData.job) job = copyData.job;
+            }
+          } catch { /* Proceed to render even if social copy needs retry later. */ }
+        }
+
         setMessage(prefix + " — video render queue में भेजी जा रही है…");
         const response = await fetch("/api/jobs/" + encodeURIComponent(job.id) + "/render", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ videoStyleId: "cinematic-gold" })
+          body: JSON.stringify({
+            videoStyleId: job.videoStyleId || "clean-documentary",
+            musicTrackId: job.musicTrackId || "auto",
+            musicVolume: job.musicVolume || 0.32
+          })
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || "Automatic video rendering is unavailable.");
@@ -3053,7 +4315,7 @@
       const approveId = approveRow?.dataset.jobId;
       const approveJob = jobs.find(job => job.id === approveId);
       if (!approveId || !approveJob || !approveJob.renderedVideoFile || approveJob.status !== "review") return;
-      const confirmed = window.confirm("क्या आपने final video, Hindi voice, subtitles और scene visuals review कर लिए हैं?\n\nApprove करने के बाद Buffer publishing enable हो सकती है।");
+      const confirmed = window.confirm("क्या आपने final video, Hindi voice, subtitles, scene visuals और Facebook/Instagram/YouTube captions व SEO review कर लिए हैं?\n\nएक बार Approve करने पर video और सभी captions साथ में approved होंगे और Buffer publishing enable हो जाएगी।");
       if (!confirmed) return;
       approveButton.disabled = true;
       approveButton.textContent = "Approving…";
@@ -3065,7 +4327,7 @@
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Approval save नहीं हुआ।");
-        setMessage("Video Approved हो गई। अब Studio में Captions & Buffer खोलें।");
+        setMessage("Video और सभी platform captions Approved हो गए। अब Buffer में channels चुनकर schedule करें।");
         await loadJobs();
       } catch (error) {
         approveButton.disabled = false;
@@ -3109,16 +4371,40 @@
 
   searchInput.addEventListener("input", renderQueue);
   filterStatus.addEventListener("change", renderQueue);
+  document.getElementById("prevMonthBtn")?.addEventListener("click", () => {
+    selectedMonthKey = shiftMonthKey(selectedMonthKey, -1);
+    renderStats();
+    if (filterBySelectedMonth) renderQueue();
+  });
+  document.getElementById("nextMonthBtn")?.addEventListener("click", () => {
+    selectedMonthKey = shiftMonthKey(selectedMonthKey, 1);
+    renderStats();
+    if (filterBySelectedMonth) renderQueue();
+  });
+  document.getElementById("selectedMonthInput")?.addEventListener("change", event => {
+    if (event.target.value) selectedMonthKey = event.target.value;
+    renderStats();
+    if (filterBySelectedMonth) renderQueue();
+  });
+  document.getElementById("monthlyTargetSelect")?.addEventListener("change", event => {
+    monthlyTargetMode = event.target.value || "auto";
+    try { localStorage.setItem("antardrishti_monthly_target_mode", monthlyTargetMode); } catch { /* Ignore storage quota errors. */ }
+    renderStats();
+  });
+  document.getElementById("toggleMonthFilterBtn")?.addEventListener("click", () => {
+    filterBySelectedMonth = !filterBySelectedMonth;
+    renderStats();
+    renderQueue();
+  });
 
   document.getElementById("todayDate").textContent = new Intl.DateTimeFormat("en-IN", {
     weekday: "short", day: "2-digit", month: "short", year: "numeric"
   }).format(new Date());
-  document.getElementById("monthPlanLabel").textContent = new Intl.DateTimeFormat("en-IN", {
-    month: "long", year: "numeric"
-  }).format(new Date()).toUpperCase() + " PLAN";
+  renderStats();
 
   refreshImageGenerationStatus();
   loadBrandLogo();
+
   loadJobs().catch(error => {
     jobsBody.innerHTML = "";
     emptyState.hidden = false;
@@ -3146,35 +4432,174 @@
     if (document.visibilityState === "visible") refreshDashboardJobs();
   });
 
+  let directStatusState = { channels: [], youtube: {}, meta: {} };
+
+  function renderDirectPublishHistory(job) {
+    const host = document.getElementById("directPublishHistory");
+    if (!host) return;
+    const history = Array.isArray(job?.directPublishHistory) ? job.directPublishHistory : [];
+    if (!history.length) {
+      host.textContent = "अभी इस वीडियो के लिए कोई Direct publish record नहीं है।";
+      return;
+    }
+    host.innerHTML = history.slice(-6).reverse().map(item => {
+      const linkHtml = item.permalink || item.url
+        ? ' · <a href="' + escapeHtml(item.permalink || item.url) + '" target="_blank" rel="noopener">Open</a>'
+        : "";
+      const when = item.scheduledAt
+        ? "Scheduled: " + new Date(item.scheduledAt).toLocaleString("en-IN")
+        : item.publishedAt
+          ? new Date(item.publishedAt).toLocaleString("en-IN")
+          : "";
+      return '<div><strong>' + escapeHtml(String(item.platform || "").toUpperCase()) + "</strong> · " +
+        escapeHtml(item.channelName || "") + " · " + escapeHtml(item.status || "") +
+        (when ? " (" + escapeHtml(when) + ")" : "") + linkHtml + "</div>";
+    }).join("");
+  }
+
+  function refreshDirectPublishControls() {
+    const btn = document.getElementById("sendDirectPublishBtn");
+    if (!btn) return;
+    const checked = document.querySelectorAll('input[name="directChannel"]:checked').length;
+    const approved = ["approved", "exported", "partially_published", "published"].includes(activeJob?.status);
+    btn.disabled = !activeJobId || !checked || !approved || !activeJob?.renderedVideoFile;
+  }
+
+  async function refreshDirectChannels() {
+    const pill = document.getElementById("directConnectionStatus");
+    const note = document.getElementById("directAccountsNote");
+    const list = document.getElementById("directChannelList");
+    try {
+      const res = await fetch("/api/direct/status", { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Direct status load नहीं हो पाया।");
+      directStatusState = data;
+      const ytBtn = document.getElementById("connectYoutubeDirectBtn");
+      const ytDisc = document.getElementById("disconnectYoutubeDirectBtn");
+      const metaBtn = document.getElementById("connectMetaDirectBtn");
+      const metaDisc = document.getElementById("disconnectMetaDirectBtn");
+      if (ytBtn) ytBtn.textContent = data.youtube?.connected ? "Reconnect YouTube" : "Connect YouTube";
+      if (ytDisc) ytDisc.hidden = !data.youtube?.connected;
+      if (metaBtn) metaBtn.textContent = data.meta?.connected ? "Reconnect Meta (IG+FB)" : "Connect Meta (IG + FB)";
+      if (metaDisc) metaDisc.hidden = !data.meta?.connected;
+
+      const channels = Array.isArray(data.channels) ? data.channels : [];
+      if (pill) {
+        pill.textContent = channels.length ? channels.length + " Direct Channel(s)" : "Not connected";
+        pill.className = "buffer-status-pill" + (channels.length ? " ready" : "");
+      }
+      if (note) {
+        note.textContent = [data.youtube?.message, data.meta?.message].filter(Boolean).join(" · ");
+      }
+      if (list) {
+        list.innerHTML = channels.length
+          ? channels.map(ch =>
+              '<label class="buffer-channel-option">' +
+              '<input type="checkbox" name="directChannel" value="' + escapeHtml(ch.id) + '" data-platform="' + escapeHtml(ch.platform) + '" data-target="' + escapeHtml(ch.targetId) + '" data-name="' + escapeHtml(ch.name) + '" checked>' +
+              '<span>' + escapeHtml(String(ch.platform || "").toUpperCase() + " · " + ch.name) + '</span></label>'
+            ).join("")
+          : '<p class="buffer-help">ऊपर Connect YouTube या Connect Meta (IG + FB) से अपना चैनल जोड़ें।</p>';
+      }
+      refreshDirectPublishControls();
+    } catch (error) {
+      if (note) note.textContent = error.message || "Direct connections check नहीं हो पाए।";
+    }
+  }
+
+  async function publishOrScheduleDirect() {
+    if (!activeJobId || !activeJob) return;
+    const targets = [...document.querySelectorAll('input[name="directChannel"]:checked')].map(el => ({
+      id: el.value,
+      platform: el.dataset.platform,
+      targetId: el.dataset.target,
+      name: el.dataset.name
+    }));
+    const mode = document.getElementById("directPublishMode")?.value || "now";
+    const scheduledAtRaw = document.getElementById("directScheduleAt")?.value || "";
+    const resultHost = document.getElementById("directPublishResult");
+    const btn = document.getElementById("sendDirectPublishBtn");
+    if (!targets.length) return;
+    if (mode === "schedule" && !scheduledAtRaw) {
+      resultHost.textContent = "Schedule mode के लिए Date और Time चुनें।";
+      resultHost.classList.add("error");
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = mode === "schedule" ? "Scheduling…" : "Publishing…";
+    resultHost.classList.remove("error");
+    resultHost.textContent = "Selected channels पर सीधे " + (mode === "schedule" ? "schedule" : "publish") + " हो रहा है…";
+    try {
+      const scheduledIso = mode === "schedule" ? new Date(scheduledAtRaw).toISOString() : null;
+      const res = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/direct-publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targets, mode, scheduledAt: scheduledIso }),
+        signal: AbortSignal.timeout(180000)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.job) {
+        activeJob = data.job;
+        renderDirectPublishHistory(activeJob);
+        await loadJobs();
+      }
+      if (!res.ok && !data.publishedCount) {
+        const failText = (data.failures || []).map(f => f.platform + ": " + f.error).join(" | ");
+        throw new Error(failText || data.error || "Direct publish fail हो गया।");
+      }
+      const okNames = (data.results || []).map(r => r.platform.toUpperCase() + " (" + r.status + ")").join(", ");
+      const failText = (data.failures || []).map(f => f.platform + ": " + f.error).join(" | ");
+      resultHost.textContent = data.publishedCount + " channel(s) सफल: " + okNames + (failText ? " · Failed: " + failText : "");
+      resultHost.classList.toggle("error", Number(data.failedCount || 0) > 0);
+    } catch (error) {
+      resultHost.textContent = error.message || "Direct publish fail हुआ।";
+      resultHost.classList.add("error");
+    } finally {
+      btn.textContent = "Publish / Schedule Directly";
+      refreshDirectPublishControls();
+    }
+  }
+
   async function loadPerformance() {
     const note = document.getElementById("performanceMessage");
     const button = document.getElementById("refreshPerformanceBtn");
     button.disabled = true;
-    note.textContent = "Buffer से published posts और metrics sync हो रहे हैं…";
+    note.textContent = "YouTube Analytics, Meta Insights (IG + FB) और Buffer से metrics sync हो रहे हैं…";
     try {
       const response = await fetch("/api/reel-performance/sync", { method: "POST" });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Buffer performance sync नहीं हो पाया।");
+      if (!response.ok) throw new Error(data.error || "Analytics sync नहीं हो पाया।");
       const summary = data.summary || {};
       const totals = summary.totals || {};
       const metric = key => totals[key] === null || totals[key] === undefined ? "—" : Number(totals[key]).toLocaleString("en-IN");
       document.getElementById("performanceSummary").innerHTML = `
         <div class="stats" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:0">
-          <article class="stat-card"><div class="stat-top">Tracked published posts</div><div class="stat-value">${summary.reelCount || 0}</div><div class="stat-foot">Studio से Buffer पर भेजे गए</div></article>
-          <article class="stat-card"><div class="stat-top">Total views</div><div class="stat-value">${metric("views")}</div><div class="stat-foot">Buffer reported views / impressions</div></article>
-          <article class="stat-card"><div class="stat-top">Total reach</div><div class="stat-value">${metric("reach")}</div><div class="stat-foot">Unique accounts reached</div></article>
-          <article class="stat-card"><div class="stat-top">Shares · Saves</div><div class="stat-value">${metric("shares")} · ${metric("saves")}</div><div class="stat-foot">Available network metrics</div></article>
+          <article class="stat-card"><div class="stat-top">Tracked Videos / Reels</div><div class="stat-value">${summary.reelCount || 0}</div><div class="stat-foot">${escapeHtml(data.source || "Direct + Buffer")}</div></article>
+          <article class="stat-card"><div class="stat-top">Total Views</div><div class="stat-value">${metric("views")}</div><div class="stat-foot">YouTube + IG + FB views</div></article>
+          <article class="stat-card"><div class="stat-top">Avg Watch · Retention</div><div class="stat-value">${summary.avgWatchDurationSec != null ? summary.avgWatchDurationSec + "s" : "—"} · ${summary.avgRetentionPercent != null ? summary.avgRetentionPercent + "%" : "—"}</div><div class="stat-foot">Direct YT / IG watch metrics</div></article>
+          <article class="stat-card"><div class="stat-top">Subs + · Saves · Shares</div><div class="stat-value">+${metric("subscribersGained")} · ${metric("saves")} · ${metric("shares")}</div><div class="stat-foot">Growth & strong signals</div></article>
         </div>`;
+      const warnHtml = Array.isArray(data.errors) && data.errors.length
+        ? '<p style="margin:6px 0 0;color:#fda4af;font-size:11px">Note: ' + escapeHtml(data.errors.join(" | ")) + '</p>'
+        : "";
       document.getElementById("performanceRecommendations").innerHTML =
-        '<div class="panel" style="padding:14px"><strong style="font-size:12px;color:var(--gold)">Data status</strong><p style="margin:8px 0 0;color:#c6d2e0;font-size:11px;line-height:1.7">Buffer से views, reach, reactions, saves, shares और comments उपलब्ध होने पर दिखेंगे। 3-second views, average watch time, hold rate और WhatsApp enquiries Buffer API से इस sync में उपलब्ध नहीं हैं।</p><p style="margin:6px 0 0;color:#91a2b7;font-size:10px">Last sync: ' + escapeHtml(data.syncedAt ? new Date(data.syncedAt).toLocaleString("en-IN") : "—") + ' · Metrics updated: ' + escapeHtml(summary.metricsUpdatedAt ? new Date(summary.metricsUpdatedAt).toLocaleString("en-IN") : "Buffer ने अभी metrics process नहीं किए") + '</p></div>';
-      document.getElementById("performanceRows").innerHTML = (data.entries || []).map(item =>
-        '<tr><td>' + escapeHtml(item.title) + '</td><td>' + escapeHtml(item.platform || "—") +
-        '</td><td>' + escapeHtml(item.postedAt ? new Date(item.postedAt).toLocaleDateString("en-IN") : "—") +
-        '</td><td>' + (item.views ?? "—") + '</td><td>' + (item.reach ?? "—") +
-        '</td><td>' + (item.reactions ?? "—") + '</td><td>' + (item.saves ?? "—") +
-        '</td><td>' + (item.shares ?? "—") + '</td><td>' + (item.comments ?? "—") + '</td></tr>'
-      ).join("") || '<tr><td colspan="9">अभी Studio से कोई post Buffer पर publish नहीं हुई है, या Buffer ने metrics process नहीं किए हैं।</td></tr>';
-      note.textContent = (data.entries || []).length + " published post(s) sync हुईं।";
+        '<div class="panel" style="padding:14px"><strong style="font-size:12px;color:var(--gold)">Connected Analytics Sources</strong><p style="margin:8px 0 0;color:#c6d2e0;font-size:11px;line-height:1.7">Active sources: <strong>' + escapeHtml((data.sourcesSynced || []).join(", ") || data.source || "none") + '</strong> · YouTube से Views, Avg Watch Time, Retention % और Subscribers मिलते हैं; Instagram/Facebook से Views, Reach, Watch Time, Saves, Replays और Shares मिलते हैं।</p>' + warnHtml + '<p style="margin:6px 0 0;color:#91a2b7;font-size:10px">Last sync: ' + escapeHtml(data.syncedAt ? new Date(data.syncedAt).toLocaleString("en-IN") : "—") + '</p></div>';
+      document.getElementById("performanceRows").innerHTML = (data.entries || []).map(item => {
+        const titleCell = item.externalLink
+          ? '<a href="' + escapeHtml(item.externalLink) + '" target="_blank" rel="noopener" style="color:var(--gold)">' + escapeHtml(item.title) + '</a>'
+          : escapeHtml(item.title);
+        const srcBadge = item.source ? " · " + String(item.source).replace("_", " ") : "";
+        const eng = [item.reactions ?? "—", item.saves ?? "—", item.shares ?? "—", item.comments ?? "—"].join(" · ");
+        return '<tr><td>' + titleCell + '</td><td>' + escapeHtml((item.platform || "—") + srcBadge) +
+          '</td><td>' + escapeHtml(item.postedAt ? new Date(item.postedAt).toLocaleDateString("en-IN") : "—") +
+          '</td><td>' + (item.views ?? "—") +
+          '</td><td>' + (item.averageViewDuration != null ? item.averageViewDuration + "s" : "—") +
+          '</td><td>' + (item.averageViewPercentage != null ? item.averageViewPercentage + "%" : (item.replays != null ? item.replays + " replays" : "—")) +
+          '</td><td>' + (item.subscribersGained != null ? "+" + item.subscribersGained : "—") +
+          '</td><td>' + (item.reach ?? "—") +
+          '</td><td>' + eng + '</td></tr>';
+      }).join("") || '<tr><td colspan="9">अभी कोई published video/metric नहीं मिला। पहले Direct YouTube/Meta या Buffer connect करें।</td></tr>';
+      note.textContent = (data.entries || []).length + " post(s) sync हुईं (" + (data.sourcesSynced || []).join(", ") + ")।";
     } catch (error) {
       note.textContent = error.message || "Performance sync failed.";
     } finally {
@@ -3183,7 +4608,31 @@
   }
 
   document.getElementById("refreshPerformanceBtn").addEventListener("click", loadPerformance);
-  loadPerformance();
+  document.getElementById("refreshDirectChannelsBtn")?.addEventListener("click", refreshDirectChannels);
+  document.getElementById("disconnectYoutubeDirectBtn")?.addEventListener("click", async () => {
+    await fetch("/api/youtube/disconnect", { method: "POST" });
+    await refreshDirectChannels();
+  });
+  document.getElementById("disconnectMetaDirectBtn")?.addEventListener("click", async () => {
+    await fetch("/api/direct/meta/disconnect", { method: "POST" });
+    await refreshDirectChannels();
+  });
+  document.getElementById("directPublishMode")?.addEventListener("change", event => {
+    const field = document.getElementById("directScheduleAtField");
+    if (field) field.hidden = event.currentTarget.value !== "schedule";
+  });
+  document.getElementById("directChannelList")?.addEventListener("change", refreshDirectPublishControls);
+  document.getElementById("sendDirectPublishBtn")?.addEventListener("click", publishOrScheduleDirect);
+  refreshDirectChannels();
+  (() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("youtube_connected")) setMessage("YouTube Channel सफलतापूर्वक Direct connect हो गया!");
+    else if (params.get("meta_direct_connected")) setMessage("Meta Direct (Instagram + Facebook) सफलतापूर्वक connect हो गया!");
+    else if (params.get("direct_error")) setMessage("Direct OAuth error: " + params.get("direct_error"), true);
+    if (params.has("youtube_connected") || params.has("meta_direct_connected") || params.has("direct_error")) {
+      window.history.replaceState({}, "", window.location.pathname + window.location.hash);
+    }
+  })();
 
 </script>
 </body>

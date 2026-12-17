@@ -4,13 +4,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { renderServerVideo } from "../src/server-renderer.js";
+import { renderServerVideo, resolveDevanagariFontFile } from "../src/server-renderer.js";
 
 const ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg";
 const ffprobePath = process.env.FFPROBE_PATH || "ffprobe";
-const fontFile = process.env.ANTARDRISHTI_FONT_FILE ||
-  process.env.ANTARDRISHTI_FONT_FILE ||
-  "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf";
+const fontFile = resolveDevanagariFontFile();
 
 function commandWorks(command, args) {
   const result = spawnSync(command, args, { stdio: "ignore", timeout: 5000 });
@@ -141,4 +139,64 @@ test("FFmpeg creates a playable vertical MP4 with Hindi subtitles and narration"
 
   assert.equal(result.mimeType, "video/mp4");
   assert.equal(result.durationSec, 15);
+});
+
+test("FFmpeg composites mixed Digital Twin presenter MP4 with AI scene image and Hindi subtitles", {
+  skip: !canRender && "FFmpeg, ffprobe or the Noto Sans Devanagari font is unavailable"
+}, async t => {
+  const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), "antardrishti-ffmpeg-mixed-"));
+  t.after(() => fs.rmSync(outputDir, { recursive: true, force: true }));
+
+  const avatarFile = "mixed-smoke-1-avatar.mp4";
+  const genAvatar = spawnSync(ffmpegPath, [
+    "-y", "-f", "lavfi", "-i", "color=c=0x1e3a5f:s=360x640:r=25:d=4",
+    "-c:v", "libx264", "-pix_fmt", "yuv420p", path.join(outputDir, avatarFile)
+  ], { encoding: "utf8", timeout: 15000 });
+  assert.equal(genAvatar.status, 0, genAvatar.stderr || "synthetic presenter clip should generate");
+
+  const voiceFile = "mixed-smoke-1.wav";
+  writeWav(path.join(outputDir, voiceFile), 14.85);
+
+  const imgFile = "mixed-smoke-1-scene-1.ppm";
+  writePpm(path.join(outputDir, imgFile), [90, 62, 110]);
+
+  const result = await renderServerVideo({
+    job: {
+      id: "mixed-smoke-1",
+      topic: "अंतर्दृष्टि प्रजेंटर टेस्ट",
+      format: "mixed",
+      duration: 15,
+      avatarVideoFile: avatarFile,
+      voiceFile: "/outputs/" + voiceFile,
+      sceneImages: [{ sceneIndex: 1, variantIndex: 0, url: "/outputs/" + imgFile }],
+      scriptData: {
+        title: "प्रजेंटर टेस्ट",
+        hook: "नमस्ते",
+        cta: "फॉलो करें",
+        scenes: [
+          { duration_sec: 5, dialogue: "पहला भाग", subtitle: "पहला भाग", subtitle_segments: ["पहला भाग"] },
+          { duration_sec: 5, dialogue: "मध्य दृश्य", subtitle: "मध्य दृश्य", subtitle_segments: ["मध्य दृश्य"] },
+          { duration_sec: 5, dialogue: "अंतिम संदेश", subtitle: "अंतिम संदेश", subtitle_segments: ["अंतिम संदेश"] }
+        ]
+      }
+    },
+    outputDir,
+    ffmpegPath,
+    fontFile
+  });
+
+  const outputPath = path.join(outputDir, result.videoFile);
+  assert.ok(fs.existsSync(outputPath));
+  const probe = spawnSync(ffprobePath, [
+    "-v", "error", "-show_entries", "format=duration",
+    "-show_entries", "stream=codec_type,codec_name,width,height", "-of", "json", outputPath
+  ], { encoding: "utf8", timeout: 15000 });
+  assert.equal(probe.status, 0);
+  const media = JSON.parse(probe.stdout);
+  const video = media.streams.find(stream => stream.codec_type === "video");
+  const audio = media.streams.find(stream => stream.codec_type === "audio");
+  assert.equal(video?.codec_name, "h264");
+  assert.equal(video?.width, 1080);
+  assert.equal(video?.height, 1920);
+  assert.equal(audio?.codec_name, "aac");
 });

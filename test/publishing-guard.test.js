@@ -21,7 +21,7 @@ test("Buffer queue requires an explicitly approved video job", () => {
       /set this job's dashboard status to Approved/i
     );
   }
-  for (const status of ["approved", "exported"]) {
+  for (const status of ["approved", "exported", "partially_published"]) {
     assert.equal(
     assertBufferPublishAllowed({ id: "job-1", status }, {
       channelId: "ig-1",
@@ -208,6 +208,21 @@ test("automatic schedule skips occupied dates and uses channel local time", () =
   });
   assert.equal(result.date, "2026-12-05");
   assert.equal(result.dueAt, "2026-12-05T04:30:00.000Z");
+});
+
+test("automatic schedule conservatively treats unknown Buffer statuses with due dates as occupied", () => {
+  const result = findNextAvailableChannelSchedule({
+    channelId: "ig-1",
+    timeZone: "Asia/Kolkata",
+    bufferPosts: [
+      { id: "a", channelId: "ig-1", status: "pending_approval", dueAt: "2026-12-03T04:30:00.000Z" },
+      { id: "b", channelId: "ig-1", status: "publishing", dueAt: "2026-12-04T04:30:00.000Z" },
+      { id: "c", channelId: "ig-1", status: "cancelled", dueAt: "2026-12-05T04:30:00.000Z" },
+      { id: "d", channelId: "ig-1", status: "failed", dueAt: "2026-12-06T04:30:00.000Z" }
+    ],
+    now: "2026-12-03T04:00:00.000Z"
+  });
+  assert.equal(result.date, "2026-12-05");
 });
 
 test("automatic schedule ignores other channels and cancelled Buffer posts", () => {
