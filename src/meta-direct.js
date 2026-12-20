@@ -257,13 +257,12 @@ export function createMetaDirectService({
     let expectedPageLookup = null;
     try {
       const directPage = await graph("683867671769154", {
-        fields: "id,name,tasks,instagram_business_account{id,username,name}"
+        fields: "id,name,instagram_business_account{id,username,name}"
       }, "GET", payload.userToken);
       expectedPageLookup = {
         accessible: Boolean(directPage.id),
         pageId: directPage.id || null,
         pageName: directPage.name || null,
-        tasks: Array.isArray(directPage.tasks) ? directPage.tasks : [],
         instagramConnected: Boolean(directPage.instagram_business_account?.id),
         instagramUsername: directPage.instagram_business_account?.username ||
           directPage.instagram_business_account?.name || null
