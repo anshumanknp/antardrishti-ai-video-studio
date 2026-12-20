@@ -268,6 +268,15 @@ app.get("/api/direct/status", (_req, res) => {
   });
 });
 
+app.get("/api/direct/meta/diagnostics", async (_req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ ok: true, diagnostics: await metaDirect.inspectAccess() });
+  } catch (error) {
+    sendMetaError(res, error, "Meta Page access diagnostics नहीं चल पाए।");
+  }
+});
+
 app.post("/api/youtube/disconnect", (_req, res) => {
   res.json(youtubeDirect.disconnect());
 });
