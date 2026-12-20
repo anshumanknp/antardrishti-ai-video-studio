@@ -188,19 +188,43 @@ export function createMetaDirectService({
   async function inspectAccess() {
     const payload = requireStorePayload();
     const user = await graph("me", { fields: "id,name" }, "GET", payload.userToken);
+    const errors = [];
+    let tokenInfo = null;
+    try {
+      const debug = await graph("debug_token", {
+        input_token: payload.userToken
+      }, "GET", appId + "|" + appSecret);
+      const data = debug.data || {};
+      tokenInfo = {
+        isValid: data.is_valid === true,
+        appIdMatches: String(data.app_id || "") === String(appId),
+        userIdMatches: String(data.user_id || "") === String(user.id || ""),
+        expiresAt: data.expires_at ? new Date(Number(data.expires_at) * 1000).toISOString() : null,
+        dataAccessExpiresAt: data.data_access_expires_at
+          ? new Date(Number(data.data_access_expires_at) * 1000).toISOString() : null,
+        scopes: Array.isArray(data.scopes) ? data.scopes : [],
+        granularScopes: Array.isArray(data.granular_scopes)
+          ? data.granular_scopes.map(item => ({
+              scope: item.scope || null,
+              targetIds: Array.isArray(item.target_ids) ? item.target_ids : []
+            })) : []
+      };
+    } catch (error) {
+      errors.push("Token debug: " + String(error.message || "unavailable").slice(0, 250));
+    }
+
     const rows = [];
     let nextUrl = "me/accounts";
     let paginationComplete = true;
-    const errors = [];
     for (let pageIndex = 0; pageIndex < 20 && nextUrl; pageIndex++) {
       let response;
       try {
         response = await graph(nextUrl, nextUrl === "me/accounts" ? {
-          fields: "id,name,instagram_business_account{id,username,name}",
+          fields: "id,name,tasks,instagram_business_account{id,username,name}",
           limit: 100
         } : {}, "GET", payload.userToken);
       } catch (error) {
-        errors.push(String(error.message || "Pages lookup failed").slice(0, 300));
+        errors.push("Pages lookup: " + String(error.message || "failed").slice(0, 250));
         paginationComplete = false;
         break;
       }
@@ -220,18 +244,44 @@ export function createMetaDirectService({
       }
       if (pageIndex === 19 && nextUrl) paginationComplete = false;
     }
+
     const pages = [...new Map(rows.filter(p => p?.id).map(p => [p.id, p])).values()]
       .map(p => ({
         pageId: p.id,
         pageName: p.name || p.id,
+        tasks: Array.isArray(p.tasks) ? p.tasks : [],
         instagramConnected: Boolean(p.instagram_business_account?.id),
         instagramUsername: p.instagram_business_account?.username || p.instagram_business_account?.name || null
       }));
+
+    let expectedPageLookup = null;
+    try {
+      const directPage = await graph("683867671769154", {
+        fields: "id,name,tasks,instagram_business_account{id,username,name}"
+      }, "GET", payload.userToken);
+      expectedPageLookup = {
+        accessible: Boolean(directPage.id),
+        pageId: directPage.id || null,
+        pageName: directPage.name || null,
+        tasks: Array.isArray(directPage.tasks) ? directPage.tasks : [],
+        instagramConnected: Boolean(directPage.instagram_business_account?.id),
+        instagramUsername: directPage.instagram_business_account?.username ||
+          directPage.instagram_business_account?.name || null
+      };
+    } catch (error) {
+      expectedPageLookup = {
+        accessible: false,
+        error: String(error.message || "Direct Page lookup failed").slice(0, 300)
+      };
+    }
+
     return {
       user: { id: user.id || null, name: user.name || null },
+      token: tokenInfo,
       pageCount: pages.length,
       pages,
-      expectedPageFound: pages.some(p => p.pageId === "683867671769154"),
+      expectedPageFoundInAccounts: pages.some(p => p.pageId === "683867671769154"),
+      expectedPageLookup,
       paginationComplete,
       errors
     };
