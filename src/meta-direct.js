@@ -140,12 +140,28 @@ export function createMetaDirectService({
       if (exchangeError.status === 401) throw exchangeError;
     }
 
-    const accountsRes = await graph("me/accounts", {
-      fields: "id,name,access_token,instagram_business_account{id,username,name}",
-      limit: 50
-    }, "GET", userToken);
+    // Read every page returned by Meta. The first /me/accounts response may
+    // contain only one page; follow Graph API cursors without exposing tokens.
+    const accountRows = [];
+    let accountsUrl = "me/accounts";
+    for (let pageIndex = 0; pageIndex < 20 && accountsUrl; pageIndex++) {
+      const accountsRes = await graph(accountsUrl, accountsUrl === "me/accounts" ? {
+        fields: "id,name,access_token,instagram_business_account{id,username,name}",
+        limit: 100
+      } : {}, "GET", userToken);
+      accountRows.push(...(Array.isArray(accountsRes.data) ? accountsRes.data : []));
+      const next = accountsRes.paging?.next;
+      if (!next) break;
+      const nextUrl = new URL(next);
+      if (nextUrl.hostname !== "graph.facebook.com" || !nextUrl.pathname.includes("/me/accounts")) {
+        throw createHttpError("Meta Pages pagination response अमान्य है। फिर Connect करें।", 502);
+      }
+      nextUrl.searchParams.delete("access_token");
+      accountsUrl = nextUrl.toString();
+    }
 
-    const pages = (accountsRes.data || []).map(p => ({
+    const uniqueAccounts = [...new Map(accountRows.filter(p => p?.id).map(p => [p.id, p])).values()];
+    const pages = uniqueAccounts.map(p => ({
       pageId: p.id,
       pageName: p.name || p.id,
       pageAccessToken: p.access_token || userToken,
