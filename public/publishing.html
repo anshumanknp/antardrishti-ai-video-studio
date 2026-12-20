@@ -70,7 +70,7 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
     <div>
       <div class="eyebrow">Publishing operations</div>
       <h1>Publishing Centre</h1>
-      <p class="sub">Antardrishti से भेजी गई हर post का Buffer record, schedule और publishing status एक जगह देखें। Buffer से आई posts और Studio की submissions का मिलान यहाँ होगा।</p>
+      <p class="sub">Meta Direct और Buffer दोनों से publish हुई posts, schedules और statuses एक ही Publishing Centre में देखें।</p>
       <div class="sync-info" id="syncInfo">अभी Buffer sync नहीं हुआ है।</div>
     </div>
   </section>
@@ -80,8 +80,8 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
   <section class="panel" aria-labelledby="directHubTitle">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:10px">
       <div>
-        <h2 id="directHubTitle">Direct Publishing & Scheduled Queue (No Buffer Limit)</h2>
-        <p class="help" style="margin:5px 0 0">YouTube Shorts (Data API v3), Instagram Reels और Facebook Page Reels सीधे Antardrishti से publish और schedule करें।</p>
+        <h2 id="directHubTitle">Meta Direct Publishing · Instagram & Facebook</h2>
+        <p class="help" style="margin:5px 0 0">Instagram Reels और Facebook Page Reels Meta Direct से publish और schedule करें। YouTube publishing नीचे Buffer section से होगी।</p>
         <p class="help" id="directHubStatus" style="margin:6px 0 0">Direct connections जाँचे जा रहे हैं…</p>
       </div>
       <div class="toplinks">
@@ -101,14 +101,14 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
         <tbody id="directRecordsBody"><tr><td colspan="7" class="empty">Direct records load हो रहे हैं…</td></tr></tbody>
       </table>
     </div>
-    <div class="footer" id="directHubFooter">YouTube और Facebook schedules सीधे उनके platform cloud पर save होते हैं; future Instagram Reels यहाँ से auto-dispatch होती हैं।</div>
+    <div class="footer" id="directHubFooter">Meta Direct history: Instagram और Facebook posts. YouTube के लिए नीचे Buffer Publishing section इस्तेमाल करें।</div>
   </section>
 
   <section class="panel" aria-labelledby="autoRefillTitle">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
       <div>
-        <h2 id="autoRefillTitle">Auto-Refill</h2>
-        <p class="help" style="margin:5px 0 0">Approved videos से Facebook, Instagram और YouTube के खाली daily slots भरें। Buffer की पूरी schedule sync न हो तो refill रुक जाएगा।</p>
+        <h2 id="autoRefillTitle">Buffer Auto-Refill · YouTube Only</h2>
+        <p class="help" style="margin:5px 0 0">Approved videos में से केवल YouTube Buffer channel के खाली slots भरें। Instagram और Facebook इस Auto-Refill में शामिल नहीं हैं।</p>
         <p class="help" id="autoRefillStatus" aria-live="polite" style="margin:7px 0 0">Auto-Refill बंद है।</p>
       </div>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
@@ -119,11 +119,11 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
         <button class="btn primary" id="refillNowBtn" type="button">↻ Refill Now</button>
       </div>
     </div>
-    <p class="help" style="margin:10px 0 0">Auto-Refill दिन में एक बार अपने आप check करेगा। Refill Now दबाकर तुरंत check कर सकते हैं। Approved backlog में से Buffer के खाली slots भरे जाएंगे; Buffer limit full होने पर बाकी posts waiting रहेंगी। Existing Buffer posts edit या delete नहीं होंगी।</p>
+    <p class="help" style="margin:10px 0 0">Auto-Refill दिन में एक बार अपने आप check करेगा। Refill Now दबाकर तुरंत check कर सकते हैं। Approved backlog से केवल YouTube Buffer queue भरेगी। YouTube की daily limit या Buffer limit आने पर बाकी posts सुरक्षित रहेंगी। Existing Buffer posts edit या delete नहीं होंगी।</p>
     <p class="help" id="autoRefillEmailStatus" style="margin:7px 0 0">Email alerts configuration जाँची जा रही है…</p>
   </section>
 
-  <section class="cards" aria-label="आज की publishing स्थिति">
+  <section class="panel" aria-labelledby="bufferHubTitle">\n    <h2 id="bufferHubTitle">Buffer Publishing · YouTube</h2>\n    <p class="help">YouTube Shorts के लिए Buffer queue और schedule यहीं manage करें। Facebook और Instagram को ऊपर Meta Direct से publish करें।</p>\n    <p class="help">ऊपर का “Sync with Buffer” बटन YouTube Buffer posts और उनके status को refresh करता है।</p>\n  </section>\n\n  <section class="cards" aria-label="आज की publishing स्थिति">
     <article class="card"><div class="num" id="todayPostCount">—</div><div class="label">आज की Scheduled / Published posts</div></article>
     <article class="card"><div class="num" id="todayEmptySlots">—</div><div class="label">आज के खाली slots (प्रति channel 1 post)</div></article>
     <article class="card"><div class="num" id="todayAccountCount">—</div><div class="label">Connected accounts</div></article>
