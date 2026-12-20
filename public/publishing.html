@@ -85,8 +85,6 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
         <p class="help" id="directHubStatus" style="margin:6px 0 0">Direct connections जाँचे जा रहे हैं…</p>
       </div>
       <div class="toplinks">
-        <a class="btn" id="pubConnectYoutubeBtn" href="/api/youtube/connect">Connect YouTube</a>
-        <button class="btn" id="pubDisconnectYoutubeBtn" type="button" hidden>Disconnect YT</button>
         <a class="btn" id="pubConnectMetaBtn" href="/api/direct/meta/connect">Connect Meta (IG + FB)</a>
         <button class="btn" id="pubDisconnectMetaBtn" type="button" hidden>Disconnect Meta</button>
         <button class="btn" id="refreshDirectHubBtn" type="button">↻ Refresh Direct</button>
@@ -123,7 +121,12 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
     <p class="help" id="autoRefillEmailStatus" style="margin:7px 0 0">Email alerts configuration जाँची जा रही है…</p>
   </section>
 
-  <section class="panel" aria-labelledby="bufferHubTitle">\n    <h2 id="bufferHubTitle">Buffer Publishing · YouTube</h2>\n    <p class="help">YouTube Shorts के लिए Buffer queue और schedule यहीं manage करें। Facebook और Instagram को ऊपर Meta Direct से publish करें।</p>\n    <p class="help">ऊपर का “Sync with Buffer” बटन YouTube Buffer posts और उनके status को refresh करता है।</p>\n  </section>\n\n  <section class="cards" aria-label="आज की publishing स्थिति">
+  <section class="panel" aria-labelledby="bufferHubTitle">
+    <h2 id="bufferHubTitle">Buffer Publishing · YouTube</h2>\n    <p class="help">YouTube Shorts के लिए Buffer queue और schedule यहीं manage करें। Facebook और Instagram को ऊपर Meta Direct से publish करें।</p>
+    <p class="help">ऊपर का “Sync with Buffer” बटन YouTube Buffer posts और उनके status को refresh करता है।</p>
+  </section>
+
+  <section class="cards" aria-label="आज की publishing स्थिति">
     <article class="card"><div class="num" id="todayPostCount">—</div><div class="label">आज की Scheduled / Published posts</div></article>
     <article class="card"><div class="num" id="todayEmptySlots">—</div><div class="label">आज के खाली slots (प्रति channel 1 post)</div></article>
     <article class="card"><div class="num" id="todayAccountCount">—</div><div class="label">Connected accounts</div></article>
@@ -223,8 +226,8 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
 
       var yt=directData.youtube||{};
       var meta=directData.meta||{};
-      var ytConnect=document.getElementById("pubConnectYoutubeBtn");
-      var ytDisc=document.getElementById("pubDisconnectYoutubeBtn");
+      var ytConnect=null;
+      var ytDisc=null;
       var metaConnect=document.getElementById("pubConnectMetaBtn");
       var metaDisc=document.getElementById("pubDisconnectMetaBtn");
       if(ytConnect)ytConnect.textContent=yt.connected?"Reconnect YouTube":"Connect YouTube";
@@ -731,11 +734,6 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
     document.getElementById("recordsPanel").scrollIntoView({behavior:"smooth",block:"start"});
   });
   document.getElementById("refreshDirectHubBtn").addEventListener("click",loadDirectHub);
-  document.getElementById("pubDisconnectYoutubeBtn").addEventListener("click",async function(){
-    await fetch("/api/youtube/disconnect",{method:"POST"});
-    await loadDirectHub();
-    showNotice("YouTube Direct disconnect कर दिया गया।",false);
-  });
   document.getElementById("pubDisconnectMetaBtn").addEventListener("click",async function(){
     await fetch("/api/direct/meta/disconnect",{method:"POST"});
     await loadDirectHub();
