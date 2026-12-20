@@ -898,7 +898,7 @@
             <h2 id="directPublishTitle">Direct Publishing (No Buffer Limit)</h2>
             <span class="buffer-status-pill" id="directConnectionStatus">Checking…</span>
           </div>
-          <p class="buffer-help">Buffer की 10-post सीमा के बिना सीधे <strong>YouTube Shorts (100/day)</strong>, <strong>Instagram Reels (100/24h)</strong> और <strong>Facebook Reels (30/24h)</strong> पर publish या schedule करें।</p>
+          <p class="buffer-help">Meta Direct से केवल <strong>Instagram Reels</strong> और <strong>Facebook Reels</strong> publish या schedule करें।</p>
           <div class="buffer-actions" style="margin:10px 0">
             <a class="secondary-btn" id="connectYoutubeDirectBtn" href="/api/youtube/connect" style="display:inline-flex;align-items:center;text-decoration:none">Connect YouTube</a>
             <button class="secondary-btn" id="disconnectYoutubeDirectBtn" type="button" hidden>Disconnect YT</button>
@@ -938,7 +938,7 @@
             <h2 id="bufferPublishTitle">Buffer Publishing</h2>
             <span class="buffer-status-pill" id="bufferConnectionStatus">Not connected</span>
           </div>
-          <p class="buffer-help">Final video एक बार Cloudinary पर अपने-आप upload होगा। फिर एक ही click से चुने हुए Facebook, Instagram और YouTube channels पर उनकी अलग-अलग saved captions/title के साथ Buffer Queue में जाएगा। URL copy-paste नहीं करना होगा।</p>
+          <p class="buffer-help">Final video एक बार Cloudinary पर अपने-आप upload होगा। फिर केवल चुने हुए <strong>YouTube</strong> channel पर saved title और description के साथ Buffer Queue में जाएगा। Instagram और Facebook यहाँ उपलब्ध नहीं होंगे।</p>
           <div class="buffer-channel-selector">
             <label>BUFFER CHANNELS · SELECT THE CHANNELS TO QUEUE</label>
             <div class="buffer-channel-list" id="bufferChannelList" aria-live="polite">
@@ -2366,7 +2366,7 @@
           : !hasVideo
             ? "पहले Script Studio में final video बनाएं।"
             : !selectedChannels.length
-              ? "कम-से-कम एक Buffer channel चुनें। तीनों selected रहने पर तीनों पर एक साथ queue होगा।"
+              ? "कम-से-कम एक YouTube Buffer channel चुनें।"
               : "Final video और saved platform copy Approved हैं। एक click से selected channels पर queue करें।";
 
     const hostingNote = document.getElementById("bufferHostingNote");
@@ -2500,7 +2500,10 @@
 
       bufferChannels = (result.organizations || []).flatMap(org =>
         (org.channels || []).map(channel => ({ ...channel, organizationName: org.name }))
-      ).filter(channel => ["facebook", "instagram", "youtube"].includes(String(channel.service || "").toLowerCase()));
+      ).filter(channel =>
+        String(channel.service || "").toLowerCase() === "youtube" &&
+        !String(channel.name || "").toLowerCase().includes("something in bharat")
+      );
       cloudinaryConfig = result.mediaHosting || null;
 
       const defaultSelectedServices = new Set();
@@ -2514,12 +2517,12 @@
           '<input type="checkbox" name="bufferChannel" value="' + escapeHtml(channel.id) + '"' +
           (checked ? ' checked' : '') + '>' +
           '<span>' + escapeHtml(channelLabel) + orgLabel + '</span></label>';
-      }).join("") || '<p class="buffer-help">Connected Buffer account में supported Facebook, Instagram या YouTube channel नहीं मिला।</p>';
+      }).join("") || '<p class="buffer-help">Connected Buffer account में YouTube channel नहीं मिला।</p>';
 
       setBufferStatus(bufferChannels.length ? "Connected · " + bufferChannels.length + " channels" : "No supported channels", bufferChannels.length > 0);
       document.getElementById("bufferSetupNote").textContent = bufferChannels.length
-        ? "Buffer connected. हर platform का पहला channel default selected है; चाहें तो selection बदलें।"
-        : "Buffer connected, but no Facebook, Instagram or YouTube channel was found.";
+        ? "Buffer connected. केवल YouTube channel उपलब्ध है; Facebook और Instagram Meta Direct से publish होंगे।"
+        : "Buffer में YouTube channel नहीं मिला। Facebook और Instagram के लिए Meta Direct इस्तेमाल करें।";
       document.getElementById("bufferResult").textContent = "";
       refreshBufferPublishControls();
       refreshPresenterControls();
@@ -4483,7 +4486,11 @@
       if (metaBtn) metaBtn.textContent = data.meta?.connected ? "Reconnect Meta (IG+FB)" : "Connect Meta (IG + FB)";
       if (metaDisc) metaDisc.hidden = !data.meta?.connected;
 
-      const channels = Array.isArray(data.channels) ? data.channels : [];
+      const channels = (Array.isArray(data.channels) ? data.channels : []).filter(ch => {
+        const platform = String(ch.platform || "").toLowerCase();
+        const channelName = String(ch.name || "").toLowerCase();
+        return ["facebook", "instagram"].includes(platform) && !channelName.includes("something in bharat");
+      });
       if (pill) {
         pill.textContent = channels.length ? channels.length + " Direct Channel(s)" : "Not connected";
         pill.className = "buffer-status-pill" + (channels.length ? " ready" : "");
