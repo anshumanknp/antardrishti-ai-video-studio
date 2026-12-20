@@ -893,7 +893,14 @@
           </div>
         </section>
 
-        <section class="buffer-publish-panel" id="directPublishPanel" aria-labelledby="directPublishTitle" style="margin-bottom:16px;border-color:rgba(45,212,191,.35)">
+        <section class="buffer-publish-panel" id="combinedPublishingPanel" aria-labelledby="combinedPublishingTitle">
+          <div class="buffer-panel-head">
+            <h2 id="combinedPublishingTitle">Combined Publishing · Meta Direct + Buffer</h2>
+            <span class="buffer-status-pill ready">One Studio · Two publishing routes</span>
+          </div>
+          <p class="buffer-help">एक ही जगह से सभी channels चुनें। Facebook और Instagram Meta Direct से जाएंगे; YouTube Buffer से जाएगा। नीचे दोनों के अपने controls और status हैं।</p>
+          <div class="combined-publishing-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;align-items:start">
+<div class="buffer-publish-panel" id="directPublishPanel" aria-labelledby="directPublishTitle" style="margin:0;border-color:rgba(45,212,191,.35)">
           <div class="buffer-panel-head">
             <h2 id="directPublishTitle">Direct Publishing (No Buffer Limit)</h2>
             <span class="buffer-status-pill" id="directConnectionStatus">Checking…</span>
@@ -931,9 +938,9 @@
           </div>
           <div class="buffer-help" id="directPublishHistory" style="margin-top:10px">अभी कोई Direct publish record नहीं है।</div>
           <p class="buffer-result" id="directPublishResult" role="status"></p>
-        </section>
+        </div>
 
-        <section class="buffer-publish-panel" aria-labelledby="bufferPublishTitle">
+        <div class="buffer-publish-panel" aria-labelledby="bufferPublishTitle" style="margin:0">
           <div class="buffer-panel-head">
             <h2 id="bufferPublishTitle">Buffer Publishing</h2>
             <span class="buffer-status-pill" id="bufferConnectionStatus">Not connected</span>
@@ -960,9 +967,9 @@
           <p class="buffer-help" id="bufferApprovalNote">Final video और platform copy review करके job को Approved करें। उसके बाद एक click में queue करें।</p>
           <div class="buffer-help" id="bufferQueueHistory" aria-live="polite">इस video के लिए अभी Buffer Queue history नहीं है।</div>
           <p class="buffer-result" id="bufferResult" role="status"></p>
-        </section>
-
-        <p class="privacy-note">Free-tier AI requests are sent to Google. Do not include client names, private therapy notes or other sensitive personal information. Generated scripts need your review before publication.</p>
+        </div>
+          </div>
+        </section>acy-note">Free-tier AI requests are sent to Google. Do not include client names, private therapy notes or other sensitive personal information. Generated scripts need your review before publication.</p>
         </section>
       </div>
     </dialog>
