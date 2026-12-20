@@ -3,6 +3,8 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createEncryptedTokenStore, createHttpError } from "./encrypted-token-store.js";
 
 const DEFAULT_API_VERSION = "v27.0";
+// Pages that may be directly accessible even when Meta omits them from /me/accounts.
+const FALLBACK_PAGE_IDS = ["683867671769154"];
 const META_DIRECT_SCOPES = [
   "pages_show_list",
   "pages_read_engagement",
@@ -168,6 +170,29 @@ export function createMetaDirectService({
       igUserId: p.instagram_business_account?.id || null,
       igUsername: p.instagram_business_account?.username || p.instagram_business_account?.name || null
     }));
+
+    // Meta can omit a Page from /me/accounts while still allowing the user token
+    // to read that Page directly. Resolve its Page token and linked Instagram
+    // account by ID so publishing does not depend on the incomplete listing.
+    for (const pageId of FALLBACK_PAGE_IDS) {
+      if (pages.some(p => p.pageId === pageId)) continue;
+      try {
+        const directPage = await graph(pageId, {
+          fields: "id,name,access_token,instagram_business_account{id,username,name}"
+        }, "GET", userToken);
+        if (!directPage?.id) continue;
+        pages.push({
+          pageId: directPage.id,
+          pageName: directPage.name || directPage.id,
+          pageAccessToken: directPage.access_token || userToken,
+          igUserId: directPage.instagram_business_account?.id || null,
+          igUsername: directPage.instagram_business_account?.username ||
+            directPage.instagram_business_account?.name || null
+        });
+      } catch {
+        // Keep the normal /me/accounts results if a fallback Page is unavailable.
+      }
+    }
 
     store.write(
       { userToken, pages, expiresAt },
