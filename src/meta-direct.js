@@ -185,6 +185,58 @@ export function createMetaDirectService({
     return status();
   }
 
+  async function inspectAccess() {
+    const payload = requireStorePayload();
+    const user = await graph("me", { fields: "id,name" }, "GET", payload.userToken);
+    const rows = [];
+    let nextUrl = "me/accounts";
+    let paginationComplete = true;
+    const errors = [];
+    for (let pageIndex = 0; pageIndex < 20 && nextUrl; pageIndex++) {
+      let response;
+      try {
+        response = await graph(nextUrl, nextUrl === "me/accounts" ? {
+          fields: "id,name,instagram_business_account{id,username,name}",
+          limit: 100
+        } : {}, "GET", payload.userToken);
+      } catch (error) {
+        errors.push(String(error.message || "Pages lookup failed").slice(0, 300));
+        paginationComplete = false;
+        break;
+      }
+      rows.push(...(Array.isArray(response.data) ? response.data : []));
+      const next = response.paging?.next;
+      if (!next) {
+        nextUrl = null;
+      } else {
+        const parsed = new URL(next);
+        if (parsed.hostname !== "graph.facebook.com" || !parsed.pathname.includes("/me/accounts")) {
+          errors.push("Meta returned an unexpected pagination URL.");
+          paginationComplete = false;
+          break;
+        }
+        parsed.searchParams.delete("access_token");
+        nextUrl = parsed.toString();
+      }
+      if (pageIndex === 19 && nextUrl) paginationComplete = false;
+    }
+    const pages = [...new Map(rows.filter(p => p?.id).map(p => [p.id, p])).values()]
+      .map(p => ({
+        pageId: p.id,
+        pageName: p.name || p.id,
+        instagramConnected: Boolean(p.instagram_business_account?.id),
+        instagramUsername: p.instagram_business_account?.username || p.instagram_business_account?.name || null
+      }));
+    return {
+      user: { id: user.id || null, name: user.name || null },
+      pageCount: pages.length,
+      pages,
+      expectedPageFound: pages.some(p => p.pageId === "683867671769154"),
+      paginationComplete,
+      errors
+    };
+  }
+
   function requireStorePayload() {
     const decrypted = store.readDecrypted();
     if (!decrypted?.payload?.userToken) {
@@ -393,6 +445,7 @@ export function createMetaDirectService({
     createAuthorizationUrl,
     completeAuthorization,
     listChannels,
+    inspectAccess,
     publishInstagramReel,
     publishFacebookReel,
     fetchReelsInsights,
