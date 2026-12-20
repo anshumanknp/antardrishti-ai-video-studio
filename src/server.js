@@ -1482,6 +1482,11 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
       .flatMap(organization => organization.channels)
       .find(item => item.id === channelId);
     if (!channel) return res.status(400).json({ error: "Selected Buffer channel आपके connected account में नहीं मिला।" });
+    if (String(channel.service || "").toLowerCase() !== "youtube") {
+      return res.status(409).json({
+        error: "इस Studio में Buffer केवल YouTube के लिए है। Instagram और Facebook को Meta Direct से publish करें।"
+      });
+    }
 
     // Single-channel Queue follows the same one-post-per-channel-per-local-day rule as Queue All.
     const organization = bufferData.organizations.find(item =>
@@ -1707,8 +1712,8 @@ app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
         const error = "यह Buffer channel connected account में नहीं मिला।";
         failures.push({ channelId, error });
         Object.assign(attempt || {}, { attemptStatus: "failed", error });
-      } else if (!["facebook", "instagram", "youtube"].includes(String(channel.service || "").toLowerCase())) {
-        const error = "यह platform इस publishing workflow में supported नहीं है।";
+      } else if (String(channel.service || "").toLowerCase() !== "youtube") {
+        const error = "Buffer केवल YouTube के लिए enabled है। Instagram और Facebook को Meta Direct से publish करें.";
         failures.push({ channelId, error });
         Object.assign(attempt || {}, {
           channelName: channel.name,
@@ -3845,7 +3850,7 @@ async function runBufferAutoRefill({ force = false } = {}) {
     const channels = bufferData.organizations.flatMap(organization =>
       (organization.channels || []).map(channel => ({ ...channel, organizationId: organization.id }))
     ).filter(channel =>
-      ["facebook", "instagram", "youtube"].includes(String(channel.service || "").toLowerCase()) &&
+      String(channel.service || "").toLowerCase() === "youtube" &&
       !channel.isDisconnected && !channel.isQueuePaused
     );
     const organizations = new Map(bufferData.organizations.map(item => [item.id, item]));
