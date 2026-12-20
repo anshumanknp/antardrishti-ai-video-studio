@@ -2502,7 +2502,8 @@
         (org.channels || []).map(channel => ({ ...channel, organizationName: org.name }))
       ).filter(channel =>
         String(channel.service || "").toLowerCase() === "youtube" &&
-        !String(channel.name || "").toLowerCase().includes("something in bharat")
+        !String(channel.name || "").toLowerCase().includes("something in bharat") &&
+        !String(channel.organizationName || "").toLowerCase().includes("something in bharat")
       );
       cloudinaryConfig = result.mediaHosting || null;
 
@@ -4488,8 +4489,10 @@
 
       const channels = (Array.isArray(data.channels) ? data.channels : []).filter(ch => {
         const platform = String(ch.platform || "").toLowerCase();
-        const channelName = String(ch.name || "").toLowerCase();
-        return ["facebook", "instagram"].includes(platform) && !channelName.includes("something in bharat");
+        const channelName = String(ch.name || "").trim().toLowerCase();
+        // This Studio is currently dedicated to Antar Drishti only.
+        return (platform === "facebook" && channelName === "antar drishti") ||
+          (platform === "instagram" && channelName === "@psiantardrashti");
       });
       if (pill) {
         pill.textContent = channels.length ? channels.length + " Direct Channel(s)" : "Not connected";
@@ -4505,7 +4508,7 @@
               '<input type="checkbox" name="directChannel" value="' + escapeHtml(ch.id) + '" data-platform="' + escapeHtml(ch.platform) + '" data-target="' + escapeHtml(ch.targetId) + '" data-name="' + escapeHtml(ch.name) + '" checked>' +
               '<span>' + escapeHtml(String(ch.platform || "").toUpperCase() + " · " + ch.name) + '</span></label>'
             ).join("")
-          : '<p class="buffer-help">ऊपर Connect YouTube या Connect Meta (IG + FB) से अपना चैनल जोड़ें।</p>';
+          : '<p class="buffer-help">Meta Direct में अभी केवल Antar Drishti Facebook और @psiantardrashti Instagram उपलब्ध हैं।</p>';
       }
       refreshDirectPublishControls();
     } catch (error) {
