@@ -2398,6 +2398,7 @@
               ? "कम-से-कम एक YouTube Buffer channel चुनें।"
               : "Final video और saved platform copy Approved हैं। एक click से selected channels पर queue करें।";
 
+    if (typeof refreshUnifiedPublishControls === "function") refreshUnifiedPublishControls();
     const hostingNote = document.getElementById("bufferHostingNote");
     if (activeJob?.bufferVideoUrl && !currentVideoNeedsUpload) {
       hostingNote.textContent = "इस job का hosted video पहले से तैयार है। दोबारा upload नहीं होगा।";
@@ -4549,6 +4550,7 @@
     const checked = document.querySelectorAll('input[name="directChannel"]:checked').length;
     const approved = ["approved", "exported", "partially_published", "published"].includes(activeJob?.status);
     btn.disabled = !activeJobId || !checked || !approved || !activeJob?.renderedVideoFile;
+    if (typeof refreshUnifiedPublishControls === "function") refreshUnifiedPublishControls();
   }
 
   async function refreshDirectChannels() {
