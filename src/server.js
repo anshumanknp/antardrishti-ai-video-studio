@@ -1620,6 +1620,7 @@ app.delete("/api/jobs/:id/buffer/media", (req, res) => {
 });
 
 app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
+  return res.status(410).json({ error: "Buffer is read-only. New scheduling is disabled; use YouTube / Meta Direct publishing." });
   let { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });
   if (!BUFFER_API_KEY) {
