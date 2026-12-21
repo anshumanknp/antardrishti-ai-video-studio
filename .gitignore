@@ -5,3 +5,7 @@ outputs/*
 !outputs/.gitkeep
 *.log
 .DS_Store
+
+data/
+
+data/
