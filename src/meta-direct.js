@@ -429,6 +429,67 @@ export function createMetaDirectService({
     };
   }
 
+  async function fetchPublishingStatus() {
+    const payload = requireStorePayload();
+    const result = { checkedAt: new Date(now()).toISOString(), pages: [], scheduled: [], recentPublished: [], warnings: [] };
+    for (const page of payload.pages || []) {
+      const token = page.pageAccessToken || payload.userToken;
+      const pageResult = { pageId: page.pageId, pageName: page.pageName, facebookScheduledChecked: false, instagramChecked: false, facebookRecentChecked: false };
+      try {
+        const scheduled = await graph(page.pageId + "/scheduled_posts", {
+          fields: "id,message,scheduled_publish_time,created_time,permalink_url",
+          limit: 100
+        }, "GET", token);
+        pageResult.facebookScheduledChecked = true;
+        for (const item of scheduled.data || []) result.scheduled.push({
+          id: "fb:" + item.id, platform: "facebook", channel: page.pageName,
+          title: String(item.message || "Facebook scheduled post").slice(0, 160),
+          scheduledAt: item.scheduled_publish_time ? new Date(Number(item.scheduled_publish_time) * 1000).toISOString() : null,
+          externalLink: item.permalink_url || null, status: "scheduled", source: "meta_api"
+        });
+      } catch (error) {
+        result.warnings.push("Facebook scheduled posts (" + page.pageName + "): " + String(error.message || error).slice(0, 220));
+      }
+      if (page.igUserId) {
+        try {
+          const media = await graph(page.igUserId + "/media", {
+            fields: "id,caption,media_product_type,timestamp,permalink",
+            limit: 50
+          }, "GET", token);
+          pageResult.instagramChecked = true;
+          for (const item of media.data || []) {
+            if (String(item.media_product_type || "").toUpperCase() !== "REELS") continue;
+            result.recentPublished.push({
+              id: "ig:" + item.id, platform: "instagram", channel: "@" + (page.igUsername || page.igUserId),
+              title: String(item.caption || "Instagram Reel").split("\n")[0].slice(0, 160),
+              publishedAt: item.timestamp || null, externalLink: item.permalink || null,
+              status: "published", source: "meta_api"
+            });
+          }
+        } catch (error) {
+          result.warnings.push("Instagram Reels (" + (page.igUsername || page.igUserId) + "): " + String(error.message || error).slice(0, 220));
+        }
+      }
+      try {
+        const reels = await graph(page.pageId + "/video_reels", {
+          fields: "id,description,created_time,permalink_url",
+          limit: 50
+        }, "GET", token);
+        pageResult.facebookRecentChecked = true;
+        for (const item of reels.data || []) result.recentPublished.push({
+          id: "fb:" + item.id, platform: "facebook", channel: page.pageName,
+          title: String(item.description || "Facebook Reel").split("\n")[0].slice(0, 160),
+          publishedAt: item.created_time || null, externalLink: item.permalink_url || null,
+          status: "published", source: "meta_api"
+        });
+      } catch (error) {
+        result.warnings.push("Facebook Reels (" + page.pageName + "): " + String(error.message || error).slice(0, 220));
+      }
+      result.pages.push(pageResult);
+    }
+    return result;
+  }
+
   async function fetchReelsInsights() {
     const payload = requireStorePayload();
     const entries = [];
@@ -523,6 +584,7 @@ export function createMetaDirectService({
     publishInstagramReel,
     publishFacebookReel,
     fetchReelsInsights,
+    fetchPublishingStatus,
     disconnect
   };
 }
