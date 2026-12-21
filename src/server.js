@@ -2072,11 +2072,18 @@ app.get("/api/youtube/publishing/status", async (_req,res)=>{
     const videos=await youtubeAnalytics.listChannelVideos();
     const jobs=readJobs();
     const normalized=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+    let changed=false;
     const matched=jobs.map(job=>{
       const title=job.platformCopy?.youtubeTitle||job.topic;
       const match=videos.find(video=>normalized(video.title)===normalized(title));
-      return {jobId:job.id,title, status:match?(match.publishAt?"Scheduled":match.privacyStatus==="public"?"Published":"Scheduled"):(job.youtubePublishing?.status||"Awaiting Schedule"),videoId:match?.id||job.youtubePublishing?.videoId||null,publishAt:match?.publishAt||job.youtubePublishing?.publishAt||null};
+      if(match){
+        const nextStatus=match.privacyStatus==="public"||match.privacyStatus==="unlisted"?"Published":match.publishAt?"Scheduled":"Awaiting Schedule";
+        job.youtubePublishing={...(job.youtubePublishing||{}),status:nextStatus,videoId:match.id,publishAt:match.publishAt||null,url:"https://www.youtube.com/watch?v="+match.id,checkedAt:new Date().toISOString()};
+        changed=true;
+      }
+      return {jobId:job.id,title,status:match?job.youtubePublishing.status:(job.youtubePublishing?.status||"Awaiting Schedule"),videoId:match?.id||job.youtubePublishing?.videoId||null,publishAt:match?.publishAt||job.youtubePublishing?.publishAt||null};
     });
+    if(changed)writeJobs(jobs);
     res.json({connected:true,channelVideoCount:videos.length,items:matched});
   }catch(error){res.status(error.status||502).json({error:error.message||"YouTube status नहीं मिल पाया।"})}
 });
