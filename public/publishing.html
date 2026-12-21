@@ -231,13 +231,19 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
       var ytDisc=document.getElementById("pubDisconnectYoutubeBtn");
       var metaConnect=document.getElementById("pubConnectMetaBtn");
       var metaDisc=document.getElementById("pubDisconnectMetaBtn");
-      if(ytConnect)ytConnect.textContent=yt.connected?"Reconnect YouTube":"Connect YouTube";
+      if(ytConnect)ytConnect.textContent=yt.connected?"YouTube Connected · Reconnect":"Connect YouTube";
       if(ytDisc)ytDisc.hidden=!yt.connected;
-      if(metaConnect)metaConnect.textContent=meta.connected?"Reconnect Meta (IG+FB)":"Connect Meta (IG + FB)";
+      if(metaConnect)metaConnect.textContent=meta.connected?"Meta Connected · Reconnect":"Connect Meta (IG + FB)";
       if(metaDisc)metaDisc.hidden=!meta.connected;
 
-      var channels=Array.isArray(directData.channels)?directData.channels:[];
-      directHubStatus.textContent="Connected Direct Channels: "+channels.length+" · "+[yt.message,meta.message].filter(Boolean).join(" · ");
+      var channels=(Array.isArray(directData.channels)?directData.channels:[]).filter(function(channel){
+        var platform=String(channel.platform||"").toLowerCase();
+        var name=String(channel.name||"").trim().toLowerCase();
+        return (platform==="youtube" && name==="antardrishti - anshuman shukla") ||
+          (platform==="facebook" && name==="antar drishti") ||
+          (platform==="instagram" && name==="@psiantardrashti");
+      });
+      directHubStatus.textContent="YouTube: "+(yt.connected?"Connected":"Not connected")+" · Meta: "+(meta.connected?"Connected":"Not connected")+" · "+channels.length+" approved channel(s).";
 
       var rows=[];
       var queue=Array.isArray(directData.scheduledQueue)?directData.scheduledQueue:[];
@@ -296,81 +302,9 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
   }
 
   async function loadAutoRefillSettings(){
-    try{
-      var response=await fetch("/api/buffer/auto-refill",{cache:"no-store"});
-      var settings=await response.json();
-      if(!response.ok)throw new Error(settings.error||"Auto-Refill settings load नहीं हुईं।");
-      if(autoRefillToggle)autoRefillToggle.checked=false;
-      if(autoRefillStatus)autoRefillStatus.textContent="Buffer read-only · नए posts schedule नहीं होंगे।";
-      autoRefillEmailStatus.textContent=settings.emailConfigured
-        ?"Email alerts configured: anshumanknp@gmail.com"+(settings.lastEmailAt?" · Last email: "+new Date(settings.lastEmailAt).toLocaleString():"")
-        :"Email alerts pending setup: .env में RESEND_API_KEY और EMAIL_FROM configure करें।";
-      if(settings.lastEmailError)autoRefillEmailStatus.textContent+=" · Email issue: "+settings.lastEmailError;
-    }catch(error){
-      autoRefillToggle.checked=false;
-      autoRefillToggle.disabled=true;
-      autoRefillStatus.textContent=error.message||"Auto-Refill settings unavailable.";
-    }
+    if(autoRefillStatus)autoRefillStatus.textContent="Buffer read-only · Auto-Refill disabled.";
+    if(autoRefillEmailStatus)autoRefillEmailStatus.textContent="Buffer केवल पुराने scheduled posts track करेगा।";
   }
-
-  async function runAutoRefillNow(){
-    if(!autoRefillToggle.checked){
-      showNotice("पहले Enable Auto-Refill ON करें।",true);
-      return;
-    }
-    refillNowBtn.disabled=true;
-    refillNowBtn.textContent="Checking…";
-    try{
-      var response=await fetch("/api/buffer/auto-refill/run",{
-        method:"POST",headers:{"Content-Type":"application/json"},body:"{}",
-        signal:AbortSignal.timeout(180000)
-      });
-      var result=await response.json().catch(function(){return {};});
-      if(!response.ok)throw new Error(result.error||result.lastRunMessage||"Auto-Refill failed.");
-      var diagnosticLines=(result.channels||[]).map(function(item){
-        var d=item.diagnostics||{};
-        var rejected=d.rejected||{};
-        return item.channel+": eligible "+(d.eligible||0)+"/"+(d.totalVideos||0)+
-          " · queued "+(item.queued||0)+
-          " · local render "+(d.localRenderReady||0)+
-          " · hosted URL "+(d.hostedUrlReady||0)+
-          " · missing render "+(rejected.missingVideo||0)+
-          " · missing caption "+(rejected.missingCaption||0)+
-          " · already queued "+(rejected.alreadyQueued||0)+
-          " · status blocked "+(rejected.status||0)+
-          " · Cloudinary "+(d.cloudinaryConfigured?"ready":"not configured")+
-          " · statuses "+Object.keys(d.statusBreakdown||{}).map(function(k){return k+":"+d.statusBreakdown[k];}).join(", ");
-      });
-      showNotice((result.lastRunMessage||"Auto-Refill check complete.")+
-        (diagnosticLines.length?"\n"+diagnosticLines.join("\n"):""),result.ok===false);
-      await loadAutoRefillSettings();
-      await sync();
-      if(diagnosticLines.length)showNotice((result.lastRunMessage||"Auto-Refill check complete.")+
-        "\n"+diagnosticLines.join("\n"),result.ok===false);
-    }catch(error){
-      showNotice(error.message||"Auto-Refill could not run.",true);
-    }finally{
-      refillNowBtn.disabled=false;
-      refillNowBtn.textContent="↻ Refill Now";
-    }
-  }
-  autoRefillToggle.addEventListener("change",async function(){
-    var requested=autoRefillToggle.checked;
-    autoRefillToggle.disabled=true;
-    try{
-      var response=await fetch("/api/buffer/auto-refill",{
-        method:"PUT",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({enabled:requested})
-      });
-      var result=await response.json().catch(function(){return {};});
-      if(!response.ok)throw new Error(result.error||"Auto-Refill setting save नहीं हुई।");
-      autoRefillStatus.textContent=(result.enabled?"ON":"OFF")+" · "+(result.lastRunMessage||"Settings saved.");
-      showNotice(result.lastRunMessage||(result.enabled?"Auto-Refill चालू है।":"Auto-Refill बंद है। Existing Buffer posts unchanged हैं।"),result.ok===false);
-    }catch(error){
-      autoRefillToggle.checked=!requested;
-      showNotice(error.message||"Auto-Refill setting save नहीं हुई।",true);
-    }finally{autoRefillToggle.disabled=false;}
-  });
 
   function escapeHtml(value){
     return String(value==null?"":value).replace(/[&<>"']/g,function(char){
@@ -760,6 +694,20 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
       status.textContent=error.message||"Meta status check failed.";
       showNotice(status.textContent,true);
     }finally{btn.disabled=false;btn.textContent="Check Meta Posts";}
+  });
+  document.getElementById("pubDisconnectYoutubeBtn").addEventListener("click",async function(){
+    var button=this;
+    if(!window.confirm("क्या YouTube Direct connection disconnect करना है?"))return;
+    button.disabled=true;
+    try{
+      var response=await fetch("/api/youtube/disconnect",{method:"POST"});
+      var result=await response.json().catch(function(){return {};});
+      if(!response.ok)throw new Error(result.error||"YouTube disconnect failed.");
+      await loadDirectHub();
+      showNotice("YouTube Direct disconnect कर दिया गया।",false);
+    }catch(error){
+      showNotice(error.message||"YouTube disconnect failed.",true);
+    }finally{button.disabled=false;}
   });
   document.getElementById("pubDisconnectMetaBtn").addEventListener("click",async function(){
     await fetch("/api/direct/meta/disconnect",{method:"POST"});
