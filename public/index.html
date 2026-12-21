@@ -3194,43 +3194,7 @@
     if (document.visibilityState === "visible") refreshDashboardJobs();
   });
 
-  async function loadPerformance() {
-    const note = document.getElementById("performanceMessage");
-    const button = document.getElementById("refreshPerformanceBtn");
-    button.disabled = true;
-    note.textContent = "Buffer से published posts और metrics sync हो रहे हैं…";
-    try {
-      const response = await fetch("/api/reel-performance/sync", { method: "POST" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Buffer performance sync नहीं हो पाया।");
-      const summary = data.summary || {};
-      const totals = summary.totals || {};
-      const metric = key => totals[key] === null || totals[key] === undefined ? "—" : Number(totals[key]).toLocaleString("en-IN");
-      document.getElementById("performanceSummary").innerHTML = `
-        <div class="stats" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:0">
-          <article class="stat-card"><div class="stat-top">Tracked published posts</div><div class="stat-value">${summary.reelCount || 0}</div><div class="stat-foot">Studio से Buffer पर भेजे गए</div></article>
-          <article class="stat-card"><div class="stat-top">Total views</div><div class="stat-value">${metric("views")}</div><div class="stat-foot">Buffer reported views / impressions</div></article>
-          <article class="stat-card"><div class="stat-top">Total reach</div><div class="stat-value">${metric("reach")}</div><div class="stat-foot">Unique accounts reached</div></article>
-          <article class="stat-card"><div class="stat-top">Shares · Saves</div><div class="stat-value">${metric("shares")} · ${metric("saves")}</div><div class="stat-foot">Available network metrics</div></article>
-        </div>`;
-      document.getElementById("performanceRecommendations").innerHTML =
-        '<div class="panel" style="padding:14px"><strong style="font-size:12px;color:var(--gold)">Data status</strong><p style="margin:8px 0 0;color:#c6d2e0;font-size:11px;line-height:1.7">Buffer से views, reach, reactions, saves, shares और comments उपलब्ध होने पर दिखेंगे। 3-second views, average watch time, hold rate और WhatsApp enquiries Buffer API से इस sync में उपलब्ध नहीं हैं।</p><p style="margin:6px 0 0;color:#91a2b7;font-size:10px">Last sync: ' + escapeHtml(data.syncedAt ? new Date(data.syncedAt).toLocaleString("en-IN") : "—") + ' · Metrics updated: ' + escapeHtml(summary.metricsUpdatedAt ? new Date(summary.metricsUpdatedAt).toLocaleString("en-IN") : "Buffer ने अभी metrics process नहीं किए") + '</p></div>';
-      document.getElementById("performanceRows").innerHTML = (data.entries || []).map(item =>
-        '<tr><td>' + escapeHtml(item.title) + '</td><td>' + escapeHtml(item.platform || "—") +
-        '</td><td>' + escapeHtml(item.postedAt ? new Date(item.postedAt).toLocaleDateString("en-IN") : "—") +
-        '</td><td>' + (item.views ?? "—") + '</td><td>' + (item.reach ?? "—") +
-        '</td><td>' + (item.reactions ?? "—") + '</td><td>' + (item.saves ?? "—") +
-        '</td><td>' + (item.shares ?? "—") + '</td><td>' + (item.comments ?? "—") + '</td></tr>'
-      ).join("") || '<tr><td colspan="9">अभी Studio से कोई post Buffer पर publish नहीं हुई है, या Buffer ने metrics process नहीं किए हैं।</td></tr>';
-      note.textContent = (data.entries || []).length + " published post(s) sync हुईं।";
-    } catch (error) {
-      note.textContent = error.message || "Performance sync failed.";
-    } finally {
-      button.disabled = false;
-    }
-  }
 
-  document.getElementById("refreshPerformanceBtn")?.addEventListener("click", loadPerformance);
 
 </script>
 </body>
