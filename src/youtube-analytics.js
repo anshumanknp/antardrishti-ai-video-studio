@@ -36,10 +36,17 @@ export function createYouTubeAnalyticsService({dataDir, fetchImpl=fetch, now=()=
   async function sync(){const token=await accessToken();const end=new Date(now()-86400000).toISOString().slice(0,10),start=new Date(now()-365*86400000).toISOString().slice(0,10);
     const q=new URL(API);for(const [k,v] of Object.entries({ids:"channel==MINE",startDate:start,endDate:end,metrics:"views,likes,comments,shares,estimatedMinutesWatched,averageViewDuration",dimensions:"video",sort:"-views",maxResults:"200"}))q.searchParams.set(k,v);
     const report=await get(q,token);const headers=report.columnHeaders||[];const ix=Object.fromEntries(headers.map((h,i)=>[h.name,i]));
-    const rows=report.rows||[];const ids=rows.map(row=>row[ix.video]).filter(Boolean);
-    const videos=new Map();for(let i=0;i<ids.length;i+=50){const u=new URL(YT_API+"/videos");u.searchParams.set("part","snippet");u.searchParams.set("id",ids.slice(i,i+50).join(","));const data=await get(u,token);for(const v of data.items||[])videos.set(v.id,v)}
-    const entries=rows.map(row=>{const id=row[ix.video],v=videos.get(id),n=k=>ix[k]===undefined?null:Number(row[ix[k]]);return {id:"youtube:"+id,videoId:id,title:v?.snippet?.title||"YouTube video",platform:"youtube",postedAt:v?.snippet?.publishedAt||null,externalLink:"https://www.youtube.com/watch?v="+id,views:n("views"),reach:null,reactions:n("likes"),comments:n("comments"),shares:n("shares"),estimatedMinutesWatched:n("estimatedMinutesWatched"),averageViewDuration:n("averageViewDuration"),metricsUpdatedAt:new Date(now()).toISOString(),source:"youtube-analytics"}}).sort((a,b)=>(b.views||0)-(a.views||0));
-    return {entries,syncedAt:new Date(now()).toISOString(),source:"youtube-analytics",platform:"youtube",summary:{reelCount:entries.length,totals:entries.reduce((s,x)=>{for(const k of ["views","reactions","comments","shares"])s[k]=(s[k]||0)+(x[k]||0);return s},{})}};
+    const rows=report.rows||[];const analyticsEntries=new Map(rows.map(row=>{const id=row[ix.video],n=k=>ix[k]===undefined?null:Number(row[ix[k]]);return [id,{views:n("views"),reactions:n("likes"),comments:n("comments"),shares:n("shares"),estimatedMinutesWatched:n("estimatedMinutesWatched"),averageViewDuration:n("averageViewDuration")}]}).filter(([id])=>id));
+    // YouTube Analytics can lag behind recent uploads. Use the Data API's current
+    // public counters for recent videos, including today's uploads, and retain
+    // Analytics API watch-time fields whenever they are available.
+    const recent=await listChannelVideos();
+    const recentCutoff=Date.parse(start+"T00:00:00.000Z");
+    const entries=recent.filter(v=>v.publishedAt&&Date.parse(v.publishedAt)>=recentCutoff).map(v=>{
+      const a=analyticsEntries.get(v.id)||{};
+      return {id:"youtube:"+v.id,videoId:v.id,title:v.title||"YouTube video",platform:"youtube",postedAt:v.publishedAt,externalLink:"https://www.youtube.com/watch?v="+v.id,views:v.views??a.views??0,reach:null,reactions:v.likes??a.reactions??0,comments:v.comments??a.comments??0,shares:a.shares??null,estimatedMinutesWatched:a.estimatedMinutesWatched??null,averageViewDuration:a.averageViewDuration??null,metricsUpdatedAt:new Date(now()).toISOString(),source:"youtube-data-api"+(analyticsEntries.has(v.id)?" + youtube-analytics":"")};
+    }).sort((a,b)=>Date.parse(b.postedAt||0)-Date.parse(a.postedAt||0));
+    return {entries,syncedAt:new Date(now()).toISOString(),source:"youtube-data-api+youtube-analytics",platform:"youtube",summary:{reelCount:entries.length,totals:entries.reduce((s,x)=>{for(const k of ["views","reactions","comments","shares"])s[k]=(s[k]||0)+(x[k]||0);return s},{})}};
   }
   async function listChannelVideos(){
     const token=await accessToken();
@@ -52,8 +59,8 @@ export function createYouTubeAnalyticsService({dataDir, fetchImpl=fetch, now=()=
       const data=await get(u,token);items.push(...(data.items||[]));pageToken=data.nextPageToken||"";if(!pageToken)break;
     }
     const ids=items.map(x=>x.contentDetails?.videoId).filter(Boolean),videos=[];
-    for(let i=0;i<ids.length;i+=50){const u=new URL(YT_API+"/videos");u.searchParams.set("part","snippet,status");u.searchParams.set("id",ids.slice(i,i+50).join(","));const data=await get(u,token);videos.push(...(data.items||[]))}
-    return videos.map(v=>({id:v.id,title:v.snippet?.title||"",publishedAt:v.snippet?.publishedAt||null,privacyStatus:v.status?.privacyStatus||"",publishAt:v.status?.publishAt||null,uploadStatus:v.status?.uploadStatus||""}));
+    for(let i=0;i<ids.length;i+=50){const u=new URL(YT_API+"/videos");u.searchParams.set("part","snippet,status,statistics");u.searchParams.set("id",ids.slice(i,i+50).join(","));const data=await get(u,token);videos.push(...(data.items||[]))}
+    return videos.map(v=>({id:v.id,title:v.snippet?.title||"",publishedAt:v.snippet?.publishedAt||null,privacyStatus:v.status?.privacyStatus||"",publishAt:v.status?.publishAt||null,uploadStatus:v.status?.uploadStatus||"",views:Number(v.statistics?.viewCount||0),likes:Number(v.statistics?.likeCount||0),comments:Number(v.statistics?.commentCount||0)}));
   }
   async function uploadAndSchedule({filePath,title,description="",tags=[],publishAt}){
     const token=await accessToken();
