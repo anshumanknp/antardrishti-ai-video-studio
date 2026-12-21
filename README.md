@@ -351,3 +351,28 @@ The Meta Ads page is available at `http://localhost:3460/meta-ads.html`. The int
 5. Open `http://localhost:3460/meta-ads.html`, choose Connect Meta, and approve `ads_read` and `ads_management`.
 
 The initial integration reads ad accounts, account-level insights and campaigns. It supports manually syncing reports and pausing/activating a campaign after an in-app confirmation. It does not create campaigns, change budgets, or run background Meta sync jobs. The Meta app must remain in Development Mode with the authorizing Facebook user assigned an app role for private testing; public use requires the relevant Meta access review. Keep the app secret and encryption key only in the local `.env` file.
+
+
+## Direct organic social analytics
+
+Open `http://localhost:3460/analytics.html`. Connect YouTube and Meta once, then use the separate manual Sync buttons. The Analytics page does not run scheduled or background analytics sync.
+
+For YouTube, enable **YouTube Analytics API** and **YouTube Data API v3** in the Google Cloud project. Create/use an OAuth 2.0 Web Client and add this exact Authorized redirect URI:
+
+```
+http://localhost:3460/api/youtube/callback
+```
+
+Add the client values to the local `.env` file as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Set `GOOGLE_REDIRECT_URI` to the same URL. The app requests `youtube.readonly` and `yt-analytics.readonly`; Google consent is required. If the existing OAuth consent grant does not include these scopes, reconnect and approve them.
+
+For Instagram and Facebook organic insights, add this exact Valid OAuth Redirect URI to the Meta app:
+
+```
+http://localhost:3460/api/meta-organic/callback
+```
+
+Set `META_ORGANIC_REDIRECT_URI` to the same URL. The app requests `pages_show_list`, `pages_read_engagement`, `read_insights`, `instagram_basic` and `instagram_manage_insights`. The Facebook Page must be accessible to the connecting user and the Instagram account must be a Professional account linked to that Page. Reconnect through the Analytics page to grant these additional permissions; the existing Meta Ads connection is kept separate.
+
+OAuth tokens are encrypted and stored locally in `data/youtube-analytics.json` and `data/meta-organic.json`. Do not commit `.env`, tokens or encryption keys. Analytics snapshots are saved in `data/reel-performance.json`; syncing one platform replaces only that platform's snapshot. If a provider returns no posts or a sync fails, the previous saved snapshot is retained.
+
+YouTube reports include available views, likes, comments, shares, watch time and average view duration. Meta media metrics vary by account, media type and API availability; unsupported metrics are shown as unavailable rather than estimated. API access may require Meta app review for users outside app roles.
