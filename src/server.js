@@ -2067,6 +2067,62 @@ app.post("/api/reel-performance/sync", async (req, res) => {
   }
 });
 
+app.get("/api/youtube/publishing/status", async (_req,res)=>{
+  try{
+    const videos=await youtubeAnalytics.listChannelVideos();
+    const jobs=readJobs();
+    const normalized=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+    const matched=jobs.map(job=>{
+      const title=job.platformCopy?.youtubeTitle||job.topic;
+      const match=videos.find(video=>normalized(video.title)===normalized(title));
+      return {jobId:job.id,title, status:match?(match.publishAt?"Scheduled":match.privacyStatus==="public"?"Published":"Scheduled"):(job.youtubePublishing?.status||"Awaiting Schedule"),videoId:match?.id||job.youtubePublishing?.videoId||null,publishAt:match?.publishAt||job.youtubePublishing?.publishAt||null};
+    });
+    res.json({connected:true,channelVideoCount:videos.length,items:matched});
+  }catch(error){res.status(error.status||502).json({error:error.message||"YouTube status नहीं मिल पाया।"})}
+});
+
+app.post("/api/youtube/publishing/schedule", async (_req,res)=>{
+  const jobs=readJobs();
+  try{
+    const existing=await youtubeAnalytics.listChannelVideos();
+    const norm=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+    const occupied=new Set(existing.filter(v=>v.publishAt).map(v=>new Date(v.publishAt).toISOString().slice(0,10)));
+    let nextDay=new Date("2026-12-22T04:30:00.000Z");
+    const results=[];
+    const candidates=jobs.filter(job=>job.renderedVideoFile&&["approved","exported","partially_published","published"].includes(job.status)).sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||"")));
+    for(const job of candidates){
+      const title=String(job.platformCopy?.youtubeTitle||job.topic||"Antardrishti Video").slice(0,100);
+      const already=existing.find(v=>norm(v.title)===norm(title));
+      if(already){
+        job.youtubePublishing={status:already.publishAt?"Scheduled":already.privacyStatus==="public"?"Published":"Scheduled",videoId:already.id,publishAt:already.publishAt||null,url:"https://www.youtube.com/watch?v="+already.id,checkedAt:new Date().toISOString()};
+        results.push({jobId:job.id,status:job.youtubePublishing.status,videoId:already.id,reason:"पहले से YouTube पर मौजूद"});
+        continue;
+      }
+      if(job.youtubePublishing?.status==="Scheduled"||job.youtubePublishing?.status==="Published"){
+        results.push({jobId:job.id,status:job.youtubePublishing.status,videoId:job.youtubePublishing.videoId,reason:"पहले से लिंक किया गया"});continue;
+      }
+      let day;
+      do{day=nextDay.toISOString().slice(0,10);nextDay=new Date(nextDay.getTime()+86400000)}while(occupied.has(day));
+      occupied.add(day);
+      const publishAt=day+"T04:30:00.000Z";
+      job.youtubePublishing={status:"Uploading",publishAt,startedAt:new Date().toISOString()};
+      writeJobs(jobs);
+      try{
+        const filePath=path.join(OUTPUT_DIR,path.basename(job.renderedVideoFile));
+        const upload=await youtubeAnalytics.uploadAndSchedule({filePath,title,description:job.platformCopy?.youtubeDescription||"",tags:String(job.platformCopy?.youtubeTags||"").split(",").map(x=>x.trim()).filter(Boolean),publishAt});
+        job.youtubePublishing={status:"Scheduled",videoId:upload.videoId,publishAt:upload.publishAt,url:upload.url,scheduledAt:new Date().toISOString()};
+        existing.push({id:upload.videoId,title:upload.title,publishAt:upload.publishAt,privacyStatus:"private"});
+        results.push({jobId:job.id,status:"Scheduled",videoId:upload.videoId,publishAt:upload.publishAt});
+      }catch(error){
+        job.youtubePublishing={status:"Failed",publishAt,error:error.message||"Upload failed",failedAt:new Date().toISOString()};
+        results.push({jobId:job.id,status:"Failed",error:job.youtubePublishing.error});
+      }
+      writeJobs(jobs);
+    }
+    res.json({ok:true,results,scheduled:results.filter(x=>x.status==="Scheduled").length,failed:results.filter(x=>x.status==="Failed").length});
+  }catch(error){res.status(error.status||502).json({error:error.message||"YouTube scheduling नहीं हो पाई।"})}
+});
+
 app.get("/api/jobs", (_req, res) => {
   const jobs = readJobs().map(job => ({
     ...job,
