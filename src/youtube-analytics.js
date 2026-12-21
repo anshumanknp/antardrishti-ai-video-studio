@@ -12,7 +12,7 @@ function fail(message, status=502) { const e=new Error(message); e.status=status
 export function createYouTubeAnalyticsService({dataDir, fetchImpl=fetch, now=()=>Date.now()}={}) {
   const clientId=process.env.YOUTUBE_CLIENT_ID||process.env.GOOGLE_CLIENT_ID||"";
   const clientSecret=process.env.YOUTUBE_CLIENT_SECRET||process.env.GOOGLE_CLIENT_SECRET||"";
-  const redirectUri=process.env.GOOGLE_REDIRECT_URI||"http://localhost:3460/api/youtube/callback";
+  const redirectUri=process.env.YOUTUBE_REDIRECT_URI||process.env.GOOGLE_REDIRECT_URI||"http://localhost:3460/api/youtube/callback";
   const secret=process.env.YOUTUBE_TOKEN_ENCRYPTION_KEY||process.env.ADMIN_SESSION_SECRET||"";
   const key=secret?createHash("sha256").update("antardrishti-youtube-token-v1:").update(secret).digest():null;
   const store=path.join(dataDir,"youtube-analytics.json");
