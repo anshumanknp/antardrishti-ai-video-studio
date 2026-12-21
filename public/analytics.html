@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Antardrishti · Analytics</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--line:#26364b;--muted:#9aabc0;--gold:#e5bd72;--text:#edf3fa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 4vw;border-bottom:1px solid var(--line)}
+a{color:var(--gold);text-decoration:none}.wrap{max-width:1400px;margin:24px auto;padding:0 4vw}
+h1{font-size:24px;margin:0}h2{font-size:16px;margin:0}.muted{color:var(--muted)}.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+button{border:1px solid var(--line);background:#1a2a40;color:var(--text);padding:9px 14px;border-radius:8px;cursor:pointer}
+button.active,button.primary{background:var(--gold);color:#111827;border-color:var(--gold);font-weight:700}button:disabled{opacity:.55;cursor:wait}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:12px;margin:16px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:15px}.value{font-size:24px;font-weight:700;margin-top:4px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:16px}
+.table-wrap{overflow:auto}table{width:100%;min-width:850px;border-collapse:collapse}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:11px;text-transform:uppercase}
+#message{min-height:22px;color:var(--muted)}.error{color:#fda4af!important}.platform-tabs{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:720px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<header><div><div class="muted">ANTARDRISHTI AI VIDEO STUDIO</div><h1>Analytics</h1></div><a href="/">← Back to Studio</a></header>
+<main class="wrap">
+<p class="muted">Saved analytics remain visible until you manually sync that platform again. Opening this page never starts a sync.</p>
+<div class="toolbar platform-tabs">
+<button class="active" data-filter="all">All Platforms</button>
+<button data-filter="youtube">YouTube</button>
+<button data-filter="instagram">Instagram</button>
+<button data-filter="facebook">Facebook</button>
+</div>
+<div class="toolbar">
+<button class="primary" data-sync="youtube">Sync YouTube</button>
+<button class="primary" data-sync="instagram">Sync Instagram</button>
+<button class="primary" data-sync="facebook">Sync Facebook</button>
+<button data-sync="all">Sync All</button>
+</div>
+<p id="message" aria-live="polite">Loading saved analytics…</p>
+<section class="cards">
+<div class="card"><div class="muted">Published posts</div><div class="value" id="count">—</div></div>
+<div class="card"><div class="muted">Views</div><div class="value" id="views">—</div></div>
+<div class="card"><div class="muted">Reach</div><div class="value" id="reach">—</div></div>
+<div class="card"><div class="muted">Reactions</div><div class="value" id="reactions">—</div></div>
+</section>
+<section class="panel"><h2>Last successful manual sync</h2><p class="muted" id="lastSync">Not synced yet</p></section>
+<section class="panel table-wrap"><table><thead><tr><th>Post / Video</th><th>Platform</th><th>Published</th><th>Views</th><th>Reach</th><th>Likes / Reactions</th><th>Comments</th><th>Shares</th></tr></thead><tbody id="rows"><tr><td colspan="8">No saved analytics yet.</td></tr></tbody></table></section>
+</main>
+<script>
+const state={entries:[],filter:"all",syncedAt:null};
+const $=id=>document.getElementById(id);
+const fmt=n=>n==null?"—":Number(n).toLocaleString("en-IN");
+const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+function visible(){return state.filter==="all"?state.entries:state.entries.filter(x=>String(x.platform||"").toLowerCase()===state.filter)}
+function render(){
+ const items=visible(),sum=k=>items.reduce((n,x)=>n+(Number(x[k])||0),0);
+ $("count").textContent=fmt(items.length);$("views").textContent=fmt(sum("views"));$("reach").textContent=fmt(sum("reach"));$("reactions").textContent=fmt(sum("reactions"));
+ $("lastSync").textContent=state.syncedAt?new Date(state.syncedAt).toLocaleString("en-IN"):"Not synced yet";
+ $("rows").innerHTML=items.map(x=>'<tr><td>'+(x.externalLink?'<a href="'+esc(x.externalLink)+'" target="_blank" rel="noopener">'+esc(x.title||"Published post")+'</a>':esc(x.title||"Published post"))+'</td><td>'+esc(x.platform||"—")+'</td><td>'+esc(x.postedAt?new Date(x.postedAt).toLocaleDateString("en-IN"):"—")+'</td><td>'+fmt(x.views)+'</td><td>'+fmt(x.reach)+'</td><td>'+fmt(x.reactions??x.likes)+'</td><td>'+fmt(x.comments)+'</td><td>'+fmt(x.shares)+'</td></tr>').join("")||'<tr><td colspan="8">No saved analytics for this platform.</td></tr>';
+}
+async function loadSaved(){
+ const r=await fetch("/api/reel-performance");const d=await r.json();if(!r.ok)throw new Error(d.error||"Saved analytics could not be loaded.");
+ state.entries=Array.isArray(d.entries)?d.entries:[];state.syncedAt=d.syncedAt||null;render();
+ $("message").textContent=state.entries.length+" saved post(s). No automatic sync is running.";
+}
+async function sync(platform,button){
+ const label=button.textContent;button.disabled=true;button.textContent="Syncing…";$("message").classList.remove("error");$("message").textContent="Syncing "+platform+" from Buffer…";
+ try{
+  const r=await fetch("/api/reel-performance/sync",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({platform})});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"Sync failed.");
+  state.entries=Array.isArray(d.entries)?d.entries:state.entries;state.syncedAt=d.syncedAt||state.syncedAt;render();
+  $("message").textContent=d.retainedPreviousSnapshot?"No new "+platform+" posts were returned; previous saved data was kept.":"Sync complete: "+(d.entries||[]).filter(x=>platform==="all"||x.platform===platform).length+" saved post(s) returned.";
+ }catch(e){$("message").classList.add("error");$("message").textContent=e.message||"Sync failed. Saved data has not been cleared."}
+ finally{button.disabled=false;button.textContent=label}
+}
+document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{state.filter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));render()}));
+document.querySelectorAll("[data-sync]").forEach(b=>b.addEventListener("click",()=>sync(b.dataset.sync,b)));
+loadSaved().catch(e=>{$("message").classList.add("error");$("message").textContent=e.message});
+</script>
+</body></html>
