@@ -2060,7 +2060,7 @@ app.post("/api/reel-performance/sync", async (req, res) => {
     meta.sources = {...(meta.sources||{})};
     for (const target of targets) meta.sources[target] = target === "youtube" ? "youtube-analytics" : "meta-graph";
     fs.writeFileSync(PERFORMANCE_META_FILE,JSON.stringify(meta,null,2),"utf8");
-    return res.json({entries:saved,summary:buildBufferPerformanceSummary(saved),syncedAt:stamp,platformSync:meta.platformSync,source:"direct-platform-apis",platform,results:results.map(x=>({platform:x.platform,count:x.entries?.length||0,source:x.source,pagesChecked:x.pagesChecked||[]})),retainedPreviousSnapshot:!incoming.length});
+    return res.json({entries:saved,summary:buildBufferPerformanceSummary(saved),syncedAt:stamp,platformSync:meta.platformSync,source:"direct-platform-apis",platform,results:results.map(x=>({platform:x.platform,count:x.entries?.length||0,source:x.source,pagesChecked:x.pagesChecked||[],pagesAvailable:x.pagesAvailable||[],activePageIds:x.activePageIds||[]})),retainedPreviousSnapshot:!incoming.length});
   } catch(error) {
     console.error("[reel-performance-sync] "+(error.message||"Unknown error"));
     return res.status(error.status||502).json({error:error.message||"Direct platform analytics sync नहीं हो पाया। Saved data सुरक्षित है।"});
