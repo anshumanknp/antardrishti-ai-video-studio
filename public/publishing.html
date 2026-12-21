@@ -88,6 +88,7 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
         <a class="btn" id="pubConnectMetaBtn" href="/api/direct/meta/connect">Connect Meta (IG + FB)</a>
         <button class="btn" id="pubDisconnectMetaBtn" type="button" hidden>Disconnect Meta</button>
         <button class="btn" id="refreshDirectHubBtn" type="button">↻ Refresh Direct</button>
+        <button class="btn" id="checkMetaStatusBtn" type="button">Check Meta Posts</button>
         <button class="btn primary" id="runDirectDueBtn" type="button">▶ Run Due Now</button>
       </div>
     </div>
@@ -100,6 +101,7 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
       </table>
     </div>
     <div class="footer" id="directHubFooter">Meta Direct history: Instagram और Facebook posts. YouTube के लिए नीचे Buffer Publishing section इस्तेमाल करें।</div>
+    <div class="footer" id="metaLiveStatus" aria-live="polite">Meta live status अभी check नहीं हुआ है। “Check Meta Posts” दबाकर Facebook और Instagram का status जाँचें।</div>
   </section>
 
   <section class="panel" aria-labelledby="autoRefillTitle">
@@ -734,6 +736,32 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
     document.getElementById("recordsPanel").scrollIntoView({behavior:"smooth",block:"start"});
   });
   document.getElementById("refreshDirectHubBtn").addEventListener("click",loadDirectHub);
+  document.getElementById("checkMetaStatusBtn").addEventListener("click",async function(){
+    var btn=this, status=document.getElementById("metaLiveStatus");
+    btn.disabled=true;btn.textContent="Checking Meta…";
+    status.textContent="Meta Graph API से Facebook और Instagram status जाँचा जा रहा है…";
+    try{
+      var response=await fetch("/api/direct/meta/publishing-status",{cache:"no-store"});
+      var data=await response.json().catch(function(){return {};});
+      if(!response.ok)throw new Error(data.error||"Meta status check failed.");
+      var summary=data.summary||{}, meta=data.meta||{};
+      var lines=["Meta checked: "+formatDate(data.checkedAt),
+        "Facebook scheduled posts returned by Meta: "+Number(summary.metaScheduled||0),
+        "Recent published Reels returned by Meta: "+Number(summary.metaRecentPublished||0),
+        "Locally scheduled Meta posts: "+Number(summary.localScheduled||0)];
+      if(Array.isArray(meta.pages))meta.pages.forEach(function(page){
+        lines.push(page.pageName+": FB scheduled "+(page.facebookScheduledChecked?"checked":"not available")+
+          ", FB Reels "+(page.facebookRecentChecked?"checked":"not available")+
+          (page.instagramChecked?", Instagram Reels checked":""));
+      });
+      if(Array.isArray(meta.warnings)&&meta.warnings.length)lines.push("Warnings: "+meta.warnings.join(" | "));
+      status.textContent=lines.join(" · ");
+      showNotice("Meta live status check पूरा हुआ।",false);
+    }catch(error){
+      status.textContent=error.message||"Meta status check failed.";
+      showNotice(status.textContent,true);
+    }finally{btn.disabled=false;btn.textContent="Check Meta Posts";}
+  });
   document.getElementById("pubDisconnectMetaBtn").addEventListener("click",async function(){
     await fetch("/api/direct/meta/disconnect",{method:"POST"});
     await loadDirectHub();
