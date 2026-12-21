@@ -849,7 +849,7 @@
           <td><span class="format-pill">${formatLabel}</span></td>
           <td>${escapeHtml(job.duration)} sec</td>
           <td>${formatDate(job.createdAt)}</td>
-          <td><span class="format-pill">${escapeHtml(statusLabels[job.status] || job.status || "Brief created")}</span>${platformStatus ? '<div class="video-meta">' + platformStatus + '</div>' : ""}<div class="video-meta">' + escapeHtml(youtubeStatus) + '</div></td>
+          <td><span class="format-pill">${escapeHtml(statusLabels[job.status] || job.status || "Brief created")}</span>${platformStatus ? '<div class="video-meta">' + platformStatus + '</div>' : ""}<div class="video-meta">${escapeHtml(job.renderedVideoFile ? youtubeStatus : "YouTube: —")}</div></td>
           <td><button class="open-script" type="button">Open Studio</button></td>
           <td>${job.status === "review" && job.renderedVideoFile && job.platformCopy?.facebookCaption && job.platformCopy?.instagramCaption && job.platformCopy?.youtubeTitle && job.platformCopy?.youtubeDescription && job.platformCopy?.youtubeTags
             ? '<button class="approve-job" type="button">Final Review · Approve</button>'
@@ -3192,6 +3192,14 @@
     setMessage(error.message || "Connection error", true);
   });
 
+  async function refreshYoutubePublishingStatus(){
+    try{
+      const response=await fetch("/api/youtube/publishing/status",{cache:"no-store"});
+      if(response.ok)await loadJobs();
+    }catch(error){console.warn("[youtube-publishing-status] Status refresh failed:",error)}
+  }
+  refreshYoutubePublishingStatus();
+  window.setInterval(()=>{if(document.visibilityState==="visible")refreshYoutubePublishingStatus()},300000);
   // Buffer status is synced by the server in the background. Refresh the
   // local jobs list while the dashboard is open so Published appears without
   // requiring a manual page reload.
