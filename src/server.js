@@ -268,6 +268,30 @@ app.get("/api/direct/status", (_req, res) => {
   });
 });
 
+app.get("/api/direct/meta/publishing-status", async (_req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    const metaStatus = await metaDirect.fetchPublishingStatus();
+    const localQueue = listDirectScheduleEntries(DIRECT_SCHEDULE_FILE).filter(item =>
+      ["instagram", "facebook"].includes(String(item.platform || "").toLowerCase())
+    );
+    res.json({
+      ok: true,
+      checkedAt: metaStatus.checkedAt,
+      meta: metaStatus,
+      localScheduled: localQueue,
+      summary: {
+        metaScheduled: metaStatus.scheduled.length,
+        metaRecentPublished: metaStatus.recentPublished.length,
+        localScheduled: localQueue.filter(item => item.status === "scheduled").length,
+        warnings: metaStatus.warnings.length
+      }
+    });
+  } catch (error) {
+    sendMetaError(res, error, "Meta publishing status check नहीं हो पाया।");
+  }
+});
+
 app.get("/api/direct/meta/diagnostics", async (_req, res) => {
   try {
     res.setHeader("Cache-Control", "no-store");
