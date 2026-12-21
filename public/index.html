@@ -13,18 +13,21 @@
   <style>
     :root {
       color-scheme: dark;
-      --bg: #0d1421;
-      --panel: #151f30;
-      --panel-soft: #1b293d;
-      --line: #2a3a50;
-      --text: #edf2f8;
-      --muted: #91a0b4;
-      --gold: #d7ae69;
-      --gold-dark: #9c783f;
-      --green: #72c6a0;
-      --blue: #83b9ec;
-      --orange: #e6a66d;
-      --red: #e58e8e;
+      --bg: #101322;
+      --panel: #191d32;
+      --panel-soft: #222844;
+      --line: #343b5b;
+      --text: #f1f3ff;
+      --muted: #a2a9c4;
+      --gold: #f4bd50;
+      --gold-dark: #bd8730;
+      --green: #55d6a5;
+      --blue: #65b9ff;
+      --orange: #ff9d62;
+      --red: #ff7185;
+      --purple: #b69aff;
+      --pink: #ff82b7;
+      --teal: #55d8d0;
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
     }
     * { box-sizing: border-box; }
@@ -35,7 +38,7 @@
     .app { min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr); }
     .sidebar {
       position: sticky; top: 0; height: 100vh; padding: 28px 18px;
-      background: #111b2b; border-right: 1px solid var(--line);
+      background: linear-gradient(180deg, #191d36 0%, #14182b 100%); border-right: 1px solid var(--line);
       display: flex; flex-direction: column; gap: 28px;
     }
     .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; }
@@ -49,7 +52,7 @@
     .nav-label { padding: 0 12px; color: #718198; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
     .nav { display: grid; gap: 7px; }
     .nav a { padding: 11px 12px; display: flex; align-items: center; gap: 12px; color: #aab7c9; border: 1px solid transparent; border-radius: 9px; font-size: 13px; }
-    .nav a.active, .nav a:hover { color: var(--text); background: #1b2a3e; border-color: #2d4058; }
+    .nav a.active, .nav a:hover { color: var(--text); background: linear-gradient(100deg, #293253, #242b48); border-color: #48527a; }
     .nav-icon { width: 19px; text-align: center; color: var(--gold); font-size: 16px; }
     .side-note { margin-top: auto; padding: 15px; background: #182438; border: 1px solid var(--line); border-radius: 11px; }
     .side-note strong { display: block; margin-bottom: 6px; font-size: 12px; }
@@ -74,13 +77,13 @@
     .date-chip { color: #bac5d3; border: 1px solid var(--line); padding: 9px 12px; border-radius: 8px; font-size: 11px; white-space: nowrap; }
     .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 16px; }
     .stat-card, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
-    .stat-card { padding: 17px 18px; min-height: 117px; }
+    .stat-card { padding: 17px 18px; min-height: 117px; position: relative; overflow: hidden; }\n    .stat-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--card-accent, var(--blue)); }\n    .stat-card:nth-child(4n+1) { --card-accent: var(--blue); }\n    .stat-card:nth-child(4n+2) { --card-accent: var(--purple); }\n    .stat-card:nth-child(4n+3) { --card-accent: var(--teal); }\n    .stat-card:nth-child(4n) { --card-accent: var(--orange); }\n    .stat-card .stat-symbol { color: var(--card-accent, var(--blue)); }
     .stat-top { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 11px; }
     .stat-symbol { color: var(--gold); font-size: 16px; }
     .stat-value { margin-top: 15px; font-size: 29px; letter-spacing: -.8px; font-weight: 650; }
     .stat-foot { margin-top: 4px; color: #78899f; font-size: 10px; }
     .overview-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr); gap: 15px; margin-bottom: 16px; }
-    .panel { padding: 20px; }
+    .panel { padding: 20px; background-image: linear-gradient(135deg, #ffffff05, transparent 48%); }
     .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 17px; }
     .panel-heading h2 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 18px; font-weight: 500; }
     .panel-kicker { color: var(--muted); font-size: 10px; }
@@ -89,7 +92,7 @@
     .target-caption { margin-top: 4px; color: var(--muted); font-size: 11px; }
     .target-percent { color: var(--gold); font-size: 13px; }
     .progress-track { height: 8px; margin: 16px 0 12px; border-radius: 10px; background: #26364b; overflow: hidden; }
-    .progress-fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #9e7944, #e4c184); transition: width .25s ease; }
+    .progress-fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #4d9df5, #9b83ff, #55d8d0); transition: width .25s ease; }
     .target-foot { display: flex; justify-content: space-between; color: #8292a7; font-size: 10px; }
     .pipeline { display: grid; gap: 12px; }
     .pipeline-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 11px; }
@@ -101,7 +104,7 @@
     label { display: block; margin-bottom: 7px; color: #aab8ca; font-size: 10px; font-weight: 650; }
     input, select {
       width: 100%; min-height: 41px; padding: 10px 11px; color: var(--text);
-      background: #0f1928; border: 1px solid #34465e; border-radius: 7px; outline: none; font-size: 11px;
+      background: #12182b; border: 1px solid #414a70; border-radius: 7px; outline: none; font-size: 11px;
     }
     input:focus, select:focus { border-color: var(--gold-dark); box-shadow: 0 0 0 2px #d7ae6918; }
     input::placeholder { color: #65758a; }
@@ -115,9 +118,9 @@
     .queue-tools select { width: 145px; min-height: 35px; }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; min-width: 760px; text-align: left; }
-    th { padding: 11px 17px; color: #78899f; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; background: #131d2c; }
+    th { padding: 11px 17px; color: #78899f; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; background: #202640; }
     td { padding: 13px 17px; border-top: 1px solid #243348; vertical-align: middle; font-size: 11px; }
-    tbody tr:hover { background: #1a293d; }
+    tbody tr:hover { background: #252d4b; }
     .video-title { color: #e6edf5; font-weight: 650; max-width: 270px; line-height: 1.4; }
     .video-meta { margin-top: 4px; color: #7f90a6; font-size: 9px; }
     .format-pill { display: inline-block; color: #b6c5d8; border: 1px solid #34465e; border-radius: 20px; padding: 5px 8px; font-size: 9px; white-space: nowrap; }
