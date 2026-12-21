@@ -2116,9 +2116,9 @@ app.get("/api/reel-performance", (_req, res) => {
 app.post("/api/reel-performance/sync", async (_req, res) => {
   const ytConnected = youtubeDirect.status().connected;
   const metaConnected = metaDirect.status().connected;
-  if (!ytConnected && !metaConnected && !bufferConfigured) {
+  if (!ytConnected && !metaConnected) {
     return res.status(503).json({
-      error: "Analytics sync के लिए पहले YouTube Direct, Meta Direct (IG/FB) या Buffer connect करें।"
+      error: "Analytics sync के लिए पहले YouTube Direct या Meta Direct (IG/FB) connect करें।"
     });
   }
 
