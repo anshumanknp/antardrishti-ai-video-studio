@@ -80,11 +80,13 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
   <section class="panel" aria-labelledby="directHubTitle">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:10px">
       <div>
-        <h2 id="directHubTitle">Meta Direct Publishing · Instagram & Facebook</h2>
-        <p class="help" style="margin:5px 0 0">Instagram Reels और Facebook Page Reels Meta Direct से publish और schedule करें। YouTube publishing नीचे Buffer section से होगी।</p>
+        <h2 id="directHubTitle">Direct Publishing · YouTube, Instagram & Facebook</h2>
+        <p class="help" style="margin:5px 0 0">YouTube videos, Instagram Reels और Facebook Page Reels को उनके Direct APIs से publish और schedule करें। Buffer केवल पुराने scheduled posts track करेगा।</p>
         <p class="help" id="directHubStatus" style="margin:6px 0 0">Direct connections जाँचे जा रहे हैं…</p>
       </div>
       <div class="toplinks">
+        <a class="btn" id="pubConnectYoutubeBtn" href="/api/youtube/connect">Connect YouTube</a>
+        <button class="btn" id="pubDisconnectYoutubeBtn" type="button" hidden>Disconnect YouTube</button>
         <a class="btn" id="pubConnectMetaBtn" href="/api/direct/meta/connect">Connect Meta (IG + FB)</a>
         <button class="btn" id="pubDisconnectMetaBtn" type="button" hidden>Disconnect Meta</button>
         <button class="btn" id="refreshDirectHubBtn" type="button">↻ Refresh Direct</button>
@@ -100,7 +102,7 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
         <tbody id="directRecordsBody"><tr><td colspan="7" class="empty">Direct records load हो रहे हैं…</td></tr></tbody>
       </table>
     </div>
-    <div class="footer" id="directHubFooter">Meta Direct history: Instagram और Facebook posts. YouTube के लिए नीचे Buffer Publishing section इस्तेमाल करें।</div>
+    <div class="footer" id="directHubFooter">Direct history: YouTube, Instagram और Facebook posts.</div>
     <div class="footer" id="metaLiveStatus" aria-live="polite">Meta live status अभी check नहीं हुआ है। “Check Meta Posts” दबाकर Facebook और Instagram का status जाँचें।</div>
   </section>
 
@@ -224,8 +226,8 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
 
       var yt=directData.youtube||{};
       var meta=directData.meta||{};
-      var ytConnect=null;
-      var ytDisc=null;
+      var ytConnect=document.getElementById("pubConnectYoutubeBtn");
+      var ytDisc=document.getElementById("pubDisconnectYoutubeBtn");
       var metaConnect=document.getElementById("pubConnectMetaBtn");
       var metaDisc=document.getElementById("pubDisconnectMetaBtn");
       if(ytConnect)ytConnect.textContent=yt.connected?"Reconnect YouTube":"Connect YouTube";
@@ -297,7 +299,7 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
       var response=await fetch("/api/buffer/auto-refill",{cache:"no-store"});
       var settings=await response.json();
       if(!response.ok)throw new Error(settings.error||"Auto-Refill settings load नहीं हुईं।");
-      autoRefillToggle.checked=settings.enabled===true;
+      if(autoRefillToggle)autoRefillToggle.checked=false;
       autoRefillStatus.textContent=(settings.enabled?"ON":"OFF")+" · "+(settings.lastRunStatus||"idle")+" · "+(settings.lastRunMessage||"अभी कोई run नहीं हुआ।");
       autoRefillEmailStatus.textContent=settings.emailConfigured
         ?"Email alerts configured: anshumanknp@gmail.com"+(settings.lastEmailAt?" · Last email: "+new Date(settings.lastEmailAt).toLocaleString():"")
