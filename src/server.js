@@ -2090,6 +2090,9 @@ app.get("/api/youtube/publishing/status", async (_req,res)=>{
 
 app.post("/api/youtube/publishing/schedule", async (_req,res)=>{
   const jobs=readJobs();
+  if(!youtubeAnalytics.status().publishingReady){
+    return res.status(403).json({error:"YouTube Upload अनुमति अभी नहीं मिली है। /analytics.html खोलकर YouTube को एक बार फिर Connect करें और Upload permission स्वीकार करें।"});
+  }
   try{
     const existing=await youtubeAnalytics.listChannelVideos();
     const norm=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
