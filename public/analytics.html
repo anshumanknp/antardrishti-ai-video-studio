@@ -24,6 +24,7 @@ button.active,button.primary{background:var(--gold);color:#111827;border-color:v
 <header><div><div class="muted">ANTARDRISHTI AI VIDEO STUDIO</div><h1>Analytics</h1></div><a href="/">← Back to Studio</a></header>
 <main class="wrap">
 <p class="muted">Saved analytics remain visible until you manually sync that platform again. Opening this page never starts a sync.</p>
+<section class="panel"><h2>Account connections</h2><p class="muted">Direct organic analytics API connections. Connect once, then sync each platform manually.</p><div class="toolbar"><button id="connectYoutube" class="primary">Connect YouTube</button><span id="youtubeStatus" class="muted">Checking…</span><button id="connectMeta" class="primary">Connect Instagram / Facebook</button><span id="metaStatus" class="muted">Checking…</span></div></section>
 <div class="toolbar platform-tabs">
 <button class="active" data-filter="all">All Platforms</button>
 <button data-filter="youtube">YouTube</button>
@@ -64,7 +65,7 @@ async function loadSaved(){
  $("message").textContent=state.entries.length+" saved post(s). No automatic sync is running.";
 }
 async function sync(platform,button){
- const label=button.textContent;button.disabled=true;button.textContent="Syncing…";$("message").classList.remove("error");$("message").textContent="Syncing "+platform+" from Buffer…";
+ const label=button.textContent;button.disabled=true;button.textContent="Syncing…";$("message").classList.remove("error");$("message").textContent="Syncing "+platform+" from the platform API…";
  try{
   const r=await fetch("/api/reel-performance/sync",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({platform})});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Sync failed.");
@@ -75,6 +76,18 @@ async function sync(platform,button){
 }
 document.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{state.filter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));render()}));
 document.querySelectorAll("[data-sync]").forEach(b=>b.addEventListener("click",()=>sync(b.dataset.sync,b)));
+async function loadConnections(){
+ const [y,m]=await Promise.all([fetch("/api/youtube/status").then(r=>r.json()),fetch("/api/meta-organic/status").then(r=>r.json())]);
+ $("youtubeStatus").textContent=y.connected?"YouTube connected":y.message;
+ $("metaStatus").textContent=m.connected?"Meta connected":m.message;
+ $("connectYoutube").textContent=y.connected?"Reconnect YouTube":"Connect YouTube";
+ $("connectMeta").textContent=m.connected?"Reconnect Meta":"Connect Instagram / Facebook";
+}
+$("connectYoutube").addEventListener("click",()=>location.href="/api/youtube/connect");
+$("connectMeta").addEventListener("click",()=>location.href="/api/meta-organic/connect");
+const params=new URLSearchParams(location.search);
+if(params.has("youtube_error")||params.has("meta_error")){$("message").classList.add("error");$("message").textContent=params.get("youtube_error")||params.get("meta_error")}
+loadConnections().catch(()=>{});
 loadSaved().catch(e=>{$("message").classList.add("error");$("message").textContent=e.message});
 </script>
 </body></html>
