@@ -900,6 +900,28 @@
           </div>
           <p class="buffer-help">एक ही जगह से सभी channels चुनें। Facebook और Instagram Meta Direct से जाएंगे; YouTube Buffer से जाएगा। नीचे दोनों के अपने controls और status हैं।</p>
           <div class="combined-publishing-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;align-items:start">
+          <div class="buffer-publish-panel" style="margin:12px 0;border-color:rgba(251,146,60,.5)">
+            <h3 style="margin:0 0 10px">एक जगह से Publish / Schedule</h3>
+            <p class="buffer-help">नीचे Facebook / Instagram और YouTube channels चुनें। चुने हुए channels सही publisher से भेजे जाएँगे।</p>
+            <div class="modal-grid" style="margin-top:10px">
+              <div class="modal-field" style="margin:0">
+                <label for="unifiedPublishMode">PUBLISHING MODE</label>
+                <select id="unifiedPublishMode">
+                  <option value="now">Publish Now · तुरंत</option>
+                  <option value="schedule">Schedule · तारीख और समय</option>
+                  <option value="auto">Auto Schedule · अगला उपलब्ध स्लॉट</option>
+                </select>
+              </div>
+              <div class="modal-field" id="unifiedScheduleAtField" hidden style="margin:0">
+                <label for="unifiedScheduleAt">DATE & TIME (LOCAL)</label>
+                <input id="unifiedScheduleAt" type="datetime-local">
+              </div>
+            </div>
+            <div class="buffer-actions" style="margin-top:12px">
+              <button class="primary-btn" id="unifiedPublishBtn" type="button" disabled>Publish / Schedule Selected Channels</button>
+            </div>
+            <p class="buffer-result" id="unifiedPublishResult" role="status"></p>
+          </div>
 <div class="buffer-publish-panel" id="directPublishPanel" aria-labelledby="directPublishTitle" style="margin:0;border-color:rgba(45,212,191,.35)">
           <div class="buffer-panel-head">
             <h2 id="directPublishTitle">Direct Publishing (No Buffer Limit)</h2>
@@ -934,7 +956,7 @@
             </div>
           </div>
           <div class="buffer-actions" style="margin-top:12px">
-            <button class="primary-btn" id="sendDirectPublishBtn" type="button" disabled>Publish / Schedule Directly</button>
+            <button class="primary-btn" id="sendDirectPublishBtn" type="button" disabled hidden>Publish / Schedule Directly</button>
           </div>
           <div class="buffer-help" id="directPublishHistory" style="margin-top:10px">अभी कोई Direct publish record नहीं है।</div>
           <p class="buffer-result" id="directPublishResult" role="status"></p>
@@ -960,7 +982,7 @@
           <div class="buffer-actions">
             <button class="secondary-btn" id="refreshBufferChannelsBtn" type="button">Connect / Refresh Buffer</button>
             <button class="primary-btn" id="studioApproveBtn" type="button" hidden>Final Review · Approve</button>
-            <button class="primary-btn" id="sendToBufferBtn" type="button" disabled>Queue / Schedule Selected Channels</button>
+            <button class="primary-btn" id="sendToBufferBtn" type="button" disabled hidden>Queue / Schedule Selected Channels</button>
           </div>
           <p class="buffer-help" id="bufferSetupNote">Buffer API key project की local .env file में सुरक्षित रखें। इसे chat या GitHub में share न करें।</p>
           <p class="buffer-help" id="bufferHostingNote">पहली बार चलाने से पहले Cloudinary का one-time upload setup पूरा करें।</p>
@@ -4018,6 +4040,59 @@
   }
   document.getElementById("studioApproveBtn")?.addEventListener("click", approveActiveJobInStudio);
   document.getElementById("sendToBufferBtn").addEventListener("click", sendVideoToBufferAll);
+  const unifiedModeEl = document.getElementById("unifiedPublishMode");
+  const unifiedDateField = document.getElementById("unifiedScheduleAtField");
+  const unifiedDateEl = document.getElementById("unifiedScheduleAt");
+  const unifiedButton = document.getElementById("unifiedPublishBtn");
+  const unifiedResult = document.getElementById("unifiedPublishResult");
+  function refreshUnifiedPublishControls() {
+    const mode = unifiedModeEl.value;
+    unifiedDateField.hidden = mode !== "schedule";
+    const directCount = document.querySelectorAll('input[name="directChannel"]:checked').length;
+    const bufferCount = document.querySelectorAll('input[name="bufferChannel"]:checked').length;
+    const approved = ["approved","exported","partially_published","published"].includes(activeJob?.status);
+    unifiedButton.disabled = !activeJobId || !approved || (!directCount && !bufferCount);
+  }
+  unifiedModeEl.addEventListener("change", refreshUnifiedPublishControls);
+  unifiedDateEl.addEventListener("change", refreshUnifiedPublishControls);
+  document.addEventListener("change", function(event) {
+    if (event.target.matches('input[name="directChannel"],input[name="bufferChannel"]')) refreshUnifiedPublishControls();
+  });
+  unifiedButton.addEventListener("click", async function() {
+    const directCount = document.querySelectorAll('input[name="directChannel"]:checked').length;
+    const bufferCount = document.querySelectorAll('input[name="bufferChannel"]:checked').length;
+    const mode = unifiedModeEl.value;
+    if (!directCount && !bufferCount) { unifiedResult.textContent = "कम-से-कम एक channel चुनें।"; return; }
+    if (mode === "schedule" && !unifiedDateEl.value) { unifiedResult.textContent = "Schedule के लिए तारीख और समय चुनें।"; return; }
+    if (mode === "schedule" && new Date(unifiedDateEl.value).getTime() <= Date.now()) { unifiedResult.textContent = "भविष्य की तारीख और समय चुनें।"; return; }
+    unifiedButton.disabled = true;
+    unifiedButton.textContent = "Publishing…";
+    unifiedResult.textContent = "चुने हुए channels को उनके publisher से भेजा जा रहा है…";
+    try {
+      if (directCount) {
+        const directMode = document.getElementById("directPublishMode");
+        const directAt = document.getElementById("directScheduleAt");
+        if (mode === "now") directMode.value = "now";
+        else {
+          directMode.value = "schedule";
+          if (mode === "schedule") directAt.value = unifiedDateEl.value;
+          else {
+            const next = new Date(); next.setDate(next.getDate()+1); next.setHours(10,0,0,0);
+            const local = new Date(next.getTime()-next.getTimezoneOffset()*60000).toISOString().slice(0,16);
+            directAt.value = local;
+          }
+        }
+        await publishOrScheduleDirect();
+      }
+      if (bufferCount) await sendVideoToBufferAll();
+      unifiedResult.textContent = "चुने हुए channels के publishing requests भेज दिए गए। नीचे platform-wise status देखें।";
+    } catch (error) {
+      unifiedResult.textContent = error.message || "Publishing request पूरी नहीं हुई।";
+    } finally {
+      unifiedButton.textContent = "Publish / Schedule Selected Channels";
+      refreshUnifiedPublishControls();
+    }
+  });
   document.getElementById("reelsSafeAreaToggle").addEventListener("change", event => {
     document.getElementById("reelsSafeAreaOverlay").hidden = !event.target.checked;
   });
