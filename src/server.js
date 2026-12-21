@@ -1928,7 +1928,7 @@ function buildBufferPerformanceSummary(entries) {
   };
 }
 
-async function syncBufferReelPerformance() {
+async function syncBufferReelPerformance(platform = "all") {
   if (!BUFFER_API_KEY) {
     const error = new Error("Buffer API key configured नहीं है।");
     error.status = 503;
@@ -1939,6 +1939,7 @@ async function syncBufferReelPerformance() {
   const results = await Promise.all(organizations.map(async organization => {
     const channelIds = (organization.channels || [])
       .filter(channel => ["facebook", "instagram", "youtube"].includes(String(channel.service || "").toLowerCase()))
+      .filter(channel => platform === "all" || String(channel.service || "").toLowerCase() === platform)
       .map(channel => channel.id);
     if (!channelIds.length) return { posts: [], pageCount: 0, hasMore: false };
     return fetchBufferPostsForOrganization(organization, channelIds, startDate);
@@ -1983,19 +1984,43 @@ async function syncBufferReelPerformance() {
     });
   }
   entries.sort((a, b) => String(b.postedAt || "").localeCompare(String(a.postedAt || "")));
-  writePerformanceEntries(PERFORMANCE_FILE, entries.slice(0, 500));
-  return { entries, summary: buildBufferPerformanceSummary(entries), syncedAt: new Date().toISOString(), source: "buffer", experimental: true };
+  return { entries, summary: buildBufferPerformanceSummary(entries), syncedAt: new Date().toISOString(), source: "buffer", platform, experimental: true };
+}
+
+const PERFORMANCE_META_FILE = path.join(DATA_DIR, "reel-performance-meta.json");
+
+function readPerformanceSyncMeta() {
+  try { return JSON.parse(fs.readFileSync(PERFORMANCE_META_FILE, "utf8")); }
+  catch { return {}; }
 }
 
 app.get("/api/reel-performance", (_req, res) => {
   const entries = readPerformanceEntries(PERFORMANCE_FILE);
-  res.json({ entries, summary: buildBufferPerformanceSummary(entries), syncedAt: null, source: "buffer" });
+  const meta = readPerformanceSyncMeta();
+  res.json({ entries, summary: buildBufferPerformanceSummary(entries), syncedAt: meta.syncedAt || null, platformSync: meta.platformSync || {}, source: "buffer" });
 });
 
-app.post("/api/reel-performance/sync", async (_req, res) => {
+app.post("/api/reel-performance/sync", async (req, res) => {
+  const platform = String(req.body?.platform || "all").toLowerCase();
+  if (!["all", "youtube", "instagram", "facebook"].includes(platform)) {
+    return res.status(400).json({ error: "Unsupported analytics platform." });
+  }
   try {
-    const result = await syncBufferReelPerformance();
-    return res.json(result);
+    const result = await syncBufferReelPerformance(platform);
+    const previous = readPerformanceEntries(PERFORMANCE_FILE);
+    const retained = platform === "all" ? [] : previous.filter(item => String(item.platform || "").toLowerCase() !== platform);
+    const updated = [...retained, ...(result.entries || [])]
+      .sort((a, b) => String(b.postedAt || "").localeCompare(String(a.postedAt || "")))
+      .slice(0, 500);
+    // Keep the previous snapshot when a successful provider response contains no matching posts.
+    const saved = result.entries?.length ? updated : previous;
+    if (result.entries?.length) writePerformanceEntries(PERFORMANCE_FILE, saved);
+    const meta = readPerformanceSyncMeta();
+    const now = new Date().toISOString();
+    meta.syncedAt = now;
+    meta.platformSync = { ...(meta.platformSync || {}), [platform]: now };
+    fs.writeFileSync(PERFORMANCE_META_FILE, JSON.stringify(meta, null, 2), "utf8");
+    return res.json({ ...result, entries: saved, summary: buildBufferPerformanceSummary(saved), syncedAt: now, platformSync: meta.platformSync, retainedPreviousSnapshot: !result.entries?.length });
   } catch (error) {
     console.error("[reel-performance-sync] " + (error.message || "Unknown error"));
     return res.status(error.status || 502).json({ error: error.message || "Buffer performance sync नहीं हो पाया।" });
