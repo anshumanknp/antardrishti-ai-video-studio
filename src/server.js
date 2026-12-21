@@ -2071,7 +2071,7 @@ app.get("/api/youtube/publishing/status", async (_req,res)=>{
   try{
     const videos=await youtubeAnalytics.listChannelVideos();
     const jobs=readJobs();
-    const normalized=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+    const normalized=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
     let changed=false;
     const matched=jobs.map(job=>{
       const title=job.platformCopy?.youtubeTitle||job.topic;
@@ -2092,7 +2092,7 @@ app.post("/api/youtube/publishing/schedule", async (_req,res)=>{
   const jobs=readJobs();
   try{
     const existing=await youtubeAnalytics.listChannelVideos();
-    const norm=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+    const norm=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
     const occupied=new Set(existing.filter(v=>v.publishAt).map(v=>new Date(v.publishAt).toISOString().slice(0,10)));
     let nextDay=new Date("2026-12-22T04:30:00.000Z");
     const results=[];
