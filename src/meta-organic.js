@@ -24,7 +24,7 @@ export function createMetaOrganicService({dataDir,fetchImpl=fetch,now=()=>Date.n
   for(const pageId of ACTIVE_PAGE_IDS){
    if(activePages.some(page=>String(page.id)===pageId))continue;
    try{
-    const directPage=await graph(pageId,{fields:"id,name,access_token,tasks,instagram_business_account{id,username}"},token);
+    const directPage=await graph(pageId,{fields:"id,name,access_token,instagram_business_account{id,username}"},token);
     if(String(directPage.id||"")===pageId){
      activePages.push(directPage);
      activePageLookup.push({id:pageId,found:true,source:"direct Page lookup"});
