@@ -106,27 +106,6 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
     <div class="footer" id="metaLiveStatus" aria-live="polite">Meta live status अभी check नहीं हुआ है। “Check Meta Posts” दबाकर Facebook और Instagram का status जाँचें।</div>
   </section>
 
-  <section class="panel" aria-labelledby="autoRefillTitle">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
-      <div>
-        <h2 id="autoRefillTitle">Buffer · Pending Posts Only (Read Only)</h2>
-        <p class="help" style="margin:5px 0 0">Buffer में केवल पहले से scheduled/pending posts दिखाई देंगी। नए posts यहाँ से schedule नहीं होंगे।</p>
-        <p class="help" id="autoRefillStatus" aria-live="polite" style="margin:7px 0 0">Auto-Refill बंद है।</p>
-      </div>
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-        <span class="help">Read-only tracking · नए posts बंद</span>
-      </div>
-    </div>
-    <p class="help" style="margin:10px 0 0">Sync दबाकर केवल pending/scheduled posts का status refresh करें।</p>
-    <p class="help" id="autoRefillEmailStatus" style="margin:7px 0 0">Email alerts configuration जाँची जा रही है…</p>
-  </section>
-
-  <section class="panel" aria-labelledby="bufferHubTitle">
-    <h2 id="bufferHubTitle">Buffer Pending Queue · Existing Posts</h2>
-    <p class="help">यहाँ केवल Buffer पर पहले से मौजूद pending/scheduled posts दिखेंगी। नए posts YouTube और Meta Direct से publish होंगे।</p>
-    <p class="help">Sync बटन Buffer में pending/scheduled posts का status refresh करता है।</p>
-  </section>
-
   <section class="cards" aria-label="आज की publishing स्थिति">
     <article class="card"><div class="num" id="todayPostCount">—</div><div class="label">आज की Scheduled / Published posts</div></article>
     <article class="card"><div class="num" id="todayEmptySlots">—</div><div class="label">आज के खाली slots (प्रति channel 1 post)</div></article>
@@ -192,10 +171,6 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
   var selectedCalendarDate="";
   var syncBtn=document.getElementById("syncBtn");
   var notice=document.getElementById("notice");
-  var autoRefillToggle=document.getElementById("autoRefillToggle");
-  var autoRefillStatus=document.getElementById("autoRefillStatus");
-  var refillNowBtn=document.getElementById("refillNowBtn");
-  var autoRefillEmailStatus=document.getElementById("autoRefillEmailStatus");
   var directHubStatus=document.getElementById("directHubStatus");
   var directRecordsBody=document.getElementById("directRecordsBody");
   var directHubFooter=document.getElementById("directHubFooter");
@@ -284,11 +259,6 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
       directHubStatus.textContent=error.message||"Direct connections unavailable.";
       directRecordsBody.innerHTML='<tr><td colspan="7" class="empty">'+escapeHtml(error.message||"Load error")+'</td></tr>';
     }
-  }
-
-  async function loadAutoRefillSettings(){
-    if(autoRefillStatus)autoRefillStatus.textContent="Buffer read-only · Auto-Refill disabled.";
-    if(autoRefillEmailStatus)autoRefillEmailStatus.textContent="Buffer केवल पुराने scheduled posts track करेगा।";
   }
 
   function escapeHtml(value){
@@ -731,11 +701,8 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
   });
   document.getElementById("recordsBody").addEventListener("click",handlePostAction);
   syncBtn.addEventListener("click",sync);
-  // Buffer is read-only: no manual refill action.
-  window.setInterval(loadAutoRefillSettings,60000);
   renderCalendar();
   loadDirectHub();
-  loadAutoRefillSettings();
   // Buffer history sync is manual to avoid expensive API calls and rate limits on page entry.
   document.getElementById("syncInfo").textContent="Ready. Sync दबाकर केवल pending/scheduled posts देखें।";
 })();
