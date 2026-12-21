@@ -122,7 +122,8 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
   </section>
 
   <section class="panel" aria-labelledby="bufferHubTitle">
-    <h2 id="bufferHubTitle">Buffer Queue Monitor · Existing YouTube Posts</h2>\n    <p class="help">यहाँ केवल Buffer पर पहले से scheduled YouTube posts का status देखें। नए posts Antardrishti Direct API से publish होंगे।</p>
+    <h2 id="bufferHubTitle">Buffer Queue Monitor · Existing YouTube Posts</h2>
+    <p class="help">यहाँ केवल Buffer पर पहले से scheduled YouTube posts का status देखें। नए posts Antardrishti Direct API से publish होंगे।</p>
     <p class="help">ऊपर का “Sync with Buffer” बटन YouTube Buffer posts और उनके status को refresh करता है।</p>
   </section>
 
@@ -300,7 +301,7 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
       var settings=await response.json();
       if(!response.ok)throw new Error(settings.error||"Auto-Refill settings load नहीं हुईं।");
       if(autoRefillToggle)autoRefillToggle.checked=false;
-      autoRefillStatus.textContent=(settings.enabled?"ON":"OFF")+" · "+(settings.lastRunStatus||"idle")+" · "+(settings.lastRunMessage||"अभी कोई run नहीं हुआ।");
+      if(autoRefillStatus)autoRefillStatus.textContent="Buffer read-only · नए posts schedule नहीं होंगे।";
       autoRefillEmailStatus.textContent=settings.emailConfigured
         ?"Email alerts configured: anshumanknp@gmail.com"+(settings.lastEmailAt?" · Last email: "+new Date(settings.lastEmailAt).toLocaleString():"")
         :"Email alerts pending setup: .env में RESEND_API_KEY और EMAIL_FROM configure करें।";
@@ -797,7 +798,7 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
   });
   document.getElementById("recordsBody").addEventListener("click",handlePostAction);
   syncBtn.addEventListener("click",sync);
-  refillNowBtn.addEventListener("click",runAutoRefillNow);
+  // Buffer is read-only: no manual refill action.
   window.setInterval(loadAutoRefillSettings,60000);
   renderCalendar();
   loadDirectHub();
