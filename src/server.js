@@ -20,6 +20,8 @@ import { generateVoiceStudioSpeech, getVoiceStudioStatus, listVoiceStudioProfile
 import { readPerformanceEntries, writePerformanceEntries, validatePerformanceEntry, buildPerformanceSummary } from "./reel-performance.js";
 import { sendAutoRefillEmail } from "./email-alerts.js";
 import { createMetaAdsService } from "./meta-ads.js";
+import { createYouTubeAnalyticsService } from "./youtube-analytics.js";
+import { createMetaOrganicService } from "./meta-organic.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -118,6 +120,41 @@ app.use("/api", authSecurity.apiMiddleware);
 app.use("/outputs", authSecurity.outputsMiddleware, express.static(OUTPUT_DIR));
 
 const metaAds = createMetaAdsService({ dataDir: DATA_DIR });
+const youtubeAnalytics = createYouTubeAnalyticsService({ dataDir: DATA_DIR });
+const metaOrganic = createMetaOrganicService({ dataDir: DATA_DIR });
+
+function readOAuthCookies(req) {
+  return Object.fromEntries(String(req.headers.cookie || "").split(";").map(part => {
+    const index = part.indexOf("=");
+    return index < 0 ? ["", ""] : [part.slice(0, index).trim(), decodeURIComponent(part.slice(index + 1).trim())];
+  }).filter(([name]) => name));
+}
+function setOAuthCookie(res, name, value, maxAge=600) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", name + "=" + value + "; HttpOnly; SameSite=Lax; Path=/api; Max-Age=" + maxAge + secure);
+}
+app.get("/api/youtube/status", (_req,res)=>res.json(youtubeAnalytics.status()));
+app.get("/api/youtube/connect", (_req,res)=>{
+  try { const a=youtubeAnalytics.authorizationUrl(); setOAuthCookie(res,"youtube_oauth_state",a.state); return res.redirect(302,a.url); }
+  catch(e){ return res.status(e.status||500).send(e.message||"Google OAuth start failed."); }
+});
+app.get("/api/youtube/callback", async(req,res)=>{
+  const cookies=readOAuthCookies(req); setOAuthCookie(res,"youtube_oauth_state","",0);
+  try { await youtubeAnalytics.complete({code:req.query.code,state:req.query.state,expectedState:cookies.youtube_oauth_state,error:req.query.error,errorDescription:req.query.error_description}); return res.redirect("/analytics.html?youtube=connected"); }
+  catch(e){ console.error("[youtube-oauth] "+(e.message||"failed")); return res.redirect("/analytics.html?youtube_error="+encodeURIComponent(e.message||"YouTube connection failed.")); }
+});
+app.post("/api/youtube/disconnect",(_req,res)=>res.json(youtubeAnalytics.disconnect()));
+app.get("/api/meta-organic/status",(_req,res)=>res.json(metaOrganic.status()));
+app.get("/api/meta-organic/connect",(_req,res)=>{
+  try { const a=metaOrganic.authorizationUrl(); setOAuthCookie(res,"meta_organic_oauth_state",a.state); return res.redirect(302,a.url); }
+  catch(e){ return res.status(e.status||500).send(e.message||"Meta OAuth start failed."); }
+});
+app.get("/api/meta-organic/callback",async(req,res)=>{
+  const cookies=readOAuthCookies(req); setOAuthCookie(res,"meta_organic_oauth_state","",0);
+  try { await metaOrganic.complete({code:req.query.code,state:req.query.state,expectedState:cookies.meta_organic_oauth_state,error:req.query.error,errorDescription:req.query.error_description}); return res.redirect("/analytics.html?meta=connected"); }
+  catch(e){ console.error("[meta-organic-oauth] "+(e.message||"failed")); return res.redirect("/analytics.html?meta_error="+encodeURIComponent(e.message||"Meta connection failed.")); }
+});
+app.post("/api/meta-organic/disconnect",(_req,res)=>res.json(metaOrganic.disconnect()));
 
 app.get("/api/meta/status", (_req, res) => {
   res.json(metaAds.status());
@@ -2002,28 +2039,31 @@ app.get("/api/reel-performance", (_req, res) => {
 
 app.post("/api/reel-performance/sync", async (req, res) => {
   const platform = String(req.body?.platform || "all").toLowerCase();
-  if (!["all", "youtube", "instagram", "facebook"].includes(platform)) {
-    return res.status(400).json({ error: "Unsupported analytics platform." });
-  }
+  if (!["all", "youtube", "instagram", "facebook"].includes(platform)) return res.status(400).json({ error: "Unsupported analytics platform." });
   try {
-    const result = await syncBufferReelPerformance(platform);
+    const targets = platform === "all" ? ["youtube","instagram","facebook"] : [platform];
+    const results = [];
+    for (const target of targets) {
+      const result = target === "youtube" ? await youtubeAnalytics.sync() : await metaOrganic.sync(target);
+      results.push(result);
+    }
+    const incoming = results.flatMap(x => x.entries || []);
     const previous = readPerformanceEntries(PERFORMANCE_FILE);
-    const retained = platform === "all" ? [] : previous.filter(item => String(item.platform || "").toLowerCase() !== platform);
-    const updated = [...retained, ...(result.entries || [])]
-      .sort((a, b) => String(b.postedAt || "").localeCompare(String(a.postedAt || "")))
-      .slice(0, 500);
-    // Keep the previous snapshot when a successful provider response contains no matching posts.
-    const saved = result.entries?.length ? updated : previous;
-    if (result.entries?.length) writePerformanceEntries(PERFORMANCE_FILE, saved);
-    const meta = readPerformanceSyncMeta();
-    const now = new Date().toISOString();
-    meta.syncedAt = now;
-    meta.platformSync = { ...(meta.platformSync || {}), [platform]: now };
-    fs.writeFileSync(PERFORMANCE_META_FILE, JSON.stringify(meta, null, 2), "utf8");
-    return res.json({ ...result, entries: saved, summary: buildBufferPerformanceSummary(saved), syncedAt: now, platformSync: meta.platformSync, retainedPreviousSnapshot: !result.entries?.length });
-  } catch (error) {
-    console.error("[reel-performance-sync] " + (error.message || "Unknown error"));
-    return res.status(error.status || 502).json({ error: error.message || "Buffer performance sync नहीं हो पाया।" });
+    const retained = previous.filter(item => !targets.includes(String(item.platform || "").toLowerCase()));
+    const updated = [...retained, ...incoming].sort((a,b)=>String(b.postedAt||"").localeCompare(String(a.postedAt||""))).slice(0,1000);
+    const saved = incoming.length ? updated : previous;
+    if (incoming.length) writePerformanceEntries(PERFORMANCE_FILE,saved);
+    const meta = readPerformanceSyncMeta(), stamp = new Date().toISOString();
+    meta.syncedAt = stamp;
+    meta.platformSync = {...(meta.platformSync||{})};
+    for (const target of targets) meta.platformSync[target] = stamp;
+    meta.sources = {...(meta.sources||{})};
+    for (const target of targets) meta.sources[target] = target === "youtube" ? "youtube-analytics" : "meta-graph";
+    fs.writeFileSync(PERFORMANCE_META_FILE,JSON.stringify(meta,null,2),"utf8");
+    return res.json({entries:saved,summary:buildBufferPerformanceSummary(saved),syncedAt:stamp,platformSync:meta.platformSync,source:"direct-platform-apis",platform,results:results.map(x=>({platform:x.platform,count:x.entries?.length||0,source:x.source})),retainedPreviousSnapshot:!incoming.length});
+  } catch(error) {
+    console.error("[reel-performance-sync] "+(error.message||"Unknown error"));
+    return res.status(error.status||502).json({error:error.message||"Direct platform analytics sync नहीं हो पाया। Saved data सुरक्षित है।"});
   }
 });
 
