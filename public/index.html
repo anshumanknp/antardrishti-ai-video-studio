@@ -445,6 +445,7 @@
         </div>
         <div class="queue-tools">
           <button id="startQueuedProductionBtn" class="primary-btn" type="button" style="min-height:35px;padding:8px 11px">Start Production</button>
+          <button id="scheduleYoutubeBtn" class="secondary-btn" type="button" style="min-height:35px;padding:8px 11px">Schedule on YouTube</button>
           <input id="searchInput" type="search" aria-label="Search videos" placeholder="Search topics…">
           <select id="filterStatus" aria-label="Filter by status">
             <option value="all">All statuses</option>
@@ -840,13 +841,15 @@
           : ["failed", "error"].includes(rawStatus) ? "Failed" : rawStatus.replace(/_/g, " ");
         return escapeHtml(item.platform || item.channelName || "Platform") + ": " + escapeHtml(label);
       }).join(" · ");
+      const yt = job.youtubePublishing || {};
+      const youtubeStatus = yt.status ? "YouTube: " + yt.status + (yt.publishAt ? " · " + formatDate(yt.publishAt) : "") + (yt.error ? " · " + yt.error : "") : "YouTube: Awaiting Schedule";
       return `
         <tr data-job-id="${escapeHtml(job.id)}">
           <td><div class="video-title">${escapeHtml(job.topic)}</div><div class="video-meta">Hindi 90% · English 10% · 9:16 vertical</div></td>
           <td><span class="format-pill">${formatLabel}</span></td>
           <td>${escapeHtml(job.duration)} sec</td>
           <td>${formatDate(job.createdAt)}</td>
-          <td><span class="format-pill">${escapeHtml(statusLabels[job.status] || job.status || "Brief created")}</span>${platformStatus ? '<div class="video-meta">' + platformStatus + '</div>' : ""}</td>
+          <td><span class="format-pill">${escapeHtml(statusLabels[job.status] || job.status || "Brief created")}</span>${platformStatus ? '<div class="video-meta">' + platformStatus + '</div>' : ""}<div class="video-meta">' + escapeHtml(youtubeStatus) + '</div></td>
           <td><button class="open-script" type="button">Open Studio</button></td>
           <td>${job.status === "review" && job.renderedVideoFile && job.platformCopy?.facebookCaption && job.platformCopy?.instagramCaption && job.platformCopy?.youtubeTitle && job.platformCopy?.youtubeDescription && job.platformCopy?.youtubeTags
             ? '<button class="approve-job" type="button">Final Review · Approve</button>'
@@ -3000,6 +3003,21 @@
       failures.length > 0);
     await loadJobs();
   }
+  document.getElementById("scheduleYoutubeBtn").addEventListener("click", async event => {
+    const button=event.currentTarget;
+    const confirmed=window.confirm("YouTube पर eligible exported videos सीधे upload और schedule करें?\n\nपहली तारीख 22 Dec 2026, सुबह 10:00 IST होगी। हर दिन एक video। Buffer queue पर कोई असर नहीं होगा।");
+    if(!confirmed)return;
+    button.disabled=true;const previous=button.textContent;button.textContent="YouTube scheduling…";
+    try{
+      const response=await fetch("/api/youtube/publishing/schedule",{method:"POST"});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error||"YouTube scheduling असफल रही।");
+      const scheduled=result.scheduled||0,failed=result.failed||0;
+      setMessage(scheduled+" वीडियो YouTube पर schedule हुए।"+(failed?" "+failed+" असफल।":""));
+      await loadJobs();
+    }catch(error){setMessage(error.message||"YouTube scheduling असफल रही।",true)}
+    finally{button.disabled=false;button.textContent=previous}
+  });
   document.getElementById("startQueuedProductionBtn").addEventListener("click", async event => {
     const button = event.currentTarget;
     const pendingJobs = jobs.filter(job => ["brief_created", "script_ready"].includes(job.status));
