@@ -107,24 +107,20 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
   <section class="panel" aria-labelledby="autoRefillTitle">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
       <div>
-        <h2 id="autoRefillTitle">Buffer Auto-Refill · YouTube Only</h2>
-        <p class="help" style="margin:5px 0 0">Approved videos में से केवल YouTube Buffer channel के खाली slots भरें। Instagram और Facebook इस Auto-Refill में शामिल नहीं हैं।</p>
+        <h2 id="autoRefillTitle">Buffer · Existing Scheduled Posts (Read Only)</h2>
+        <p class="help" style="margin:5px 0 0">Buffer का उपयोग केवल पहले से scheduled posts और उनके status को देखने के लिए होगा। Antardrishti अब Buffer पर कोई नया post schedule नहीं करेगा।</p>
         <p class="help" id="autoRefillStatus" aria-live="polite" style="margin:7px 0 0">Auto-Refill बंद है।</p>
       </div>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-        <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer">
-          <input id="autoRefillToggle" type="checkbox" style="width:20px;height:20px;accent-color:var(--green)">
-          Enable Auto-Refill
-        </label>
-        <button class="btn primary" id="refillNowBtn" type="button">↻ Refill Now</button>
+        <span class="help">Read-only tracking · नए posts बंद</span>
       </div>
     </div>
-    <p class="help" style="margin:10px 0 0">Auto-Refill दिन में एक बार अपने आप check करेगा। Refill Now दबाकर तुरंत check कर सकते हैं। Approved backlog से केवल YouTube Buffer queue भरेगी। YouTube की daily limit या Buffer limit आने पर बाकी posts सुरक्षित रहेंगी। Existing Buffer posts edit या delete नहीं होंगी।</p>
+    <p class="help" style="margin:10px 0 0">केवल Sync with Buffer से पहले से scheduled posts और उनके status refresh करें। कोई नया post queue नहीं होगा।</p>
     <p class="help" id="autoRefillEmailStatus" style="margin:7px 0 0">Email alerts configuration जाँची जा रही है…</p>
   </section>
 
   <section class="panel" aria-labelledby="bufferHubTitle">
-    <h2 id="bufferHubTitle">Buffer Publishing · YouTube</h2>\n    <p class="help">YouTube Shorts के लिए Buffer queue और schedule यहीं manage करें। Facebook और Instagram को ऊपर Meta Direct से publish करें।</p>
+    <h2 id="bufferHubTitle">Buffer Queue Monitor · Existing YouTube Posts</h2>\n    <p class="help">यहाँ केवल Buffer पर पहले से scheduled YouTube posts का status देखें। नए posts Antardrishti Direct API से publish होंगे।</p>
     <p class="help">ऊपर का “Sync with Buffer” बटन YouTube Buffer posts और उनके status को refresh करता है।</p>
   </section>
 
