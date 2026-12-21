@@ -70,7 +70,7 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
     <div>
       <div class="eyebrow">Publishing operations</div>
       <h1>Publishing Centre</h1>
-      <p class="sub">Direct publishing history देखें। Buffer में केवल पहले से scheduled/pending posts track होंगी।</p>
+      <p class="sub">Meta Direct और Buffer दोनों से publish हुई posts, schedules और statuses एक ही Publishing Centre में देखें।</p>
       <div class="sync-info" id="syncInfo">अभी Buffer sync नहीं हुआ है।</div>
     </div>
   </section>
@@ -81,7 +81,7 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
     <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:10px">
       <div>
         <h2 id="directHubTitle">Direct Publishing · YouTube, Instagram & Facebook</h2>
-        <p class="help" style="margin:5px 0 0">YouTube videos, Instagram Reels और Facebook Page Reels को उनके Direct APIs से publish और schedule करें। Buffer केवल पहले से scheduled/pending posts track करेगा।</p>
+        <p class="help" style="margin:5px 0 0">YouTube videos, Instagram Reels और Facebook Page Reels को उनके Direct APIs से publish और schedule करें। Buffer केवल पुराने scheduled posts track करेगा।</p>
         <p class="help" id="directHubStatus" style="margin:6px 0 0">Direct connections जाँचे जा रहे हैं…</p>
       </div>
       <div class="toplinks">
@@ -106,6 +106,27 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
     <div class="footer" id="metaLiveStatus" aria-live="polite">Meta live status अभी check नहीं हुआ है। “Check Meta Posts” दबाकर Facebook और Instagram का status जाँचें।</div>
   </section>
 
+  <section class="panel" aria-labelledby="autoRefillTitle">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <div>
+        <h2 id="autoRefillTitle">Buffer · Existing Scheduled Posts (Read Only)</h2>
+        <p class="help" style="margin:5px 0 0">Buffer का उपयोग केवल पहले से scheduled posts और उनके status को देखने के लिए होगा। Antardrishti अब Buffer पर कोई नया post schedule नहीं करेगा।</p>
+        <p class="help" id="autoRefillStatus" aria-live="polite" style="margin:7px 0 0">Auto-Refill बंद है।</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <span class="help">Read-only tracking · नए posts बंद</span>
+      </div>
+    </div>
+    <p class="help" style="margin:10px 0 0">केवल Sync with Buffer से पहले से scheduled posts और उनके status refresh करें। कोई नया post queue नहीं होगा।</p>
+    <p class="help" id="autoRefillEmailStatus" style="margin:7px 0 0">Email alerts configuration जाँची जा रही है…</p>
+  </section>
+
+  <section class="panel" aria-labelledby="bufferHubTitle">
+    <h2 id="bufferHubTitle">Buffer Queue Monitor · Existing YouTube Posts</h2>
+    <p class="help">यहाँ केवल Buffer पर पहले से scheduled YouTube posts का status देखें। नए posts Antardrishti Direct API से publish होंगे।</p>
+    <p class="help">ऊपर का “Sync with Buffer” बटन YouTube Buffer posts और उनके status को refresh करता है।</p>
+  </section>
+
   <section class="cards" aria-label="आज की publishing स्थिति">
     <article class="card"><div class="num" id="todayPostCount">—</div><div class="label">आज की Scheduled / Published posts</div></article>
     <article class="card"><div class="num" id="todayEmptySlots">—</div><div class="label">आज के खाली slots (प्रति channel 1 post)</div></article>
@@ -126,19 +147,23 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
       </div>
     </div>
     <div class="calendar-grid" id="calendarGrid" aria-live="polite"></div>
-    <div class="footer" id="calendarSummary">Pending Buffer posts की publishing dates यहाँ दिखेंगी।</div>
+    <div class="footer" id="calendarSummary">Buffer sync के बाद calendar में publishing dates दिखेंगी।</div>
   </section>
 
   <section class="panel" id="recordsPanel">
     <h2>Publishing records</h2>
-    <p class="help">यह सूची केवल Buffer की Scheduled/Pending posts दिखाती है।</p>
+    <p class="help">चुनी हुई तारीख की posts और उनका Buffer status। किसी Scheduled post को यहीं से manually reschedule या cancel कर सकते हैं।</p>
     <div class="filters">
       <input id="searchBox" type="search" placeholder="Video, caption, channel या Post ID खोजें">
       <select id="channelFilter"><option value="">All channels</option></select>
       <select id="statusFilter">
         <option value="">All statuses</option>
         <option value="scheduled">Scheduled</option>
-        
+        <option value="sent">Sent</option>
+        <option value="error">Error</option>
+        <option value="not_found">Not found in sync</option>
+        <option value="failed">Submission failed</option>
+        <option value="pending">Pending verification</option>
       </select>
       <input id="fromDate" type="date" aria-label="From date">
       <input id="toDate" type="date" aria-label="To date">
@@ -146,15 +171,26 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
     <div class="table-wrap">
       <table>
         <thead><tr>
-          <th>Scheduled date</th><th>Platform & channel</th><th>Post content</th><th>Status</th><th>Buffer Post ID</th><th>Details</th><th>Actions</th>
+          <th>Scheduled / activity date</th><th>Platform & channel</th><th>Video / post content</th><th>Status</th><th>Buffer Post ID</th><th>Details</th><th>Actions</th>
         </tr></thead>
         <tbody id="recordsBody"><tr><td colspan="7" class="empty">Sync with Buffer दबाकर वास्तविक records लाएँ।</td></tr></tbody>
       </table>
     </div>
-    <div class="footer" id="resultFooter">केवल pending/scheduled posts track होती हैं।</div>
+    <div class="footer" id="resultFooter">Sync Buffer records को पढ़ता है। Scheduled post के Reschedule और Cancel actions सीधे Buffer में बदलाव करते हैं।</div>
   </section>
 
-  <div class="footer">Antardrishti Publishing Centre · Buffer is used only to track existing pending/scheduled posts.</div>
+  <details class="panel">
+    <summary style="cursor:pointer;font-weight:700">Advanced: Studio submission diagnostics</summary>
+    <h2 style="margin-top:12px">Studio submission attempts</h2>
+    <p class="help">हर Queue action और selected channel का result यहाँ रखा जाएगा। इससे यह पता चलेगा कि post Buffer ने स्वीकार की थी, reject की थी, या उसका status verify नहीं हुआ।</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Batch date</th><th>Video</th><th>Platform / channel</th><th>Submission</th><th>Buffer Post ID</th><th>Error / verification</th></tr></thead>
+        <tbody id="attemptsBody"><tr><td colspan="6" class="empty">अभी local submission records load नहीं हुए हैं।</td></tr></tbody>
+      </table>
+    </div>
+  </details>
+  <div class="footer">Antardrishti Publishing Centre · Sync is read-only; Reschedule and Cancel update eligible Scheduled posts in Buffer · Recent two-year history window, subject to Buffer retention and API pagination limits.</div>
 </div>
 
 <script src="/pwa.js"></script>
@@ -171,6 +207,10 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
   var selectedCalendarDate="";
   var syncBtn=document.getElementById("syncBtn");
   var notice=document.getElementById("notice");
+  var autoRefillToggle=document.getElementById("autoRefillToggle");
+  var autoRefillStatus=document.getElementById("autoRefillStatus");
+  var refillNowBtn=document.getElementById("refillNowBtn");
+  var autoRefillEmailStatus=document.getElementById("autoRefillEmailStatus");
   var directHubStatus=document.getElementById("directHubStatus");
   var directRecordsBody=document.getElementById("directRecordsBody");
   var directHubFooter=document.getElementById("directHubFooter");
@@ -259,6 +299,11 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
       directHubStatus.textContent=error.message||"Direct connections unavailable.";
       directRecordsBody.innerHTML='<tr><td colspan="7" class="empty">'+escapeHtml(error.message||"Load error")+'</td></tr>';
     }
+  }
+
+  async function loadAutoRefillSettings(){
+    if(autoRefillStatus)autoRefillStatus.textContent="Buffer read-only · Auto-Refill disabled.";
+    if(autoRefillEmailStatus)autoRefillEmailStatus.textContent="Buffer केवल पुराने scheduled posts track करेगा।";
   }
 
   function escapeHtml(value){
@@ -382,7 +427,7 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
     var date=new Date(data.syncedAt);
     document.getElementById("syncInfo").textContent="Last sync: "+(Number.isNaN(date.getTime())?"unknown":date.toLocaleString("en-IN"))+
       " · "+Number(data.postCount||0)+" Buffer posts · "+Number(data.pageCount||0)+" API page(s)";
-    var noticeText=Number(data.postCount||0)===0?"Buffer में कोई pending/scheduled post नहीं मिली।":"Buffer की pending/scheduled posts sync हो गईं।";
+    var noticeText=data.hasMore?"Buffer history में 1,000 से अधिक records हैं। इस sync में पहले 1,000 records दिखाए गए हैं; शेष के लिए date/channel-scoped sync की जरूरत होगी.":"Buffer के available recent records sync हो गए हैं।";
     showNotice(noticeText,data.hasMore);
   }
   function renderChannelFilter(data){
@@ -591,7 +636,7 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
       allRows=buildRows(result);
       renderRows();
       renderCalendar();
-
+      renderAttempts(result);
     }catch(error){
       showNotice(error.message||"Buffer sync पूरा नहीं हो पाया। PowerShell में [buffer-tracker] log देखें।",true);
     }finally{
@@ -701,10 +746,13 @@ h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{c
   });
   document.getElementById("recordsBody").addEventListener("click",handlePostAction);
   syncBtn.addEventListener("click",sync);
+  // Buffer is read-only: no manual refill action.
+  window.setInterval(loadAutoRefillSettings,60000);
   renderCalendar();
   loadDirectHub();
+  loadAutoRefillSettings();
   // Buffer history sync is manual to avoid expensive API calls and rate limits on page entry.
-  document.getElementById("syncInfo").textContent="Ready. Sync दबाकर केवल pending/scheduled posts देखें।";
+  document.getElementById("syncInfo").textContent="Ready. Sync with Buffer दबाकर latest posts और statuses पढ़ें।";
 })();
 </script>
 </body>
