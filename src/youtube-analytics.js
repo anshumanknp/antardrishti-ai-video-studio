@@ -24,7 +24,7 @@ export function createYouTubeAnalyticsService({dataDir, fetchImpl=fetch, now=()=
   function encrypt(token){const iv=randomBytes(12),c=createCipheriv("aes-256-gcm",key,iv),data=Buffer.concat([c.update(JSON.stringify(token),"utf8"),c.final()]);return {iv:iv.toString("base64"),tag:c.getAuthTag().toString("base64"),data:data.toString("base64"),connectedAt:new Date(now()).toISOString()}}
   function decrypt(){const saved=read();if(!saved||!key)return null;try{const d=createDecipheriv("aes-256-gcm",key,Buffer.from(saved.iv,"base64"));d.setAuthTag(Buffer.from(saved.tag,"base64"));return {...JSON.parse(Buffer.concat([d.update(Buffer.from(saved.data,"base64")),d.final()]).toString("utf8")),connectedAt:saved.connectedAt}}catch{throw fail("Saved YouTube token decrypt नहीं हुआ। Encryption key न बदली हो, जाँचें।",500)}}
   function status(){const s=read();return {configured,connected:Boolean(s),redirectUri,connectedAt:s?.connectedAt||null,message:!clientId||!clientSecret?"GOOGLE_CLIENT_ID और GOOGLE_CLIENT_SECRET local .env में जोड़ें।":!key?"YOUTUBE_TOKEN_ENCRYPTION_KEY या ADMIN_SESSION_SECRET configure करें।":s?"YouTube Analytics connected.":"YouTube connect करें।"}}
-  function authorizationUrl(){if(!configured)throw fail(status().message,503);const state=randomBytes(32).toString("hex");pending.set(state,now()+600000);const u=new URL(AUTH_URL);u.searchParams.set("client_id",clientId);u.searchParams.set("redirect_uri",redirectUri);u.searchParams.set("response_type","code");u.searchParams.set("scope","https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly");u.searchParams.set("access_type","offline");u.searchParams.set("prompt","consent");u.searchParams.set("include_granted_scopes","true");u.searchParams.set("state",state);return {url:u.toString(),state}}
+  function authorizationUrl(){if(!configured)throw fail(status().message,503);const state=randomBytes(32).toString("hex");pending.set(state,now()+600000);const u=new URL(AUTH_URL);u.searchParams.set("client_id",clientId);u.searchParams.set("redirect_uri",redirectUri);u.searchParams.set("response_type","code");u.searchParams.set("scope","https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/youtube.upload");u.searchParams.set("access_type","offline");u.searchParams.set("prompt","consent");u.searchParams.set("include_granted_scopes","true");u.searchParams.set("state",state);return {url:u.toString(),state}}
   async function complete({code,state,expectedState,error,errorDescription}){if(error)throw fail(errorDescription||error,400);const a=String(state||""),b=String(expectedState||""),exp=pending.get(a);pending.delete(a);if(!a||a.length!==b.length||!timingSafeEqual(Buffer.from(a),Buffer.from(b))||!exp||exp<=now())throw fail("Google OAuth state invalid या expire हो गया। फिर Connect करें।",400);const body=new URLSearchParams({code,client_id:clientId,client_secret:clientSecret,redirect_uri:redirectUri,grant_type:"authorization_code"});const r=await fetchImpl(TOKEN_URL,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});const d=await r.json().catch(()=>({}));if(!r.ok||!d.refresh_token)throw fail(d.error_description||d.error||"Google refresh token नहीं मिला। Revoke access करके फिर Connect करें।",502);write(encrypt({refreshToken:d.refresh_token,accessToken:d.access_token,expiresAt:now()+Number(d.expires_in||3600)*1000}));return status()}
   async function accessToken(){const saved=decrypt();if(!saved?.refreshToken)throw fail("YouTube अभी connected नहीं है। पहले Connect करें।",409);if(saved.accessToken&&saved.expiresAt>now()+60000)return saved.accessToken;const r=await fetchImpl(TOKEN_URL,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,refresh_token:saved.refreshToken,grant_type:"refresh_token"})});const d=await r.json().catch(()=>({}));if(!r.ok||!d.access_token)throw fail(d.error_description||d.error||"Google token refresh failed.",401);write(encrypt({...saved,accessToken:d.access_token,expiresAt:now()+Number(d.expires_in||3600)*1000}));return d.access_token}
   async function get(url,token){const r=await fetchImpl(url,{headers:{Authorization:"Bearer "+token}});const d=await r.json().catch(()=>({}));if(!r.ok)throw fail(d.error?.message||"YouTube API request failed.",r.status===401?401:502);return d}
@@ -36,6 +36,36 @@ export function createYouTubeAnalyticsService({dataDir, fetchImpl=fetch, now=()=
     const entries=rows.map(row=>{const id=row[ix.video],v=videos.get(id),n=k=>ix[k]===undefined?null:Number(row[ix[k]]);return {id:"youtube:"+id,videoId:id,title:v?.snippet?.title||"YouTube video",platform:"youtube",postedAt:v?.snippet?.publishedAt||null,externalLink:"https://www.youtube.com/watch?v="+id,views:n("views"),reach:null,reactions:n("likes"),comments:n("comments"),shares:n("shares"),estimatedMinutesWatched:n("estimatedMinutesWatched"),averageViewDuration:n("averageViewDuration"),metricsUpdatedAt:new Date(now()).toISOString(),source:"youtube-analytics"}}).sort((a,b)=>(b.views||0)-(a.views||0));
     return {entries,syncedAt:new Date(now()).toISOString(),source:"youtube-analytics",platform:"youtube",summary:{reelCount:entries.length,totals:entries.reduce((s,x)=>{for(const k of ["views","reactions","comments","shares"])s[k]=(s[k]||0)+(x[k]||0);return s},{})}};
   }
+  async function listChannelVideos(){
+    const token=await accessToken();
+    const channel=await get(new URL(YT_API+"/channels?part=contentDetails&mine=true"),token);
+    const playlistId=channel.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+    if(!playlistId)throw fail("Connected YouTube channel की uploads playlist नहीं मिली।",404);
+    const items=[];let pageToken="";
+    for(let page=0;page<20;page++){
+      const u=new URL(YT_API+"/playlistItems");u.searchParams.set("part","contentDetails,snippet");u.searchParams.set("playlistId",playlistId);u.searchParams.set("maxResults","50");if(pageToken)u.searchParams.set("pageToken",pageToken);
+      const data=await get(u,token);items.push(...(data.items||[]));pageToken=data.nextPageToken||"";if(!pageToken)break;
+    }
+    const ids=items.map(x=>x.contentDetails?.videoId).filter(Boolean),videos=[];
+    for(let i=0;i<ids.length;i+=50){const u=new URL(YT_API+"/videos");u.searchParams.set("part","snippet,status");u.searchParams.set("id",ids.slice(i,i+50).join(","));const data=await get(u,token);videos.push(...(data.items||[]))}
+    return videos.map(v=>({id:v.id,title:v.snippet?.title||"",publishedAt:v.snippet?.publishedAt||null,privacyStatus:v.status?.privacyStatus||"",publishAt:v.status?.publishAt||null,uploadStatus:v.status?.uploadStatus||""}));
+  }
+  async function uploadAndSchedule({filePath,title,description="",tags=[],publishAt}){
+    const token=await accessToken();
+    if(!fs.existsSync(filePath))throw fail("Exported video file नहीं मिली।",404);
+    const stat=fs.statSync(filePath);if(!stat.size)throw fail("Video file खाली है।",422);
+    const mimeType="video/mp4";
+    const init=await fetchImpl("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json","X-Upload-Content-Length":String(stat.size),"X-Upload-Content-Type":mimeType},body:JSON.stringify({snippet:{title:String(title).slice(0,100),description:String(description).slice(0,5000),tags:Array.isArray(tags)?tags.slice(0,30):[]},status:{privacyStatus:"private",publishAt}})});
+    if(!init.ok) {const d=await init.json().catch(()=>({}));throw fail(d.error?.message||"YouTube upload शुरू नहीं हो पाया।",init.status)}
+    const uploadUrl=init.headers.get("location");if(!uploadUrl)throw fail("YouTube ने resumable upload URL नहीं दिया।",502);
+    const stream=fs.createReadStream(filePath);
+    let response;
+    try{response=await fetchImpl(uploadUrl,{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":mimeType,"Content-Length":String(stat.size)},body:stream,duplex:"half"})}
+    catch(error){stream.destroy();throw error}
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok||!data.id)throw fail(data.error?.message||"YouTube upload असफल हुआ।",response.status||502);
+    return {videoId:data.id,title:data.snippet?.title||title,publishAt:data.status?.publishAt||publishAt,privacyStatus:data.status?.privacyStatus||"private",url:"https://www.youtube.com/watch?v="+data.id};
+  }
   function disconnect(){try{fs.rmSync(store,{force:true})}catch{}return status()}
-  return {status,authorizationUrl,complete,sync,disconnect};
+  return {status,authorizationUrl,complete,sync,listChannelVideos,uploadAndSchedule,disconnect};
 }
