@@ -846,7 +846,7 @@
         </div>
         <div class="studio-step-actions">
           <span class="panel-kicker">Video, voice और subtitles तैयार होने के बाद अगले चरण पर जाएँ।</span>
-          <button class="primary-btn" id="goToPublishingStepBtn" type="button">Next: Captions & Publishing →</button>
+          <button class="primary-btn" id="goToPublishingStepBtn" type="button">Next: Captions & Buffer →</button>
         </div>
       </section>
       <section class="studio-step-page" id="publishingStepPage">
@@ -962,7 +962,34 @@
           <p class="buffer-result" id="directPublishResult" role="status"></p>
         </div>
 
-
+        <div class="buffer-publish-panel" aria-labelledby="bufferPublishTitle" style="margin:0">
+          <div class="buffer-panel-head">
+            <h2 id="bufferPublishTitle">Buffer Publishing</h2>
+            <span class="buffer-status-pill" id="bufferConnectionStatus">Not connected</span>
+          </div>
+          <p class="buffer-help">Final video एक बार Cloudinary पर अपने-आप upload होगा। फिर केवल चुने हुए <strong>YouTube</strong> channel पर saved title और description के साथ Buffer Queue में जाएगा। Instagram और Facebook यहाँ उपलब्ध नहीं होंगे।</p>
+          <div class="buffer-channel-selector">
+            <label>BUFFER CHANNELS · SELECT THE CHANNELS TO QUEUE</label>
+            <div class="buffer-channel-list" id="bufferChannelList" aria-live="polite">
+              <p class="buffer-help">पहले Buffer connect करें।</p>
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:500">
+            <input id="bufferAiDisclosure" type="checkbox" checked style="width:auto;min-height:0">
+            Mark this post as AI-generated where the channel supports disclosure
+          </label>
+          <p class="buffer-help">Automatic daily scheduling ON · हर Buffer account पर एक calendar date में अधिकतम 1 post। अगली खाली तारीख अपने-आप चुनी जाएगी (channel के local time में सुबह 10:00 बजे)।</p>
+          <div class="buffer-actions">
+            <button class="secondary-btn" id="refreshBufferChannelsBtn" type="button">Connect / Refresh Buffer</button>
+            <button class="primary-btn" id="studioApproveBtn" type="button" hidden>Final Review · Approve</button>
+            <button class="primary-btn" id="sendToBufferBtn" type="button" disabled hidden>Queue / Schedule Selected Channels</button>
+          </div>
+          <p class="buffer-help" id="bufferSetupNote">Buffer API key project की local .env file में सुरक्षित रखें। इसे chat या GitHub में share न करें।</p>
+          <p class="buffer-help" id="bufferHostingNote">पहली बार चलाने से पहले Cloudinary का one-time upload setup पूरा करें।</p>
+          <p class="buffer-help" id="bufferApprovalNote">Final video और platform copy review करके job को Approved करें। उसके बाद एक click में queue करें।</p>
+          <div class="buffer-help" id="bufferQueueHistory" aria-live="polite">इस video के लिए अभी Buffer Queue history नहीं है।</div>
+          <p class="buffer-result" id="bufferResult" role="status"></p>
+        </div>
           </div>
           <p class="privacy-note">Free-tier AI requests are sent to Google. Do not include client names, private therapy notes or other sensitive personal information. Generated scripts need your review before publication.</p>
         </section>
@@ -970,15 +997,15 @@
     </dialog>
     <section id="performance" class="panel" style="margin:18px 0">
       <div class="panel-heading">
-        <div><h2>Reel Performance Intelligence</h2><div class="panel-kicker">Direct YouTube Analytics + Instagram & Facebook Insights</div></div>
+        <div><h2>Reel Performance Intelligence</h2><div class="panel-kicker">Direct YouTube Analytics + Instagram & Facebook Insights + Buffer</div></div>
         <button class="secondary-btn" id="refreshPerformanceBtn" type="button">Sync Analytics</button>
       </div>
-      <p class="subtitle" id="performanceMessage" style="margin:10px 0 16px" aria-live="polite">YouTube Direct और Meta Direct (IG/FB) से Watch Time, Retention %, Subscribers, Views व Saves sync होते हैं।</p>
+      <p class="subtitle" id="performanceMessage" style="margin:10px 0 16px" aria-live="polite">YouTube Direct, Meta Direct (IG/FB) और Buffer से Watch Time, Retention %, Subscribers, Views व Saves sync होते हैं।</p>
       <div id="performanceSummary" style="margin-top:20px"></div>
       <div id="performanceRecommendations" style="margin-top:12px"></div>
       <div style="overflow-x:auto;margin-top:16px"><table style="min-width:960px"><thead><tr><th>Reel</th><th>Platform · Source</th><th>Published</th><th>Views</th><th>Avg Watch</th><th>Retention %</th><th>Subs +</th><th>Reach</th><th>Reactions · Saves · Shares · Comments</th></tr></thead><tbody id="performanceRows"><tr><td colspan="9">Analytics sync करने के लिए Sync Analytics दबाएँ या connect करें…</td></tr></tbody></table></div>
     </section>
-    <p class="footer-note">यह dashboard video briefs और production status manage करता है। Script Studio में Hindi script, voice, scene images, subtitles और cloud-based video rendering उपलब्ध हैं। Publish करने से पहले dashboard में video और social copy को review और approve करें।</p>
+    <p class="footer-note">यह dashboard video briefs और production status manage करता है। Script Studio में Hindi script, voice, scene images, subtitles और cloud-based video rendering उपलब्ध हैं। Buffer Queue में post भेजने से पहले dashboard में status Approved होना जरूरी है।</p>
   </main>
 </div>
 
