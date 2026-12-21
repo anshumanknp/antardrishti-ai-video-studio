@@ -1033,115 +1033,31 @@ async function fetchBufferPostsForOrganization(organization, channelIds, startDa
   return { posts, pageCount, hasMore: hasNextPage };
 }
 
-function buildPublishingTrackerSnapshot(jobs, bufferPosts, channels, syncInfo) {
-  const postsById = new Map(bufferPosts.map(post => [String(post.id), post]));
+function buildPublishingTrackerSnapshot(bufferPosts, channels, syncInfo) {
   const channelById = new Map(channels.map(channel => [String(channel.id), channel]));
-  const attempts = [];
-  const trackedPostIds = new Map();
-
-  for (const job of jobs) {
-    const batches = Array.isArray(job.bufferQueueBatches) ? job.bufferQueueBatches : [];
-    for (const batch of batches) {
-      for (const item of Array.isArray(batch.items) ? batch.items : []) {
-        const attempt = {
-          ...item,
-          batchId: batch.batchId,
-          batchCreatedAt: batch.createdAt,
-          batchStatus: batch.status,
-          jobId: job.id,
-          topic: job.topic,
-          videoStatus: job.status
-        };
-        if (item.postId) trackedPostIds.set(String(item.postId), attempt);
-        attempts.push(attempt);
-      }
-    }
-
-    const legacy = Array.isArray(job.bufferQueuedPosts) ? job.bufferQueuedPosts : [];
-    for (const item of legacy) {
-      if (item.postId && trackedPostIds.has(String(item.postId))) continue;
-      const attempt = {
-        ...item,
-        batchId: item.batchId || null,
-        batchCreatedAt: item.queuedAt || null,
-        batchStatus: "legacy",
-        attemptStatus: "submitted",
-        jobId: job.id,
-        topic: job.topic,
-        videoStatus: job.status
-      };
-      if (item.postId) trackedPostIds.set(String(item.postId), attempt);
-      attempts.push(attempt);
-    }
-  }
-
-  const enrichedAttempts = attempts.map(attempt => {
-    const bufferPost = attempt.postId ? postsById.get(String(attempt.postId)) : null;
-    const channel = channelById.get(String(attempt.channelId));
-    let verificationStatus = "submission_failed";
-    const attemptStatus = String(attempt.attemptStatus || attempt.status || "").toLowerCase();
-    if (attemptStatus === "cancelled") verificationStatus = "cancelled";
-    else if (attempt.postId) verificationStatus = bufferPost ? "matched" : "not_found";
-    else if (["pending", "processing", "submitted"].includes(attemptStatus)) {
-      verificationStatus = "pending";
-    }
-    return {
-      ...attempt,
-      channelName: attempt.channelName || channel?.name || "",
-      platform: attempt.platform || channel?.service || "",
-      verificationStatus,
-      bufferStatus: bufferPost?.status || null,
-      dueAt: bufferPost?.dueAt || attempt.dueAt || null,
-      sentAt: bufferPost?.sentAt || null,
-      bufferError: bufferPost?.error?.message || null,
-      externalLink: bufferPost?.externalLink || null
-    };
-  });
-
-  const enrichedPosts = bufferPosts.map(post => {
-    const tracked = trackedPostIds.get(String(post.id));
-    const channel = channelById.get(String(post.channelId));
-    return {
+  const pendingPosts = bufferPosts
+    .filter(post => ["scheduled", "pending", "processing"].includes(String(post.status || "").toLowerCase()))
+    .map(post => ({
       ...post,
-      channelName: channel?.name || "",
-      isStudioTracked: Boolean(tracked),
-      jobId: tracked?.jobId || null,
-      topic: tracked?.topic || null,
-      batchId: tracked?.batchId || null
-    };
-  });
-
-  const statusCounts = { scheduled: 0, sent: 0, error: 0, other: 0 };
-  for (const post of bufferPosts) {
-    const status = String(post.status || "").toLowerCase();
-    if (status === "scheduled") statusCounts.scheduled += 1;
-    else if (status === "sent") statusCounts.sent += 1;
-    else if (status === "error") statusCounts.error += 1;
-    else statusCounts.other += 1;
-  }
-
+      channelName: channelById.get(String(post.channelId))?.name || "",
+      isStudioTracked: false
+    }));
   return {
     ok: true,
     syncedAt: syncInfo.syncedAt,
-    historyWindowDays: syncInfo.historyWindowDays,
     pageCount: syncInfo.pageCount,
-    postCount: enrichedPosts.length,
+    postCount: pendingPosts.length,
     hasMore: syncInfo.hasMore,
     channels,
     summary: {
-      studioAttempts: enrichedAttempts.length,
-      confirmedInBuffer: enrichedAttempts.filter(item => item.verificationStatus === "matched").length,
-      submissionFailed: enrichedAttempts.filter(item => item.verificationStatus === "submission_failed").length,
-      notFoundInBuffer: enrichedAttempts.filter(item => item.verificationStatus === "not_found").length,
-      pendingVerification: enrichedAttempts.filter(item => item.verificationStatus === "pending").length,
-      cancelled: enrichedAttempts.filter(item => item.verificationStatus === "cancelled").length,
-      ...statusCounts
+      pending: pendingPosts.length,
+      scheduled: pendingPosts.filter(post => String(post.status || "").toLowerCase() === "scheduled").length,
+      processing: pendingPosts.filter(post => ["pending", "processing"].includes(String(post.status || "").toLowerCase())).length
     },
-    attempts: enrichedAttempts,
-    posts: enrichedPosts
+    posts: pendingPosts,
+    attempts: []
   };
 }
-
 
 app.get("/api/buffer/auto-refill", (_req, res) => {
   res.json({ ...readBufferAutoRefillSettings(), emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM) });
@@ -1177,8 +1093,7 @@ app.get("/api/buffer/publishing-tracker", async (_req, res) => {
   if (!bufferTrackerInFlight) {
     bufferTrackerInFlight = (async () => {
       const startedAt = Date.now();
-      const historyWindowDays = 730;
-      const startDate = new Date(Date.now() - historyWindowDays * 24 * 60 * 60 * 1000).toISOString();
+      const startDate = new Date().toISOString();
       const bufferData = await fetchBufferOrganizationsAndChannels();
       const channels = bufferData.organizations.flatMap(organization =>
         (organization.channels || []).map(channel => ({
@@ -1198,13 +1113,8 @@ app.get("/api/buffer/publishing-tracker", async (_req, res) => {
       const pageCount = organizationResults.reduce((total, result) => total + result.pageCount, 0);
       const hasMore = organizationResults.some(result => result.hasMore);
 
-      // Reconcile saved records using the posts already fetched above. Do not
-      // issue one additional Buffer API request for every saved Post ID.
-      await syncPublishedBufferStatuses(bufferPosts);
-      const jobs = readJobs();
-      const snapshot = buildPublishingTrackerSnapshot(jobs, bufferPosts, channels, {
+      const snapshot = buildPublishingTrackerSnapshot(bufferPosts, channels, {
         syncedAt: new Date().toISOString(),
-        historyWindowDays,
         pageCount,
         hasMore
       });
@@ -1470,6 +1380,7 @@ app.post("/api/jobs/:id/generate-social-copy", async (req, res) => {
 });
 
 app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
+  return res.status(410).json({ error: "Buffer is pending-post tracking only. New scheduling is disabled; use YouTube / Meta Direct publishing." });
   const { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });
   if (!BUFFER_API_KEY) {
@@ -2205,7 +2116,6 @@ app.get("/api/reel-performance", (_req, res) => {
 app.post("/api/reel-performance/sync", async (_req, res) => {
   const ytConnected = youtubeDirect.status().connected;
   const metaConnected = metaDirect.status().connected;
-  const bufferConfigured = Boolean(BUFFER_API_KEY);
   if (!ytConnected && !metaConnected && !bufferConfigured) {
     return res.status(503).json({
       error: "Analytics sync के लिए पहले YouTube Direct, Meta Direct (IG/FB) या Buffer connect करें।"
@@ -2218,9 +2128,6 @@ app.post("/api/reel-performance/sync", async (_req, res) => {
   }
   if (metaConnected) {
     tasks.push(metaDirect.fetchReelsInsights().then(rows => ({ source: "meta_insights", rows })));
-  }
-  if (bufferConfigured) {
-    tasks.push(syncBufferReelPerformance().then(result => ({ source: "buffer", rows: result.entries || [] })));
   }
 
   const settled = await Promise.allSettled(tasks);
