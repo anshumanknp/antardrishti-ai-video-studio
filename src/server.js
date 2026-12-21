@@ -1147,37 +1147,18 @@ app.get("/api/buffer/auto-refill", (_req, res) => {
   res.json({ ...readBufferAutoRefillSettings(), emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM) });
 });
 
-app.put("/api/buffer/auto-refill", async (req, res) => {
-  if (typeof req.body?.enabled !== "boolean") {
-    return res.status(400).json({ error: "enabled must be true or false." });
-  }
-  const current = readBufferAutoRefillSettings();
-  const next = { ...current, enabled: req.body.enabled, lastRunMessage: req.body.enabled
-    ? "Auto-Refill enabled. Starting the initial refill now."
-    : "Auto-Refill is paused. Existing Buffer posts are unchanged." };
+app.put("/api/buffer/auto-refill", (_req, res) => {
+  const next = { ...readBufferAutoRefillSettings(), enabled: false,
+    lastRunMessage: "Buffer is read-only. Existing scheduled posts are unchanged." };
   writeBufferAutoRefillSettings(next);
-  if (req.body.enabled) {
-    const result = await runBufferAutoRefill({ force: true });
-    return res.status(result.ok === false && !result.skipped ? 502 : 200).json({
-      ...readBufferAutoRefillSettings(),
-      ...result,
-      emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM)
-    });
-  }
   return res.json({ ...next, emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM) });
 });
 
-app.post("/api/buffer/auto-refill/run", async (_req, res) => {
-  try {
-    const result = await runBufferAutoRefill({ force: true });
-    return res.status(result.ok === false && !result.skipped ? 502 : 200).json({
-      ...readBufferAutoRefillSettings(),
-      ...result,
-      emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM)
-    });
-  } catch (error) {
-    return res.status(502).json({ error: error.message || "Auto-Refill could not run." });
-  }
+app.post("/api/buffer/auto-refill/run", (_req, res) => {
+  const next = { ...readBufferAutoRefillSettings(), enabled: false,
+    lastRunMessage: "Manual Buffer refill is disabled. Existing scheduled posts remain available for tracking." };
+  writeBufferAutoRefillSettings(next);
+  return res.status(403).json({ error: next.lastRunMessage, ...next });
 });
 
 let bufferTrackerInFlight = null;
@@ -4134,11 +4115,13 @@ async function runBufferAutoRefill({ force = false } = {}) {
 
 // The worker checks hourly but performs only one automatic check per India calendar day.
 // The Publishing Centre's Refill Now action bypasses the daily guard.
-const bufferAutoRefillInterval = setInterval(() => {
-  runBufferAutoRefill().catch(error => console.error("[buffer-auto-refill] " + (error?.message || "Unknown error")));
-}, 60 * 60 * 1000);
-bufferAutoRefillInterval.unref?.();
-runBufferAutoRefill().catch(error => console.error("[buffer-auto-refill] " + (error?.message || "Unknown error")));
+// Buffer is read-only for existing scheduled posts. Never auto-enqueue new posts.
+const bufferAutoRefillInterval = null;
+const bufferReadOnlySettings = readBufferAutoRefillSettings();
+if (bufferReadOnlySettings.enabled) {
+  writeBufferAutoRefillSettings({ ...bufferReadOnlySettings, enabled: false,
+    lastRunMessage: "Auto-Refill disabled: Buffer is now read-only for existing scheduled posts." });
+}
 
 const renderWorkerInterval = setInterval(() => {
   processNextRenderTask().catch(error => console.error("[server-render-worker] " + (error?.message || "Unknown error")));
