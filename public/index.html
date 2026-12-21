@@ -895,10 +895,10 @@
 
         <section class="buffer-publish-panel" id="combinedPublishingPanel" aria-labelledby="combinedPublishingTitle">
           <div class="buffer-panel-head">
-            <h2 id="combinedPublishingTitle">Combined Publishing · Meta Direct + Buffer</h2>
+            <h2 id="combinedPublishingTitle">Combined Publishing · YouTube + Meta Direct</h2>
             <span class="buffer-status-pill ready">One Studio · Two publishing routes</span>
           </div>
-          <p class="buffer-help">एक ही जगह से सभी channels चुनें। Facebook और Instagram Meta Direct से जाएंगे; YouTube Buffer से जाएगा। नीचे दोनों के अपने controls और status हैं।</p>
+          <p class="buffer-help">एक ही जगह से YouTube, Facebook और Instagram चुनें। तीनों Direct API से publish या schedule होंगे। Buffer केवल पुराने scheduled posts देखने के लिए रहेगा।</p>
           <div class="combined-publishing-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;align-items:start">
           <div class="buffer-publish-panel" style="margin:12px 0;border-color:rgba(251,146,60,.5)">
             <h3 style="margin:0 0 10px">एक जगह से Publish / Schedule</h3>
@@ -4050,9 +4050,8 @@
     const mode = unifiedModeEl.value;
     unifiedDateField.hidden = mode !== "schedule";
     const directCount = document.querySelectorAll('input[name="directChannel"]:checked').length;
-    const bufferCount = document.querySelectorAll('input[name="bufferChannel"]:checked').length;
     const approved = ["approved","exported","partially_published","published"].includes(activeJob?.status);
-    unifiedButton.disabled = !activeJobId || !approved || (!directCount && !bufferCount);
+    unifiedButton.disabled = !activeJobId || !approved || !directCount;
   }
   unifiedModeEl.addEventListener("change", refreshUnifiedPublishControls);
   unifiedDateEl.addEventListener("change", refreshUnifiedPublishControls);
@@ -4061,9 +4060,8 @@
   });
   unifiedButton.addEventListener("click", async function() {
     const directCount = document.querySelectorAll('input[name="directChannel"]:checked').length;
-    const bufferCount = document.querySelectorAll('input[name="bufferChannel"]:checked').length;
     const mode = unifiedModeEl.value;
-    if (!directCount && !bufferCount) { unifiedResult.textContent = "कम-से-कम एक channel चुनें।"; return; }
+    if (!directCount) { unifiedResult.textContent = "कम-से-कम एक Direct channel चुनें।"; return; }
     if (mode === "schedule" && !unifiedDateEl.value) { unifiedResult.textContent = "Schedule के लिए तारीख और समय चुनें।"; return; }
     if (mode === "schedule" && new Date(unifiedDateEl.value).getTime() <= Date.now()) { unifiedResult.textContent = "भविष्य की तारीख और समय चुनें।"; return; }
     unifiedButton.disabled = true;
@@ -4085,8 +4083,7 @@
         }
         await publishOrScheduleDirect();
       }
-      if (bufferCount) await sendVideoToBufferAll();
-      unifiedResult.textContent = "चुने हुए channels के publishing requests भेज दिए गए। नीचे platform-wise status देखें।";
+      unifiedResult.textContent = "चुने हुए Direct channels के publishing requests भेज दिए गए। Buffer पर कोई नया post नहीं भेजा गया।";
     } catch (error) {
       unifiedResult.textContent = error.message || "Publishing request पूरी नहीं हुई।";
     } finally {
@@ -4575,7 +4572,8 @@
         const platform = String(ch.platform || "").toLowerCase();
         const channelName = String(ch.name || "").trim().toLowerCase();
         // This Studio is currently dedicated to Antar Drishti only.
-        return (platform === "facebook" && channelName === "antar drishti") ||
+        return (platform === "youtube" && channelName === "antardrishti - anshuman shukla") ||
+          (platform === "facebook" && channelName === "antar drishti") ||
           (platform === "instagram" && channelName === "@psiantardrashti");
       });
       if (pill) {
