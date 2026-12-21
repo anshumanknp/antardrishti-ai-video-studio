@@ -2096,7 +2096,7 @@ app.post("/api/youtube/publishing/schedule", async (_req,res)=>{
   try{
     const existing=await youtubeAnalytics.listChannelVideos();
     const norm=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
-    const occupied=new Set(existing.filter(v=>v.publishAt).map(v=>new Date(v.publishAt).toISOString().slice(0,10)));
+    const occupied=new Set(existing.filter(v=>v.publishAt).map(v=>new Date(new Date(v.publishAt).getTime()+330*60000).toISOString().slice(0,10)));
     let nextDay=new Date("2026-12-22T04:30:00.000Z");
     const results=[];
     const candidates=jobs.filter(job=>job.renderedVideoFile&&["approved","exported","partially_published","published"].includes(job.status)).sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||"")));
