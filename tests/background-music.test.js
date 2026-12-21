@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { createBackgroundMusicWav, getBackgroundMusicProfile } from "../src/background-music.js";
 
 test("background music profile follows the title and scene theme", () => {
-  assert.equal(getBackgroundMusicProfile("ॐ का उच्चारण", "", []).id, "spiritual");
-  assert.equal(getBackgroundMusicProfile("क्वांटम भौतिकी", "", []).id, "science");
-  assert.equal(getBackgroundMusicProfile("एक अनसुलझा रहस्य", "", []).id, "mystery");
-  assert.equal(getBackgroundMusicProfile("आत्मविश्वास और सफलता", "", []).id, "uplifting");
-  assert.equal(getBackgroundMusicProfile("सामान्य जानकारी", "", []).id, "neutral");
+  assert.equal(getBackgroundMusicProfile("ॐ का उच्चारण", "", []).mood, "spiritual");
+  assert.equal(getBackgroundMusicProfile("क्वांटम भौतिकी", "", []).mood, "science");
+  assert.equal(getBackgroundMusicProfile("एक अनसुलझा रहस्य", "", []).mood, "mystery");
+  assert.equal(getBackgroundMusicProfile("आत्मविश्वास और सफलता", "", []).mood, "uplifting");
+  assert.equal(getBackgroundMusicProfile("सामान्य जानकारी", "", []).mood, "neutral");
+  assert.ok(getBackgroundMusicProfile("ॐ का उच्चारण", "", []).id);
 });
 
 test("background music WAV has valid PCM metadata and requested duration", () => {

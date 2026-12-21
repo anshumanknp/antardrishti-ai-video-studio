@@ -102,3 +102,46 @@ test("render plan accepts 20 and 25 second reel presets", t => {
     assert.ok(plan.videoStyle.id);
   }
 });
+
+test("render plan supports 44.1kHz stereo VoiceStudio WAVs and ignores whitespace in caption weighting", t => {
+  const outputDir = temporaryOutput(t);
+  const wavPath = path.join(outputDir, "voicestudio-44k.wav");
+  const sampleRate = 44100;
+  const channels = 2;
+  const bits = 16;
+  const durationSec = 8;
+  const dataBytes = sampleRate * channels * (bits / 8) * durationSec;
+  const wav = Buffer.alloc(44 + dataBytes);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + dataBytes, 4);
+  wav.write("WAVE", 8);
+  wav.write("fmt ", 12);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(channels, 22);
+  wav.writeUInt32LE(sampleRate, 24);
+  wav.writeUInt32LE(sampleRate * channels * (bits / 8), 28);
+  wav.writeUInt16LE(channels * (bits / 8), 32);
+  wav.writeUInt16LE(bits, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(dataBytes, 40);
+  fs.writeFileSync(wavPath, wav);
+
+  const plan = buildServerRenderPlan(basicJob({
+    voiceFile: "/outputs/voicestudio-44k.wav",
+    scriptData: {
+      title: "मन",
+      hook: "रोकें",
+      cta: "जुड़ें",
+      scenes: [
+        { duration_sec: 5, subtitle: "स", subtitle_segments: ["अ     ब", "कख"], dialogue: "अ ब कख" },
+        { duration_sec: 5, subtitle: "द", subtitle_segments: ["ग घ"], dialogue: "ग घ" },
+        { duration_sec: 5, subtitle: "न", subtitle_segments: ["च छ"], dialogue: "च छ" }
+      ]
+    }
+  }), outputDir);
+  assert.equal(plan.totalDuration, 8.15);
+  const firstDur = plan.subtitleCues[0].end - plan.subtitleCues[0].start;
+  const secondDur = plan.subtitleCues[1].end - plan.subtitleCues[1].start;
+  assert.ok(Math.abs(firstDur - secondDur) < 0.001);
+});

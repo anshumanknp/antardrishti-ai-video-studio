@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101827">
+<meta name="theme-color" content="#080a10">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon.svg">
@@ -11,29 +11,46 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Antardrishti · Publishing Centre</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1421;--panel:#142235;--panel2:#1a2b41;--line:#2a3d55;--text:#edf2f7;--muted:#9aacc0;--gold:#d8b77a;--green:#56c69a;--red:#ef7777;--blue:#7fb9ef;--yellow:#e8bd70}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#0a1421,#101e30 55%,#0c1726);color:var(--text);font:15px/1.5 Inter,Segoe UI,Arial,sans-serif}
+:root{color-scheme:dark;--bg:#080a10;--panel:#111521;--panel2:#171d2d;--line:#232b3e;--text:#f3f5fa;--muted:#94a0b8;--gold:#ff944d;--accent-grad:linear-gradient(135deg,#ff9f43,#ff6348);--green:#2dd4bf;--red:#fb7185;--blue:#60a5fa;--yellow:#fbbf24}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 460px at 10% -8%,rgba(255,148,77,.12),transparent 62%),radial-gradient(760px 420px at 92% 4%,rgba(45,212,191,.09),transparent 58%),var(--bg);color:var(--text);font:15px/1.55 Inter,"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
 a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:24px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}.brand{font-size:13px;letter-spacing:.13em;color:var(--gold);font-weight:700}.toplinks{display:flex;gap:10px;flex-wrap:wrap}.btn{border:1px solid var(--line);border-radius:10px;padding:10px 15px;background:#1b3049;color:var(--text);font-weight:650;cursor:pointer}.btn.primary{background:var(--gold);color:#182232;border-color:var(--gold)}.btn:disabled{opacity:.55;cursor:wait}
-.heading{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:22px}.eyebrow{font-size:11px;letter-spacing:.16em;color:var(--gold);text-transform:uppercase;font-weight:700}h1{font-size:34px;line-height:1.15;margin:6px 0 8px}.sub{color:var(--muted);max-width:800px;margin:0}.sync-info{color:var(--muted);font-size:12px;margin-top:8px}
-.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}.card{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:16px;min-height:96px}.card .num{font-size:30px;line-height:1.1;font-weight:750;margin-bottom:7px;font-variant-numeric:tabular-nums}.card .label{font-size:12px;color:var(--muted)}
-.panel{background:rgba(20,34,53,.92);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}.panel h2{margin:0 0 5px;font-size:18px}.help{font-size:12px;color:var(--muted);margin:0 0 15px}
-.notice{display:none;border:1px solid #6d5530;background:#30291d;color:#f1d7a4;padding:11px 14px;border-radius:10px;margin:14px 0;font-size:13px}.notice.show{display:block}.error{border-color:#77434a;background:#321e27;color:#ffc2c2}
-.filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:10px;margin:14px 0 18px}.filters input,.filters select{width:100%;background:#0d1928;border:1px solid var(--line);border-radius:9px;padding:10px 11px;color:var(--text);min-height:40px}
-.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:11px}table{width:100%;border-collapse:collapse;min-width:960px}th,td{text-align:left;padding:12px 13px;border-bottom:1px solid rgba(63,84,110,.55);vertical-align:top}th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#b2c1d2;background:#17283d;position:sticky;top:0}td{font-size:13px}tbody tr:hover{background:rgba(255,255,255,.025)}.date{white-space:nowrap;font-variant-numeric:tabular-nums}.muted{color:var(--muted)}.platform{font-weight:750}.channel{font-size:12px;color:var(--muted);margin-top:3px}.content{max-width:360px;white-space:normal;overflow-wrap:anywhere}.status{display:inline-block;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:750;text-transform:capitalize;white-space:nowrap;background:#344457;color:#d5e0ea}.scheduled{background:#173d34;color:#90e6c4}.sent,.matched{background:#183851;color:#9bd0ff}.error,.failed{background:#48272d;color:#ffb6bc}.not_found,.pending{background:#4a3922;color:#f2d28c}.pending,.processing{background:#4a3922;color:#f2d28c}.tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--muted);font-size:10px;margin-top:5px}.link{color:var(--blue);font-weight:650}.empty{padding:28px;text-align:center;color:var(--muted)}.footer{padding:12px 2px;color:var(--muted);font-size:12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px;padding:14px 18px;border:1px solid var(--line);border-radius:16px;background:rgba(17,21,33,.86);backdrop-filter:blur(10px)}
+.brand{font-size:13px;letter-spacing:.13em;background:var(--accent-grad);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:800}.toplinks{display:flex;gap:10px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);border-radius:11px;padding:10px 15px;background:rgba(23,29,45,.92);color:var(--text);font-weight:650;cursor:pointer;transition:.16s ease}
+.btn:hover{border-color:rgba(255,148,77,.5);background:#1b2234}
+.btn.primary{background:var(--accent-grad);color:#120d0a;border-color:transparent;box-shadow:0 8px 22px rgba(255,107,74,.24)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn:disabled{opacity:.55;cursor:wait}
+.heading{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:22px}.eyebrow{font-size:11px;letter-spacing:.16em;color:var(--gold);text-transform:uppercase;font-weight:750}
+h1{font-size:34px;line-height:1.15;margin:6px 0 8px;letter-spacing:-.02em}.sub{color:var(--muted);max-width:800px;margin:0}.sync-info{color:var(--muted);font-size:12px;margin-top:8px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}
+.card{position:relative;overflow:hidden;background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:18px;min-height:100px;box-shadow:0 10px 28px rgba(4,6,12,.32)}
+.card::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--accent-grad);opacity:.85}
+.card:nth-child(2)::before{background:var(--green)}
+.card:nth-child(3)::before{background:var(--blue)}
+.card .num{font-size:31px;line-height:1.1;font-weight:750;margin-bottom:7px;font-variant-numeric:tabular-nums}.card .label{font-size:12px;color:var(--muted)}
+.panel{background:rgba(17,21,33,.92);border:1px solid var(--line);border-radius:18px;padding:20px;margin:16px 0;box-shadow:0 12px 32px rgba(4,6,12,.34)}.panel h2{margin:0 0 5px;font-size:18px}.help{font-size:12px;color:var(--muted);margin:0 0 15px}
+.notice{display:none;border:1px solid rgba(255,148,77,.45);background:rgba(255,148,77,.1);color:#ffd7b8;padding:12px 15px;border-radius:12px;margin:14px 0;font-size:13px}.notice.show{display:block}.error{border-color:rgba(251,113,133,.5);background:rgba(251,113,133,.12);color:#fecdd3}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:10px;margin:14px 0 18px}.filters input,.filters select{width:100%;background:#0c101a;border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--text);min-height:42px}
+.filters input:focus,.filters select:focus{outline:none;border-color:var(--gold)}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px;background:#0c101a}table{width:100%;border-collapse:collapse;min-width:960px}th,td{text-align:left;padding:12px 13px;border-bottom:1px solid rgba(35,43,62,.85);vertical-align:top}th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);background:#131928;position:sticky;top:0}td{font-size:13px}tbody tr:hover{background:rgba(255,255,255,.025)}.date{white-space:nowrap;font-variant-numeric:tabular-nums}.muted{color:var(--muted)}.platform{font-weight:750}.channel{font-size:12px;color:var(--muted);margin-top:3px}.content{max-width:360px;white-space:normal;overflow-wrap:anywhere}
+.status{display:inline-block;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:750;text-transform:capitalize;white-space:nowrap;background:#263046;color:#dbe4f3}.scheduled{background:rgba(45,212,191,.16);color:#5eead4;border:1px solid rgba(45,212,191,.35)}.sent,.matched{background:rgba(96,165,250,.16);color:#93c5fd;border:1px solid rgba(96,165,250,.35)}.error,.failed{background:rgba(251,113,133,.16);color:#fda4af;border:1px solid rgba(251,113,133,.35)}.not_found,.pending,.processing{background:rgba(251,191,36,.16);color:#fde68a;border:1px solid rgba(251,191,36,.35)}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--muted);font-size:10px;margin-top:5px}.link{color:var(--blue);font-weight:650}.empty{padding:28px;text-align:center;color:var(--muted)}.footer{padding:12px 2px;color:var(--muted);font-size:12px}
 .calendar-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .calendar-nav{display:flex;align-items:center;gap:8px}.calendar-nav strong{min-width:150px;text-align:center}
-.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
-.calendar-weekday{padding:5px 7px;color:var(--muted);font-size:11px;font-weight:700;text-align:center}
-.calendar-day{min-height:94px;padding:7px;text-align:left;vertical-align:top;border:1px solid var(--line);border-radius:9px;background:#0d1928;color:var(--text);cursor:pointer;min-width:0}
-.calendar-day:hover,.calendar-day.selected{border-color:var(--gold);background:#1b2b40}
-.calendar-day.outside{opacity:.38}.calendar-day.today{box-shadow:inset 0 0 0 1px #7fb9ef}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.calendar-weekday{padding:6px 7px;color:var(--muted);font-size:11px;font-weight:700;text-align:center;letter-spacing:.06em;text-transform:uppercase}
+.calendar-day{min-height:94px;padding:8px;text-align:left;vertical-align:top;border:1px solid var(--line);border-radius:11px;background:#0c101a;color:var(--text);cursor:pointer;min-width:0;transition:.14s ease}
+.calendar-day:hover,.calendar-day.selected{border-color:var(--gold);background:#171d2d}
+.calendar-day.outside{opacity:.35}.calendar-day.today{box-shadow:inset 0 0 0 1px var(--green)}
 .calendar-day-number{font-weight:750;font-size:12px}.calendar-day-count{display:block;color:var(--muted);font-size:10px;margin:3px 0}
-.calendar-chip{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;padding:2px 4px;border-radius:4px;font-size:9px;background:#344457;color:#d5e0ea}
-.calendar-chip.scheduled{background:#173d34;color:#90e6c4}.calendar-chip.sent{background:#183851;color:#9bd0ff}.calendar-chip.error,.calendar-chip.failed{background:#48272d;color:#ffb6bc}.calendar-chip.not_found,.calendar-chip.pending{background:#4a3922;color:#f2d28c}
+.calendar-chip{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;padding:2px 5px;border-radius:5px;font-size:9px;background:#263046;color:#dbe4f3}
+.calendar-chip.scheduled{background:rgba(45,212,191,.18);color:#5eead4}.calendar-chip.sent{background:rgba(96,165,250,.18);color:#93c5fd}.calendar-chip.error,.calendar-chip.failed{background:rgba(251,113,133,.18);color:#fda4af}.calendar-chip.not_found,.calendar-chip.pending{background:rgba(251,191,36,.18);color:#fde68a}
 .row-actions{display:flex;gap:6px;flex-wrap:wrap;min-width:128px}
-.row-action{border:1px solid var(--line);border-radius:6px;padding:5px 7px;background:#1b3049;color:var(--text);font-size:11px;cursor:pointer}
-.row-action.cancel{border-color:#74444a;color:#ffb6bc}.row-action:disabled{opacity:.5;cursor:wait}
+.row-action{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:#171d2d;color:var(--text);font-size:11px;cursor:pointer}
+.row-action:hover{border-color:rgba(255,148,77,.5)}
+.row-action.cancel{border-color:rgba(251,113,133,.45);color:#fda4af}.row-action:disabled{opacity:.5;cursor:wait}
 @media(max-width:1050px){.filters{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:650px){.wrap{padding:15px}.heading{display:block}h1{font-size:28px}.cards{grid-template-columns:repeat(2,1fr)}.filters{grid-template-columns:1fr 1fr}.filters input:first-child{grid-column:span 2}.top{align-items:flex-start;flex-direction:column}}
 </style>
@@ -44,6 +61,7 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
     <div class="brand">ANTARDRISHTI AI VIDEO STUDIO</div>
     <nav class="toplinks">
       <a class="btn" href="/">← Dashboard</a>
+      <a class="btn" href="/meta-ads.html">Meta Ads</a>
       <button class="btn primary" id="syncBtn" type="button">↻ Sync with Buffer</button>
     </nav>
   </header>
@@ -52,12 +70,62 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
     <div>
       <div class="eyebrow">Publishing operations</div>
       <h1>Publishing Centre</h1>
-      <p class="sub">Antardrishti से भेजी गई हर post का Buffer record, schedule और publishing status एक जगह देखें। Buffer से आई posts और Studio की submissions का मिलान यहाँ होगा।</p>
+      <p class="sub">Meta Direct और Buffer दोनों से publish हुई posts, schedules और statuses एक ही Publishing Centre में देखें।</p>
       <div class="sync-info" id="syncInfo">अभी Buffer sync नहीं हुआ है।</div>
     </div>
   </section>
 
   <div class="notice" id="notice"></div>
+
+  <section class="panel" aria-labelledby="directHubTitle">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:10px">
+      <div>
+        <h2 id="directHubTitle">Direct Publishing · YouTube, Instagram & Facebook</h2>
+        <p class="help" style="margin:5px 0 0">YouTube videos, Instagram Reels और Facebook Page Reels को उनके Direct APIs से publish और schedule करें। Buffer केवल पुराने scheduled posts track करेगा।</p>
+        <p class="help" id="directHubStatus" style="margin:6px 0 0">Direct connections जाँचे जा रहे हैं…</p>
+      </div>
+      <div class="toplinks">
+        <a class="btn" id="pubConnectYoutubeBtn" href="/api/youtube/connect">Connect YouTube</a>
+        <button class="btn" id="pubDisconnectYoutubeBtn" type="button" hidden>Disconnect YouTube</button>
+        <a class="btn" id="pubConnectMetaBtn" href="/api/direct/meta/connect">Connect Meta (IG + FB)</a>
+        <button class="btn" id="pubDisconnectMetaBtn" type="button" hidden>Disconnect Meta</button>
+        <button class="btn" id="refreshDirectHubBtn" type="button">↻ Refresh Direct</button>
+        <button class="btn" id="checkMetaStatusBtn" type="button">Check Meta Posts</button>
+        <button class="btn primary" id="runDirectDueBtn" type="button">▶ Run Due Now</button>
+      </div>
+    </div>
+    <div class="table-wrap" style="margin-top:10px">
+      <table>
+        <thead><tr>
+          <th>Type</th><th>Platform & channel</th><th>Video / topic</th><th>Status</th><th>Scheduled / published time</th><th>Link / details</th><th>Actions</th>
+        </tr></thead>
+        <tbody id="directRecordsBody"><tr><td colspan="7" class="empty">Direct records load हो रहे हैं…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="footer" id="directHubFooter">Direct history: YouTube, Instagram और Facebook posts.</div>
+    <div class="footer" id="metaLiveStatus" aria-live="polite">Meta live status अभी check नहीं हुआ है। “Check Meta Posts” दबाकर Facebook और Instagram का status जाँचें।</div>
+  </section>
+
+  <section class="panel" aria-labelledby="autoRefillTitle">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <div>
+        <h2 id="autoRefillTitle">Buffer · Existing Scheduled Posts (Read Only)</h2>
+        <p class="help" style="margin:5px 0 0">Buffer का उपयोग केवल पहले से scheduled posts और उनके status को देखने के लिए होगा। Antardrishti अब Buffer पर कोई नया post schedule नहीं करेगा।</p>
+        <p class="help" id="autoRefillStatus" aria-live="polite" style="margin:7px 0 0">Auto-Refill बंद है।</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <span class="help">Read-only tracking · नए posts बंद</span>
+      </div>
+    </div>
+    <p class="help" style="margin:10px 0 0">केवल Sync with Buffer से पहले से scheduled posts और उनके status refresh करें। कोई नया post queue नहीं होगा।</p>
+    <p class="help" id="autoRefillEmailStatus" style="margin:7px 0 0">Email alerts configuration जाँची जा रही है…</p>
+  </section>
+
+  <section class="panel" aria-labelledby="bufferHubTitle">
+    <h2 id="bufferHubTitle">Buffer Queue Monitor · Existing YouTube Posts</h2>
+    <p class="help">यहाँ केवल Buffer पर पहले से scheduled YouTube posts का status देखें। नए posts Antardrishti Direct API से publish होंगे।</p>
+    <p class="help">ऊपर का “Sync with Buffer” बटन YouTube Buffer posts और उनके status को refresh करता है।</p>
+  </section>
 
   <section class="cards" aria-label="आज की publishing स्थिति">
     <article class="card"><div class="num" id="todayPostCount">—</div><div class="label">आज की Scheduled / Published posts</div></article>
@@ -139,6 +207,104 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
   var selectedCalendarDate="";
   var syncBtn=document.getElementById("syncBtn");
   var notice=document.getElementById("notice");
+  var autoRefillToggle=document.getElementById("autoRefillToggle");
+  var autoRefillStatus=document.getElementById("autoRefillStatus");
+  var refillNowBtn=document.getElementById("refillNowBtn");
+  var autoRefillEmailStatus=document.getElementById("autoRefillEmailStatus");
+  var directHubStatus=document.getElementById("directHubStatus");
+  var directRecordsBody=document.getElementById("directRecordsBody");
+  var directHubFooter=document.getElementById("directHubFooter");
+
+  async function loadDirectHub(){
+    try{
+      var responses=await Promise.all([
+        fetch("/api/direct/status",{cache:"no-store"}),
+        fetch("/api/jobs",{cache:"no-store"})
+      ]);
+      var directData=await responses[0].json().catch(function(){return {};});
+      var jobsData=await responses[1].json().catch(function(){return [];});
+      if(!responses[0].ok)throw new Error(directData.error||"Direct status load नहीं हो पाया।");
+
+      var yt=directData.youtube||{};
+      var meta=directData.meta||{};
+      var ytConnect=document.getElementById("pubConnectYoutubeBtn");
+      var ytDisc=document.getElementById("pubDisconnectYoutubeBtn");
+      var metaConnect=document.getElementById("pubConnectMetaBtn");
+      var metaDisc=document.getElementById("pubDisconnectMetaBtn");
+      if(ytConnect)ytConnect.textContent=yt.connected?"YouTube Connected · Reconnect":"Connect YouTube";
+      if(ytDisc)ytDisc.hidden=!yt.connected;
+      if(metaConnect)metaConnect.textContent=meta.connected?"Meta Connected · Reconnect":"Connect Meta (IG + FB)";
+      if(metaDisc)metaDisc.hidden=!meta.connected;
+
+      var channels=(Array.isArray(directData.channels)?directData.channels:[]).filter(function(channel){
+        var platform=String(channel.platform||"").toLowerCase();
+        var name=String(channel.name||"").trim().toLowerCase();
+        return (platform==="youtube" && name==="antardrishti - anshuman shukla") ||
+          (platform==="facebook" && name==="antar drishti") ||
+          (platform==="instagram" && name==="@psiantardrashti");
+      });
+      directHubStatus.textContent="YouTube: "+(yt.connected?"Connected":"Not connected")+" · Meta: "+(meta.connected?"Connected":"Not connected")+" · "+channels.length+" approved channel(s).";
+
+      var rows=[];
+      var queue=Array.isArray(directData.scheduledQueue)?directData.scheduledQueue:[];
+      queue.forEach(function(item){
+        rows.push({
+          kind:"Direct Queue",
+          platform:item.platform||"—",
+          channel:item.channelName||item.targetId||"—",
+          topic:item.topic||item.jobId||"—",
+          status:item.status||"scheduled",
+          time:item.scheduledAt||item.createdAt||"",
+          link:item.permalink||"",
+          details:item.error||("Target ID: "+(item.targetId||"—")),
+          queueId:item.status==="scheduled"?item.id:""
+        });
+      });
+      var jobsList=Array.isArray(jobsData)?jobsData:(Array.isArray(jobsData.jobs)?jobsData.jobs:[]);
+      jobsList.forEach(function(job){
+        var hist=Array.isArray(job&&job.directPublishHistory)?job.directPublishHistory:[];
+        hist.forEach(function(entry){
+          if(entry.status==="scheduled_local")return;
+          rows.push({
+            kind:"Direct Post",
+            platform:entry.platform||"—",
+            channel:entry.channelName||"—",
+            topic:job.topic||job.id||"—",
+            status:entry.status||"published",
+            time:entry.scheduledAt||entry.publishedAt||job.updatedAt||"",
+            link:entry.permalink||entry.url||"",
+            details:entry.id||entry.videoId||"",
+            queueId:""
+          });
+        });
+      });
+      rows.sort(function(a,b){return String(b.time||"").localeCompare(String(a.time||""));});
+      var topRows=rows.slice(0,40);
+      directRecordsBody.innerHTML=topRows.length?topRows.map(function(row){
+        var linkHtml=row.link?'<a class="link" href="'+escapeHtml(row.link)+'" target="_blank" rel="noopener">Open Post ↗</a>':"";
+        var detailHtml=linkHtml+(linkHtml&&row.details?" · ":"")+escapeHtml(row.details||"");
+        var actHtml=row.queueId?'<button class="row-action cancel" type="button" data-direct-cancel="'+escapeHtml(row.queueId)+'">Cancel</button>':'<span class="muted">—</span>';
+        return "<tr>"+
+          '<td><span class="tag">'+escapeHtml(row.kind)+'</span></td>'+
+          '<td><div class="platform">'+escapeHtml(String(row.platform).toUpperCase())+'</div><div class="channel">'+escapeHtml(row.channel)+'</div></td>'+
+          '<td class="content">'+escapeHtml(shortText(row.topic,140))+'</td>'+
+          '<td>'+statusBadge(row.status==="published"?"sent":row.status)+'</td>'+
+          '<td class="date">'+escapeHtml(formatDate(row.time))+'</td>'+
+          '<td class="content">'+(detailHtml||'<span class="muted">—</span>')+'</td>'+
+          '<td>'+actHtml+'</td>'+
+          "</tr>";
+      }).join(""):'<tr><td colspan="7" class="empty">अभी कोई Direct scheduled या published post नहीं है। Studio → 2. Captions & Publishing से सीधे publish करें।</td></tr>';
+      directHubFooter.textContent="Direct Queue में "+queue.length+" item(s) और history में "+Math.max(0,rows.length-queue.length)+" direct post(s) मिले।";
+    }catch(error){
+      directHubStatus.textContent=error.message||"Direct connections unavailable.";
+      directRecordsBody.innerHTML='<tr><td colspan="7" class="empty">'+escapeHtml(error.message||"Load error")+'</td></tr>';
+    }
+  }
+
+  async function loadAutoRefillSettings(){
+    if(autoRefillStatus)autoRefillStatus.textContent="Buffer read-only · Auto-Refill disabled.";
+    if(autoRefillEmailStatus)autoRefillEmailStatus.textContent="Buffer केवल पुराने scheduled posts track करेगा।";
+  }
 
   function escapeHtml(value){
     return String(value==null?"":value).replace(/[&<>"']/g,function(char){
@@ -502,10 +668,91 @@ a{color:inherit;text-decoration:none}.wrap{max-width:1480px;margin:auto;padding:
     renderRows();renderCalendar();
     document.getElementById("recordsPanel").scrollIntoView({behavior:"smooth",block:"start"});
   });
+  document.getElementById("refreshDirectHubBtn").addEventListener("click",loadDirectHub);
+  document.getElementById("checkMetaStatusBtn").addEventListener("click",async function(){
+    var btn=this, status=document.getElementById("metaLiveStatus");
+    btn.disabled=true;btn.textContent="Checking Meta…";
+    status.textContent="Meta Graph API से Facebook और Instagram status जाँचा जा रहा है…";
+    try{
+      var response=await fetch("/api/direct/meta/publishing-status",{cache:"no-store"});
+      var data=await response.json().catch(function(){return {};});
+      if(!response.ok)throw new Error(data.error||"Meta status check failed.");
+      var summary=data.summary||{}, meta=data.meta||{};
+      var lines=["Meta checked: "+formatDate(data.checkedAt),
+        "Facebook scheduled posts returned by Meta: "+Number(summary.metaScheduled||0),
+        "Recent published Reels returned by Meta: "+Number(summary.metaRecentPublished||0),
+        "Locally scheduled Meta posts: "+Number(summary.localScheduled||0)];
+      if(Array.isArray(meta.pages))meta.pages.forEach(function(page){
+        lines.push(page.pageName+": FB scheduled "+(page.facebookScheduledChecked?"checked":"not available")+
+          ", FB Reels "+(page.facebookRecentChecked?"checked":"not available")+
+          (page.instagramChecked?", Instagram Reels checked":""));
+      });
+      if(Array.isArray(meta.warnings)&&meta.warnings.length)lines.push("Warnings: "+meta.warnings.join(" | "));
+      status.textContent=lines.join(" · ");
+      showNotice("Meta live status check पूरा हुआ।",false);
+    }catch(error){
+      status.textContent=error.message||"Meta status check failed.";
+      showNotice(status.textContent,true);
+    }finally{btn.disabled=false;btn.textContent="Check Meta Posts";}
+  });
+  document.getElementById("pubDisconnectYoutubeBtn").addEventListener("click",async function(){
+    var button=this;
+    if(!window.confirm("क्या YouTube Direct connection disconnect करना है?"))return;
+    button.disabled=true;
+    try{
+      var response=await fetch("/api/youtube/disconnect",{method:"POST"});
+      var result=await response.json().catch(function(){return {};});
+      if(!response.ok)throw new Error(result.error||"YouTube disconnect failed.");
+      await loadDirectHub();
+      showNotice("YouTube Direct disconnect कर दिया गया।",false);
+    }catch(error){
+      showNotice(error.message||"YouTube disconnect failed.",true);
+    }finally{button.disabled=false;}
+  });
+  document.getElementById("pubDisconnectMetaBtn").addEventListener("click",async function(){
+    await fetch("/api/direct/meta/disconnect",{method:"POST"});
+    await loadDirectHub();
+    showNotice("Meta Direct (IG + FB) disconnect कर दिया गया।",false);
+  });
+  document.getElementById("runDirectDueBtn").addEventListener("click",async function(){
+    var btn=document.getElementById("runDirectDueBtn");
+    btn.disabled=true;btn.textContent="Running…";
+    try{
+      var res=await fetch("/api/direct/schedule/run-now",{method:"POST"});
+      var out=await res.json().catch(function(){return {};});
+      if(!res.ok)throw new Error(out.error||"Run failed.");
+      showNotice("Due direct schedule check पूरा: "+Number(out.processed||0)+" post(s) process हुईं।",false);
+      await loadDirectHub();
+    }catch(error){
+      showNotice(error.message||"Direct schedule run failed.",true);
+    }finally{btn.disabled=false;btn.textContent="▶ Run Due Now";}
+  });
+  directRecordsBody.addEventListener("click",async function(event){
+    var btn=event.target.closest("[data-direct-cancel]");
+    if(!btn)return;
+    var entryId=btn.dataset.directCancel;
+    if(!entryId||!window.confirm("क्या इस scheduled direct post को cancel करना है?"))return;
+    btn.disabled=true;
+    try{
+      var res=await fetch("/api/direct/schedule/"+encodeURIComponent(entryId),{method:"DELETE"});
+      var out=await res.json().catch(function(){return {};});
+      if(!res.ok)throw new Error(out.error||"Cancel failed.");
+      showNotice("Scheduled direct post cancel कर दी गई।",false);
+      await loadDirectHub();
+    }catch(error){
+      showNotice(error.message||"Cancel failed.",true);
+      btn.disabled=false;
+    }
+  });
   document.getElementById("recordsBody").addEventListener("click",handlePostAction);
   syncBtn.addEventListener("click",sync);
+  // Buffer is read-only: no manual refill action.
+  window.setInterval(loadAutoRefillSettings,60000);
   renderCalendar();
-  sync();
+  loadDirectHub();
+  loadAutoRefillSettings();
+  // Buffer history sync is manual to avoid expensive API calls and rate limits on page entry.
+  document.getElementById("syncInfo").textContent="Ready. Sync with Buffer दबाकर latest posts और statuses पढ़ें।";
 })();
 </script>
 </body>

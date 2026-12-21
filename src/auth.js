@@ -217,6 +217,9 @@ export function createAuthSecurity({
 
   function apiMiddleware(req, res, next) {
     if (req.path === "/health") return next();
+    if (req.method === "GET" && ["/meta/callback", "/direct/meta/callback", "/youtube/callback"].includes(req.path)) {
+      return next();
+    }
     const isReadOnly = req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS";
     const rejected = authorize(req, res, { checkCsrf: !isReadOnly });
     if (rejected) return rejected;

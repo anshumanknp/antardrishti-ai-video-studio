@@ -25,8 +25,8 @@ test("service worker explicitly avoids caching API and generated output data", (
   assert.match(worker, /request\.method !== "GET"/);
 });
 
-test("both dashboard pages load PWA setup and shared authentication", () => {
-  for (const file of ["index.html", "publishing.html"]) {
+test("all dashboard pages load PWA setup and shared authentication", () => {
+  for (const file of ["index.html", "publishing.html", "meta-ads.html"]) {
     const html = fs.readFileSync(path.join(root, file), "utf8");
     assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/);
     assert.match(html, /src="\/pwa\.js"/);
