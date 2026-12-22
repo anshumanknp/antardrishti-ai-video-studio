@@ -80,3 +80,31 @@ Historical changed files included `README.md`, `public/index.html`, `public/publ
 ### Next
 
 Proceed to META-002: inspect the current job schema, pending/approval states, media URLs, and dashboard navigation before designing the direct Meta replacement.
+
+
+## 2026-12-22 — Session 004
+
+**Branch:** `feature/meta-ads-integration`  
+**Task:** META-002 — Inspect current job schema, media URLs, approval state, and dashboard navigation.
+
+### Findings
+
+1. `src/job-store.js` stores the job list as a JSON array and uses atomic temporary-file replacement for writes. Runtime data is in the server data directory, not in the tracked source files.
+2. `GET /api/jobs` returns the saved job records, including their production, approval, social-copy, render and publishing fields. The job status values in the dashboard are: `brief_created`, `script_ready`, `in_production`, `review`, `approved`, `exported`, `partially_published`, `published`, and `on_hold`. There is no generic job status named `pending`.
+3. Per-channel Buffer attempts are stored under `job.bufferQueueBatches[].items[]`. Each attempt has `attemptStatus` (initially `pending`), `channelId`, `platform`, `postId`, `requestedDueAt`, `dueAt`, `scheduleMode`, and an error field. These are the most concrete existing records for per-channel publishing state.
+4. Publishing requires job status `approved` or `exported`. Saved social copy is `job.platformCopy`, with Facebook caption, Instagram caption, YouTube title, description and tags. The rendered video is represented by `renderedVideoFile` and related metadata; `bufferVideoUrl` stores a public hosted URL after the current Buffer/Cloudinary flow.
+5. Current `public/index.html` still has the two-step Script Studio workflow, a Buffer channel selector, the Buffer queue action, Buffer-specific explanatory copy, and Buffer monitoring controls. The old custom per-channel date/time panel from the historical commit is absent in the current HTML; the queue button remains.
+6. Current `public/publishing.html` is the Buffer Publishing Centre. Server routes for Buffer queue, auto-refill and tracker remain active.
+7. `src/meta-organic.js` currently handles Meta OAuth, permission status and Facebook/Instagram analytics sync. It does not expose direct publish or schedule methods. Its OAuth scope list lacks `pages_manage_posts` and `instagram_content_publish`. It targets Facebook Page ID `683867671769154` for analytics and reads its linked Instagram business account.
+8. Existing Meta organic token storage is encrypted in the runtime data directory. OAuth completion writes the new token and permission list after a successful token exchange and permission lookup. The current status required-permission list is analytics-focused.
+
+### Result
+
+- META-002 marked Done in `TASKS.md`.
+- No job data or runtime files were accessed or modified. Findings describe the source code and schema, not the live contents/count of the user's current jobs.
+- No application code was changed and no tests were run.
+- Direct Meta publishing is not implemented. Existing Buffer queue records are not yet migrated or modified.
+
+### Next
+
+Proceed to META-003: design and add publishing permission checks while preserving the existing Meta analytics connection. Then implement Facebook and Instagram publishing paths with explicit duplicate protection.
