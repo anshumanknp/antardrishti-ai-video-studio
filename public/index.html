@@ -937,19 +937,6 @@
         '<option value="' + value + '"' + (job.status === value ? " selected" : "") + ">" + label + "</option>"
       ).join("");
       const formatLabel = job.format === "presenter" ? "AI Presenter" : job.format === "cinematic" ? "Cinematic" : "Mixed";
-      const allBufferItems = [
-        ...(Array.isArray(job.bufferQueueBatches) ? job.bufferQueueBatches.flatMap(batch => Array.isArray(batch.items) ? batch.items : []) : []),
-        ...(Array.isArray(job.bufferQueuedPosts) ? job.bufferQueuedPosts : [])
-      ];
-      const uniqueBufferItems = [...new Map(allBufferItems.filter(item => item.postId).map(item => [String(item.postId), item])).values()];
-      const bufferPlatformStatus = uniqueBufferItems.map(item => {
-        const rawStatus = String(item.bufferStatus || item.attemptStatus || "").toLowerCase();
-        const statusKey = ["published", "sent"].includes(rawStatus) ? "published"
-          : ["scheduled", "pending", "submitted"].includes(rawStatus) ? "scheduled"
-          : ["failed", "error"].includes(rawStatus) ? "failed" : "unknown";
-        const label = statusKey === "published" ? "Published" : statusKey === "scheduled" ? "Scheduled" : statusKey === "failed" ? "Failed" : (rawStatus ? rawStatus.replace(/_/g, " ") : "Status unknown");
-        return '<span class="mini-status status-' + statusKey + '">' + escapeHtml(item.platform || item.channelName || "Platform") + ': ' + escapeHtml(label) + '</span>';
-      });
       const directMetaStatus = ["facebook", "instagram"].flatMap(platform => {
         const entry = job.metaPublishing?.[platform];
         if (!entry?.status) return [];
@@ -964,7 +951,7 @@
         const details = [entry.scheduledAt ? "Scheduled " + formatDate(entry.scheduledAt) : "", entry.error || ""].filter(Boolean).join(" · ");
         return ['<span class="mini-status status-' + statusKey + '" title="' + escapeHtml(details) + '">' + platform.toUpperCase() + ': ' + escapeHtml(label) + '</span>'];
       });
-      const platformStatus = [...bufferPlatformStatus, ...directMetaStatus].join(" ");
+      const platformStatus = directMetaStatus.join(" ");
       const jobStatusKey = ["published", "partially_published"].includes(job.status) ? "published"
         : job.status === "exported" ? "exported"
         : job.status === "approved" ? "approved"
