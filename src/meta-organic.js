@@ -128,6 +128,26 @@ export function createMetaOrganicService({dataDir,fetchImpl=fetch,now=()=>Date.n
   if(!result.id)throw fail("Meta ने scheduled video ID नहीं लौटाई; status verify किए बिना retry न करें।",502);
   return {platform:"facebook",pageId:"683867671769154",videoId:String(result.id),scheduledAt:new Date(due).toISOString(),status:"Scheduled",jobId:String(jobId||"")};
  }
+ async function lookupPublishingStatus({facebookVideoId,instagramMediaId}={}){
+  const token=await access();
+  const result={facebook:null,instagram:null,checkedAt:new Date(now()).toISOString()};
+  if(facebookVideoId){
+   try{
+    const item=await graph(String(facebookVideoId),{fields:"id,status,published,scheduled_publish_time,permalink_url"},token);
+    const videoStatus=item.status?.video_status||item.status?.processing_phase?.status||"";
+    const scheduledAt=item.scheduled_publish_time?new Date(Number(item.scheduled_publish_time)*1000).toISOString():null;
+    const published=Boolean(item.published)||String(videoStatus).toLowerCase()==="published";
+    result.facebook={status:published?"Published":scheduledAt?"Scheduled":videoStatus||"NeedsVerification",videoId:String(item.id),scheduledAt,permalink:item.permalink_url||null,source:"meta-graph"};
+   }catch(error){result.facebook={status:"NeedsVerification",videoId:String(facebookVideoId),error:String(error.message||"Facebook status lookup failed").slice(0,240),source:"meta-graph"}}
+  }
+  if(instagramMediaId){
+   try{
+    const item=await graph(String(instagramMediaId),{fields:"id,media_type,permalink,timestamp"},token);
+    result.instagram={status:item.id?"Published":"NeedsVerification",mediaId:String(item.id||instagramMediaId),publishedAt:item.timestamp||null,permalink:item.permalink||null,source:"meta-graph"};
+   }catch(error){result.instagram={status:"NeedsVerification",mediaId:String(instagramMediaId),error:String(error.message||"Instagram status lookup failed").slice(0,240),source:"meta-graph"}}
+  }
+  return result;
+ }
  function disconnect(){try{fs.rmSync(store,{force:true})}catch{}return status()}
- return {status,authorizationUrl,complete,sync,publishFacebookVideo,publishInstagramReel,disconnect};
+ return {status,authorizationUrl,complete,sync,publishFacebookVideo,publishInstagramReel,lookupPublishingStatus,disconnect};
 }
