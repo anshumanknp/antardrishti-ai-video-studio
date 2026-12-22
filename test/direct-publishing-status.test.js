@@ -13,6 +13,10 @@ test("dashboard no longer derives active publishing status from legacy Buffer re
   assert.doesNotMatch(dashboard, /Status unknown/);
   assert.doesNotMatch(dashboard, /bufferPlatformStatus/);
   assert.match(dashboard, /directMetaStatus/);
+  assert.match(dashboard, /platform\.toUpperCase\(\) \+ ': '/);
+  assert.match(dashboard, /Not scheduled/);
+  assert.match(dashboard, /entry\.scheduledAt \|\| entry\.publishAt \|\| entry\.publishedAt/);
+  assert.match(dashboard, /YouTube: Not scheduled/);
 });
 
 test("dashboard refreshes direct Facebook Instagram and YouTube statuses", () => {
