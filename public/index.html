@@ -937,19 +937,23 @@
         '<option value="' + value + '"' + (job.status === value ? " selected" : "") + ">" + label + "</option>"
       ).join("");
       const formatLabel = job.format === "presenter" ? "AI Presenter" : job.format === "cinematic" ? "Cinematic" : "Mixed";
-      const directMetaStatus = ["facebook", "instagram"].flatMap(platform => {
-        const entry = job.metaPublishing?.[platform];
-        if (!entry?.status) return [];
-        const raw = String(entry.status).toLowerCase();
-        const statusKey = ["published"].includes(raw) ? "published"
+      const directMetaStatus = ["facebook", "instagram"].map(platform => {
+        const entry = job.metaPublishing?.[platform] || {};
+        const raw = String(entry.status || "").toLowerCase().replace(/[\\s-]+/g, "_");
+        const statusKey = ["published", "sent"].includes(raw) ? "published"
           : ["scheduled"].includes(raw) ? "scheduled"
-          : ["failed"].includes(raw) ? "failed"
+          : ["failed", "error"].includes(raw) ? "failed"
           : ["submitting", "processing"].includes(raw) ? "processing"
-          : ["needsverification", "needs_verification"].includes(raw) ? "needs-verification" : "pending";
-        const label = statusKey === "needs-verification" ? "Needs verification"
-          : statusKey === "processing" ? "Submitting" : entry.status;
-        const details = [entry.scheduledAt ? "Scheduled " + formatDate(entry.scheduledAt) : "", entry.error || ""].filter(Boolean).join(" · ");
-        return ['<span class="mini-status status-' + statusKey + '" title="' + escapeHtml(details) + '">' + platform.toUpperCase() + ': ' + escapeHtml(label) + '</span>'];
+          : ["needsverification", "needs_verification"].includes(raw) ? "needs-verification"
+          : ["queued", "pending"].includes(raw) ? "pending" : "not-scheduled";
+        const label = !raw ? "Not scheduled"
+          : statusKey === "needs-verification" ? "Needs verification"
+          : statusKey === "processing" ? "Submitting"
+          : statusKey === "not-scheduled" ? "Not scheduled" : entry.status;
+        const dateValue = entry.scheduledAt || entry.publishAt || entry.publishedAt || null;
+        const dateLabel = dateValue ? (statusKey === "published" ? "Published " : "Scheduled ") + formatDate(dateValue) : "";
+        const details = [dateLabel, entry.error || ""].filter(Boolean).join(" · ");
+        return '<span class="mini-status status-' + statusKey + '" title="' + escapeHtml(details) + '">' + platform.toUpperCase() + ': ' + escapeHtml(label) + (dateLabel ? ' · ' + escapeHtml(formatDate(dateValue)) : '') + '</span>';
       });
       const platformStatus = directMetaStatus.join(" ");
       const jobStatusKey = ["published", "partially_published"].includes(job.status) ? "published"
@@ -961,9 +965,8 @@
       const yt = job.youtubePublishing || {};
       const ytStatus = String(yt.status || "").trim();
       const youtubeStatus = ytStatus
-        ? "YouTube: " + ytStatus + (yt.publishAt ? " · " + formatDate(yt.publishAt) : "") + (yt.error ? " · " + yt.error : "")
-        : ["approved", "exported"].includes(job.status) && job.renderedVideoFile
-          ? "YouTube: Awaiting Schedule" : "";
+        ? "YouTube: " + ytStatus + ((yt.publishAt || yt.scheduledAt || yt.publishedAt) ? " · " + formatDate(yt.publishAt || yt.scheduledAt || yt.publishedAt) : "") + (yt.error ? " · " + yt.error : "")
+        : "YouTube: Not scheduled";
       return `
         <tr data-job-id="${escapeHtml(job.id)}">
           <td><div class="video-title">${escapeHtml(job.topic)}</div><div class="video-meta">Hindi 90% · English 10% · 9:16 vertical</div></td>
