@@ -2175,10 +2175,15 @@ app.get("/api/publishing/status", async (_req,res)=>{
     const items=[];
     for(const job of jobs){
       const saved=job.youtubePublishing||{};
-      const youtubeMatch=(youtubeVideos||[]).find(video=>
-        (saved.videoId&&String(video.id)===String(saved.videoId))||
-        normalize(video.title)===normalize(job.platformCopy?.youtubeTitle||job.topic)
-      );
+      const youtubeTitle=normalize(job.platformCopy?.youtubeTitle||job.topic);
+      const titleMatches=(youtubeVideos||[]).filter(video=>youtubeTitle&&normalize(video.title)===youtubeTitle);
+      const savedIdOwners=jobs.filter(candidate=>String(candidate.youtubePublishing?.videoId||"")===String(saved.videoId||""));
+      const savedIdIsUnique=Boolean(saved.videoId)&&savedIdOwners.length===1;
+      const youtubeMatch=titleMatches.length===1
+        ? titleMatches[0]
+        : (!titleMatches.length&&savedIdIsUnique
+          ? (youtubeVideos||[]).find(video=>String(video.id)===String(saved.videoId))
+          : null);
       const yt=youtubeLookupError
         ? (saved.status?{status:saved.status,videoId:saved.videoId||null,publishAt:saved.publishAt||null,error:youtubeLookupError}:{status:"NeedsVerification",videoId:null,publishAt:null,error:youtubeLookupError})
         : resolveYouTubePublishingStatus(job,youtubeMatch);
