@@ -50,10 +50,10 @@ export function createYouTubeAnalyticsService({dataDir, fetchImpl=fetch, now=()=
     const firstUrl=new URL(YT_API+"/playlistItems");firstUrl.searchParams.set("part","contentDetails,snippet");firstUrl.searchParams.set("playlistId",playlistId);firstUrl.searchParams.set("maxResults","50");
     const first=await get(firstUrl,token);
     const playlistItems=[...(first.items||[])];
-    if(cache.after){
+    if(cache.after&&!cache.historyComplete){
       const olderUrl=new URL(YT_API+"/playlistItems");olderUrl.searchParams.set("part","contentDetails,snippet");olderUrl.searchParams.set("playlistId",playlistId);olderUrl.searchParams.set("maxResults","50");olderUrl.searchParams.set("pageToken",cache.after);
-      const older=await get(olderUrl,token);playlistItems.push(...(older.items||[]));cache.after=older.nextPageToken||cache.after;
-    }else cache.after=first.nextPageToken||null;
+      const older=await get(olderUrl,token);playlistItems.push(...(older.items||[]));cache.after=older.nextPageToken||null;cache.historyComplete=!older.nextPageToken;
+    }else if(!cache.after&&!cache.historyComplete)cache.after=first.nextPageToken||null;
     const ids=[...new Set(playlistItems.map(item=>item.contentDetails?.videoId).filter(Boolean))];
     const refreshIds=ids.filter(id=>!cache.videos[id]||ids.indexOf(id)<50);
     for(let i=0;i<refreshIds.length;i+=50){
