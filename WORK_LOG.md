@@ -497,3 +497,26 @@ The next two priorities are (1) update the mobile dashboard and (2) restore the 
 
 - `public/index.html`: `6ca3dfa47ab2f3fe069736c25900cdbb75b45c92`
 
+
+
+## 2026-12-22 — Session 013: Dashboard regression test coverage
+
+### Changes
+- Added `test/dashboard-regression.test.js` with checks for:
+  - Inline dashboard JavaScript syntax.
+  - Previous/Next/Today month navigation and selected-month counts.
+  - Distinct publishing status CSS classes.
+  - YouTube Awaiting Schedule conditional display.
+  - Mobile responsive navigation/action/table layout.
+  - Absence of malformed literal newline escapes in the stylesheet.
+- Fixed a string literal in the new test file after reviewing its GitHub read-back.
+
+### Verification
+- Test source was read back from GitHub and inspected.
+- Tests have not yet been executed locally because the GitHub connector does not run the repository's Node test suite.
+- Browser/device verification remains outstanding.
+- MOB-001 and VIS-001 remain In Progress, not Done.
+
+### Commits
+- `test/dashboard-regression.test.js`: `3d352e83361d0f79138441765dbe0b3f3bc3d3e0`
+- `test/dashboard-regression.test.js` test literal fix: `f90000f873a61ea70309b14aad644e0c6900c778`
