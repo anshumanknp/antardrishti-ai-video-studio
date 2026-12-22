@@ -539,3 +539,10 @@ The next two priorities are (1) update the mobile dashboard and (2) restore the 
 - GitHub read-back and source inspection completed.
 - Automated Node tests and browser/API end-to-end checks have not yet been run.
 - META-007 remains In Progress pending those checks.
+
+
+### Follow-up source review — direct status display
+- Fixed the regression-test block formatting and the CSS line break introduced while adding the new direct Meta status classes.
+- Read back both files from GitHub: the test file no longer contains literal escaped line breaks in the new test block, and the dashboard style block has zero literal `\\n` sequences.
+- Direct Meta status rendering is present in the dashboard source.
+- Node test execution remains pending on the user's local environment.
