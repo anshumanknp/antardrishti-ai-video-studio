@@ -520,3 +520,22 @@ The next two priorities are (1) update the mobile dashboard and (2) restore the 
 ### Commits
 - `test/dashboard-regression.test.js`: `3d352e83361d0f79138441765dbe0b3f3bc3d3e0`
 - `test/dashboard-regression.test.js` test literal fix: `f90000f873a61ea70309b14aad644e0c6900c778`
+
+
+## 2026-12-22 — Session 014: User acceptance and direct publishing status display
+
+### User acceptance
+- User confirmed the mobile dashboard and monthly/visual restoration updates are acceptable.
+- MOB-001 and VIS-001 are marked Done based on this user confirmation.
+
+### META-007 implementation
+- Production Queue now includes direct Facebook and Instagram publishing status from `job.metaPublishing`.
+- Status display distinguishes Scheduled, Published, Failed, Submitting and Needs Verification.
+- Error and scheduled date details are available in the status pill tooltip.
+- Added status styles for processing and needs-verification.
+- Extended dashboard regression tests to cover direct Meta status display and status classes.
+
+### Verification
+- GitHub read-back and source inspection completed.
+- Automated Node tests and browser/API end-to-end checks have not yet been run.
+- META-007 remains In Progress pending those checks.
