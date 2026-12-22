@@ -24,13 +24,13 @@ test("monthly plan supports previous, next and current month navigation", () => 
 });
 
 test("publishing statuses have distinct visual classes", () => {
-  for (const status of ["published", "exported", "approved", "review", "production", "hold", "pending", "failed"]) {
+  for (const status of ["published", "exported", "approved", "review", "production", "hold", "pending", "failed", "processing", "needs-verification"]) {
     assert.match(style, new RegExp("\\.status-" + status + "\\b"));
   }
   assert.match(html, /class="status-pill status-\$\{jobStatusKey\}"/);
 });
 
-test("YouTube Awaiting Schedule is not shown for every rendered job", () => {
+test("direct Meta publishing states and errors are shown in the dashboard", () => {\n  assert.match(html, /job\\.metaPublishing\\?\\.\\[platform\\]/);\n  assert.match(html, /Needs verification/);\n  assert.match(html, /entry\\.error/);\n});\n\ntest("YouTube Awaiting Schedule is not shown for every rendered job", () => {
   assert.match(html, /\["approved", "exported"\]\.includes\(job\.status\) && job\.renderedVideoFile/);
   assert.match(html, /: "";/);
 });
