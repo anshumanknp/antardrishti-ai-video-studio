@@ -462,3 +462,38 @@ The next two priorities are (1) update the mobile dashboard and (2) restore the 
 
 - `public/index.html`: `c63d4de595e70ecceed0399de837212217e7e780`
 
+
+
+## 2026-12-22 — Session 012: Monthly plan and status correction
+
+**Branch:** `feature/meta-ads-integration`
+
+### Issues confirmed
+
+1. Monthly production target was hard-wired to the current calendar month and had no month navigation.
+2. Every job status used the same generic `format-pill` style, so Published, Exported, Approved and other states were visually indistinguishable.
+3. The queue displayed YouTube "Awaiting Schedule" for any rendered job without a saved YouTube publishing status, including jobs that were not yet eligible for publishing.
+
+### Changes committed
+
+- Added Previous Month, Next Month and Today controls to the Monthly production target panel.
+- The selected month label and 30-video progress count now update when navigating months.
+- Added separate status colours for Published, Exported, Approved, Needs Review, In Production, On Hold, Pending/Scheduled and Failed.
+- Buffer per-platform status labels now render as separate coloured pills.
+- YouTube "Awaiting Schedule" is shown only for rendered jobs in Approved or Exported status when no YouTube publishing status exists. Other non-published jobs no longer receive a misleading YouTube waiting label.
+- Existing jobs and publishing data were not changed.
+
+### Important data definition
+
+- The monthly production target currently counts jobs by `createdAt` month. It is a month-wise production count, not a count of scheduled/published dates. If the intended historical plan counted scheduled dates, that needs a separate explicit data rule and source field.
+
+### Verification
+
+- GitHub source read-back confirms the month controls, status classes and conditional YouTube label are present.
+- Browser verification and automated test execution have not yet been performed.
+- User-side test and visual confirmation remain required before marking the dashboard restoration complete.
+
+### Commit
+
+- `public/index.html`: `6ca3dfa47ab2f3fe069736c25900cdbb75b45c92`
+
