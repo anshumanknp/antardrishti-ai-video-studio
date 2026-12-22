@@ -79,9 +79,9 @@ document.querySelectorAll("[data-sync]").forEach(b=>b.addEventListener("click",(
 async function loadConnections(){
  const [y,m]=await Promise.all([fetch("/api/youtube/status").then(r=>r.json()),fetch("/api/meta-organic/status").then(r=>r.json())]);
  $("youtubeStatus").textContent=y.connected?"YouTube connected":y.message;
- $("metaStatus").textContent=m.connected?"Meta connected":m.message;
+ $("metaStatus").textContent=m.connected?(m.publishingReady?"Meta connected · publishing permissions granted":"Meta connected · publishing permissions missing: "+(m.missingPublishingPermissions||[]).join(", ")):m.message;
  $("connectYoutube").textContent=y.connected?"Reconnect YouTube":"Connect YouTube";
- $("connectMeta").textContent=m.connected?"Reconnect Meta":"Connect Instagram / Facebook";
+ $("connectMeta").textContent=m.connected?(m.publishingReady?"Reconnect Meta":"Grant Meta publishing permissions"):"Connect Instagram / Facebook";
 }
 $("connectYoutube").addEventListener("click",()=>location.href="/api/youtube/connect");
 $("connectMeta").addEventListener("click",()=>location.href="/api/meta-organic/connect");
