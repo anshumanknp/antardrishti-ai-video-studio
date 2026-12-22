@@ -74,6 +74,30 @@ export function createMetaOrganicService({dataDir,fetchImpl=fetch,now=()=>Date.n
   }
   return {entries,syncedAt:new Date(now()).toISOString(),source:"meta-graph",platform,pagesChecked,pagesAvailable,pagesPaginationCount:pages.paginationPages,activePageIds:[...ACTIVE_PAGE_IDS],activePageLookup,summary:{reelCount:entries.length}};
  }
+ async function publishFacebookVideo({videoUrl,caption,title,scheduledAt,jobId}={}){
+  const safeUrl=String(videoUrl||"").trim();let parsed;
+  try{parsed=new URL(safeUrl)}catch{throw fail("Hosted video URL सही नहीं है।",400)}
+  if(parsed.protocol!=="https:"||parsed.username||parsed.password||!parsed.hostname||parsed.hostname==="localhost"||/^(127\\.|10\\.|192\\.168\\.|169\\.254\\.)/.test(parsed.hostname))throw fail("Facebook publishing के लिए public HTTPS video URL आवश्यक है।",400);
+  const due=Date.parse(String(scheduledAt||""));
+  if(!Number.isFinite(due)||!/[zZ]|[+-]\\d{2}:?\\d{2}$/.test(String(scheduledAt)))throw fail("Publishing time में explicit timezone होना चाहिए।",400);
+  const seconds=Math.floor(due/1000),nowSeconds=Math.floor(now()/1000);
+  if(seconds<nowSeconds+600||seconds>nowSeconds+180*86400)throw fail("Facebook schedule 10 मिनट से 6 महीने के बीच होना चाहिए।",400);
+  const token=await access(),permissions=await graph("me/permissions",{},token);
+  const granted=new Set((permissions.data||[]).filter(x=>x.status==="granted").map(x=>x.permission));
+  const missing=["pages_show_list","pages_read_engagement","pages_manage_posts"].filter(x=>!granted.has(x));
+  if(missing.length)throw fail("Facebook publishing permissions missing: "+missing.join(", ")+". Meta account reconnect करें।",403);
+  const pages=await graph("me/accounts",{fields:"id,name,access_token,tasks",limit:100},token);
+  const page=(pages.data||[]).find(x=>String(x.id)==="683867671769154");
+  if(!page?.access_token)throw fail("Approved Facebook Page 683867671769154 का Page access token नहीं मिला।",403);
+  if(Array.isArray(page.tasks)&&!page.tasks.includes("CREATE_CONTENT"))throw fail("Meta account को approved Page पर CREATE_CONTENT task नहीं मिला।",403);
+  const endpoint=new URL("https://graph.facebook.com/"+VERSION+"/683867671769154/videos");
+  const body=new URLSearchParams({file_url:safeUrl,description:String(caption||"").trim(),title:String(title||"Antardrishti").trim().slice(0,100),published:"false",scheduled_publish_time:String(seconds),access_token:page.access_token});
+  const response=await fetchImpl(endpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||result.error)throw fail("Facebook video scheduling failed: "+(result.error?.error_user_msg||result.error?.message||"Meta Graph API request failed."),response.status===401?401:502);
+  if(!result.id)throw fail("Meta ने scheduled video ID नहीं लौटाई; status verify किए बिना retry न करें।",502);
+  return {platform:"facebook",pageId:"683867671769154",videoId:String(result.id),scheduledAt:new Date(due).toISOString(),status:"Scheduled",jobId:String(jobId||"")};
+ }
  function disconnect(){try{fs.rmSync(store,{force:true})}catch{}return status()}
- return {status,authorizationUrl,complete,sync,disconnect};
+ return {status,authorizationUrl,complete,sync,publishFacebookVideo,disconnect};
 }
