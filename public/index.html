@@ -944,7 +944,7 @@
           : ["scheduled"].includes(raw) ? "scheduled"
           : ["failed", "error"].includes(raw) ? "failed"
           : ["submitting", "processing"].includes(raw) ? "processing"
-          : ["needsverification", "needs_verification"].includes(raw) ? "needs-verification"
+          : ["needsverification", "needs_verification", "not_verified"].includes(raw) ? "needs-verification"
           : ["queued", "pending"].includes(raw) ? "pending" : "not-scheduled";
         const label = !raw ? "Not scheduled"
           : statusKey === "needs-verification" ? "Needs verification"
