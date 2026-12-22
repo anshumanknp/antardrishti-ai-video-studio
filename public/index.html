@@ -2039,15 +2039,34 @@
   document.getElementById("scheduleMetaPostsBtn")?.addEventListener("click", scheduleDirectMetaPosts);
   document.getElementById("refreshMetaPublishingBtn")?.addEventListener("click", async () => {
     if (!activeJob) return;
+    const statusEl = document.getElementById("metaPublishingStatus");
+    const button = document.getElementById("refreshMetaPublishingBtn");
+    button.disabled = true;
+    statusEl.textContent = "Facebook, Instagram और YouTube से वास्तविक status जाँचा जा रहा है…";
     try {
-      await loadJobs();
-      activeJob = jobs.find(item => item.id === activeJob.id) || activeJob;
-      const fb = activeJob.metaPublishing?.facebook?.status || "Not scheduled";
-      const ig = activeJob.metaPublishing?.instagram?.status || "Not scheduled";
-      document.getElementById("metaPublishingStatus").textContent = "Facebook: " + fb + " · Instagram: " + ig;
+      const response = await fetch("/api/publishing/status", { signal: AbortSignal.timeout(60000) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Direct platform status unavailable.");
+      const refreshed = new Map((payload.items || []).map(item => [String(item.jobId), item]));
+      jobs = jobs.map(job => {
+        const item = refreshed.get(String(job.id));
+        if (!item) return job;
+        return { ...job,
+          metaPublishing: { ...(job.metaPublishing || {}), ...(item.facebook ? { facebook: item.facebook } : {}), ...(item.instagram ? { instagram: item.instagram } : {}) },
+          youtubePublishing: item.youtube || job.youtubePublishing
+        };
+      });
+      renderQueue();
+      activeJob = jobs.find(item => String(item.id) === String(activeJob.id)) || activeJob;
+      const fb = activeJob.metaPublishing?.facebook?.status || "No direct post record";
+      const ig = activeJob.metaPublishing?.instagram?.status || "No direct post record";
+      const yt = activeJob.youtubePublishing?.status || "No YouTube record";
+      statusEl.textContent = "Facebook: " + fb + " · Instagram: " + ig + " · YouTube: " + yt + (payload.youtubeLookupError ? " · YouTube lookup: " + payload.youtubeLookupError : "");
       refreshMetaPublishingControls();
     } catch (error) {
-      document.getElementById("metaPublishingStatus").textContent = error.message || "Status refresh नहीं हुआ।";
+      statusEl.textContent = error.message || "Direct platform status refresh failed.";
+    } finally {
+      button.disabled = false;
     }
   });
   ["metaFacebookSelected", "metaInstagramSelected"].forEach(id =>
