@@ -15,8 +15,8 @@ Branch: `feature/meta-ads-integration`
 
 | Priority | ID | Task | Status | Acceptance |
 |---|---|---|---|---|
-| 1 | MOB-001 | Update the mobile dashboard | In Progress | Added mobile navigation/layout refinements and fixed malformed CSS newline escapes affecting card accent styles; browser verification remains. No stale destination was found in the inspected dashboard markup, so no link was guessed. |
-| 2 | VIS-001 | Restore the previous visual dashboard design | In Progress | Restored the intended multicolour stat-card accent rules by fixing six literal newline escapes in the stylesheet; full visual/browser comparison and regression verification remain. |
+| 1 | MOB-001 | Update the mobile dashboard | In Progress | Mobile navigation/layout refinements committed. Browser verification remains; no separate stale destination was found in the inspected dashboard markup. |
+| 2 | VIS-001 | Restore the previous visual dashboard design | In Progress | Stat-card accent CSS fixed. Added month previous/next/Today navigation, selected-month job count, distinct status colours and corrected YouTube Awaiting Schedule display conditions. Browser verification and confirmation of the intended month metric (created vs scheduled date) remain. |
 
 ## Active workstream: replace Buffer with direct Meta publishing
 
