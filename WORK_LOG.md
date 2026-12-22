@@ -405,3 +405,30 @@ Updated `public/index.html`:
 ### Next
 
 Run local syntax checks and the full test suite after pulling this UI change. Then inspect and complete META-007 status/error presentation and META-008 Buffer retirement without deleting existing Buffer history or scheduled posts.
+
+
+## 2026-12-22 — Session 010: Priority reset
+
+**Branch:** `feature/meta-ads-integration`
+
+### User direction
+
+The next two priorities are (1) update the mobile dashboard and (2) restore the previous visual dashboard design.
+
+### Scope recorded
+
+1. MOB-001: locate and correct the stale mobile dashboard link, then verify narrow-screen layout, navigation and core actions.
+2. VIS-001: compare the current dashboard with the historical production dashboard and restore its colourful visual hierarchy without removing current features.
+3. Both tasks take precedence over the remaining direct Meta publishing migration tasks.
+
+### Initial inspection
+
+- Current `public/index.html` contains dark-theme colour tokens, gradients and responsive media queries. Therefore visual restoration requires a comparison of the actual historical and current layout/components; simply adding colours would not be a valid fix.
+- The current `public` directory has `index.html`, `publishing.html`, `analytics.html`, `meta-ads.html`, `auth.js`, `pwa.js`, and PWA assets. No separate mobile dashboard HTML file is present in that directory listing.
+- The recorded mobile task currently does not identify the stale link or its intended destination. The target must be located in code/history before changing it.
+
+### Status
+
+- MOB-001: In Progress — investigation started; no mobile link changed.
+- VIS-001: In Progress — current source inspected; historical visual comparison and restoration remain.
+- No application code changed and no tests run in this session.
