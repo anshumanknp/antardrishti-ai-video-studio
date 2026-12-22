@@ -226,3 +226,40 @@ User ran `npm test` in the local Windows project environment.
 - No application code or runtime data changed in this session.
 - No Meta API publishing request was sent.
 - META-005 is the next implementation task.
+
+
+## 2026-12-22 — Session 009
+
+**Branch:** `feature/meta-ads-integration`  
+**Request:** Correct task completion process. Do not mark tasks Done merely because code and mocked tests exist; process every remaining acceptance item.
+
+### Correction
+
+The previous Session 008 status change was premature. META-003 and META-004 have been returned to **In Progress**. Their implementation and automated tests are complete, but the real-account acceptance steps remain open.
+
+### Remaining work
+
+**META-003**
+1. User reconnects the actual Meta account through Analytics.
+2. User grants `pages_manage_posts` and `instagram_content_publish`.
+3. Verify `/api/meta-organic/status` reports `publishingReady: true` and both permissions in the granted list.
+4. If either grant is missing, diagnose the OAuth/app access issue and repeat verification.
+
+**META-004**
+1. Confirm META-003 live permission verification.
+2. Select an approved/exported test job with a valid public hosted video URL and Facebook caption.
+3. Obtain explicit user approval for a real scheduled Facebook test post, including its date/time.
+4. Submit through the app endpoint and verify the returned post/video ID and scheduled state in Meta Business Suite.
+5. If Meta returns an ambiguous result, reconcile it before any retry to avoid duplicate publishing.
+
+### Current evidence
+
+- Local automated suite supplied by user: 127 passed, 0 failed, 1 skipped out of 128.
+- Four Facebook service tests passed.
+- No live Meta permission grant has been confirmed.
+- No live Facebook post has been scheduled.
+- No app code or runtime data changed in this correction session.
+
+### Next action
+
+Keep both tasks In Progress until the above real-account acceptance checks are completed. Do not substitute documentation or mocked tests for live verification.
