@@ -360,3 +360,48 @@ The Instagram mock expected a POST request, but the shared Graph API helper alwa
 ### Next
 
 Pull the branch and rerun the full test suite to confirm the Instagram POST flow and regression tests pass.
+
+
+## 2026-12-22 — Session 013
+
+**Tasks:** META-005 verification; META-006 dashboard scheduling controls.
+
+### User-provided test evidence
+
+The user pulled commit `43734ec` and ran the full local test suite:
+- 135 tests
+- 134 passed
+- 0 failed
+- 1 skipped
+- 1,014.4716 ms
+- Instagram Reel publishing test, Facebook scheduling tests, Instagram permission/account tests, and durable Instagram queue tests passed.
+- FFmpeg integration test skipped because FFmpeg, ffprobe, or Noto Sans Devanagari font was unavailable.
+
+META-005 is marked Done for implementation and automated tests. Real-account Instagram publishing remains a separate rollout acceptance item under META-010.
+
+### META-006 implementation
+
+Updated `public/index.html`:
+1. Added direct Meta publishing controls inside Script Studio.
+2. Added independent Facebook and Instagram selection.
+3. Added a date/time field interpreted in the user's local timezone (India time in the UI).
+4. Added a confirmation prompt before sending scheduling requests.
+5. Added separate calls to the existing Facebook and Instagram schedule endpoints.
+6. Added readiness checks for approved/exported job state, hosted video, and saved platform captions.
+7. Added a status refresh display for each platform.
+8. Kept the existing Buffer section intact; no Buffer records or scheduled posts were changed.
+
+### Verification limits
+
+- UI code committed, but browser interaction and end-to-end API flow have not yet been run locally.
+- Facebook endpoint calls Meta immediately to create the scheduled post; Instagram endpoint enqueues a durable future task for the worker.
+- No real Meta post was created.
+- User's 134 passing tests predate this dashboard UI commit, so they do not verify the new UI.
+
+### Commit
+
+- `public/index.html`: `25c7b8fa03017c3d2a7ed19b77d0487f55dfeaef`
+
+### Next
+
+Run local syntax checks and the full test suite after pulling this UI change. Then inspect and complete META-007 status/error presentation and META-008 Buffer retirement without deleting existing Buffer history or scheduled posts.
