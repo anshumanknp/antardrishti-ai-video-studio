@@ -2046,7 +2046,7 @@ app.post("/api/reel-performance/sync", async (req, res) => {
     const results = [];
     for (const target of targets) {
       const knownEntries = previous.filter(item => String(item.platform || "").toLowerCase() === target);
-      const result = target === "youtube" ? await youtubeAnalytics.sync() : await metaOrganic.sync(target, knownEntries);
+      const result = target === "youtube" ? await youtubeAnalytics.sync(knownEntries) : await metaOrganic.sync(target, knownEntries);
       results.push(result);
     }
     const incoming = results.flatMap(x => x.entries || []);
