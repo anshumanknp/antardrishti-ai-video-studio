@@ -30,7 +30,13 @@ test("publishing statuses have distinct visual classes", () => {
   assert.match(html, /class="status-pill status-\$\{jobStatusKey\}"/);
 });
 
-test("direct Meta publishing states and errors are shown in the dashboard", () => {\n  assert.match(html, /job\\.metaPublishing\\?\\.\\[platform\\]/);\n  assert.match(html, /Needs verification/);\n  assert.match(html, /entry\\.error/);\n});\n\ntest("YouTube Awaiting Schedule is not shown for every rendered job", () => {
+test("direct Meta publishing states and errors are shown in the dashboard", () => {
+  assert.match(html, /job\.metaPublishing\?\.\[platform\]/);
+  assert.match(html, /Needs verification/);
+  assert.match(html, /entry\.error/);
+});
+
+test("YouTube Awaiting Schedule is not shown for every rendered job", () => {
   assert.match(html, /\["approved", "exported"\]\.includes\(job\.status\) && job\.renderedVideoFile/);
   assert.match(html, /: "";/);
 });
