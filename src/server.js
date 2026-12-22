@@ -144,6 +144,32 @@ app.get("/api/youtube/callback", async(req,res)=>{
   catch(e){ console.error("[youtube-oauth] "+(e.message||"failed")); return res.redirect("/analytics.html?youtube_error="+encodeURIComponent(e.message||"YouTube connection failed.")); }
 });
 app.post("/api/youtube/disconnect",(_req,res)=>res.json(youtubeAnalytics.disconnect()));
+app.post("/api/jobs/:id/meta/facebook/schedule",async(req,res)=>{
+  const {jobs,job}=findJob(req.params.id);
+  if(!job)return res.status(404).json({error:"Video brief not found."});
+  if(!["approved","exported"].includes(job.status))return res.status(409).json({error:"पहले final video और captions approve करें।"});
+  if(!job.renderedVideoFile||!job.bufferVideoUrl)return res.status(409).json({error:"Final rendered video का public hosted URL उपलब्ध नहीं है। पहले video upload करें।"});
+  const current=job.metaPublishing?.facebook;
+  if(current?.status==="Scheduled")return res.json({ok:true,alreadyScheduled:true,publishing:current});
+  if(["Submitting","NeedsVerification"].includes(current?.status))return res.status(409).json({error:"इस Facebook request का परिणाम अभी verify करना बाकी है। Duplicate post से बचने के लिए दोबारा submit नहीं किया गया।",publishing:current});
+  const scheduledAt=String(req.body?.scheduledAt||"");
+  const caption=String(job.platformCopy?.facebookCaption||"").trim();
+  if(!caption)return res.status(409).json({error:"Approved Facebook caption उपलब्ध नहीं है।"});
+  job.metaPublishing=job.metaPublishing||{};
+  job.metaPublishing.facebook={status:"Submitting",scheduledAt,startedAt:new Date().toISOString(),pageId:"683867671769154"};
+  job.updatedAt=new Date().toISOString();writeJobs(jobs);
+  try{
+    const result=await metaOrganic.publishFacebookVideo({videoUrl:job.bufferVideoUrl,caption,title:job.scriptData?.title||job.topic,scheduledAt,jobId:job.id});
+    job.metaPublishing.facebook={...result,submittedAt:new Date().toISOString()};
+    job.updatedAt=new Date().toISOString();writeJobs(jobs);
+    return res.json({ok:true,publishing:job.metaPublishing.facebook,job});
+  }catch(error){
+    job.metaPublishing.facebook={status:"NeedsVerification",scheduledAt,attemptedAt:job.metaPublishing.facebook.startedAt,error:error.message||"Meta publishing result is unknown.",pageId:"683867671769154"};
+    job.updatedAt=new Date().toISOString();writeJobs(jobs);
+    return res.status(error.status||502).json({error:error.message||"Facebook scheduling failed; verify Meta Business Suite before retrying.",publishing:job.metaPublishing.facebook});
+  }
+});
+
 app.get("/api/meta-organic/status",(_req,res)=>res.json(metaOrganic.status()));
 app.get("/api/meta-organic/connect",(_req,res)=>{
   try { const a=metaOrganic.authorizationUrl(); setOAuthCookie(res,"meta_organic_oauth_state",a.state); return res.redirect(302,a.url); }
