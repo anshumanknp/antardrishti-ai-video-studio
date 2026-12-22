@@ -2130,7 +2130,7 @@ app.get("/api/publishing/status", async (_req,res)=>{
     let youtubeVideos=[];
     let youtubeLookupError=null;
     try{youtubeVideos=await youtubeAnalytics.listChannelVideos()}catch(error){youtubeLookupError=String(error.message||"YouTube status unavailable").slice(0,220)}
-    const normalized=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+    const normalized=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
     const queueItems=instagramPublishingQueue.list();
     const items=[];
     let changed=false;
@@ -2180,7 +2180,7 @@ app.get("/api/youtube/publishing/status", async (_req,res)=>{
   try{
     const videos=await youtubeAnalytics.listChannelVideos();
     const jobs=readJobs();
-    const normalized=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+    const normalized=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
     let changed=false;
     const matched=jobs.map(job=>{
       const title=job.platformCopy?.youtubeTitle||job.topic;
