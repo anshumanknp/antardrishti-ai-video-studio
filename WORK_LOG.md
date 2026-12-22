@@ -681,3 +681,18 @@ Retire Buffer as an active publishing path while preserving historical Buffer re
 - `public/index.html`: `34532b9315e30da38302df3db4f05601d31dd41c`
 - `public/index.html` auto-refresh: `07d03c15500b6b0f44cdd679ba0fe5402c93d390`
 - `test/direct-publishing-status.test.js`: `708866b5b59fa2b59fa24c7cd8d089e8504db564`
+
+
+## 2026-12-22 — Session 021: Always-visible Facebook / Instagram / YouTube status rows
+
+- User reported that after removing Buffer status, Facebook and Instagram status labels disappeared while YouTube remained visible.
+- Updated Production Queue rendering so Facebook and Instagram always have a status row; missing direct publishing records explicitly show `Not scheduled` instead of disappearing.
+- Facebook/Instagram rows show Scheduled or Published dates from `scheduledAt`, `publishAt`, or `publishedAt` when available.
+- YouTube row is also always shown and supports publish/schedule date fields.
+- Added regression assertions for all three platform rows and date display.
+- No post was published, scheduled, edited or cancelled.
+- Dashboard source syntax had previously passed; rerun all tests and browser verification after pulling this follow-up.
+- META-007 remains In Progress pending user-side test and confirmation.
+- Commits:
+  - `public/index.html`: `3376415dd990190a84d7cfd6f60f2e56ed9bcbb0`
+  - `test/direct-publishing-status.test.js`: `2da1ccfa474fa2731724f00752b6b0989996fb4c`
