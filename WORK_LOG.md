@@ -139,3 +139,35 @@ Proceed to META-003: design and add publishing permission checks while preservin
 ### Next
 
 Proceed with direct Facebook Page publishing and the durable Instagram schedule worker. Keep YouTube unchanged and preserve existing Buffer queue records.
+
+
+## 2026-12-22 — Session 006
+
+**Branch:** `feature/meta-ads-integration`  
+**Tasks:** META-004 — Facebook Page scheduled video publishing (implementation in progress).
+
+### Changes
+
+1. Added `metaOrganic.publishFacebookVideo()`. It checks the current token's `pages_manage_posts`, `pages_read_engagement`, and `pages_show_list` grants; retrieves the Page access token; restricts publishing to Page `683867671769154`; checks the Page's `CREATE_CONTENT` task when returned; validates a public HTTPS media URL and explicit timezone; and enforces Meta's documented 10-minute to 6-month scheduling window.
+2. Added `POST /api/jobs/:id/meta/facebook/schedule`. It requires an approved/exported job, a rendered video and hosted URL, and the saved Facebook caption. It persists a submission state before calling Meta and blocks repeat submissions when the prior result is scheduled or uncertain.
+3. Added `test/meta-organic-publishing.test.js` with mocked tests for successful scheduling, schedule-window rejection, missing permission rejection, and non-public URL rejection.
+4. Updated `TASKS.md`: META-004 remains In Progress pending test execution and live verification.
+
+### Evidence and limits
+
+- Meta's current Page Videos reference documents `/{page_id}/videos`, `file_url`, `published`, and `scheduled_publish_time`; it requires a Page access token and `pages_manage_posts`, `pages_read_engagement`, and `pages_show_list` for publishing. Source: https://developers.facebook.com/docs/graph-api/reference/page/videos/ (checked 2026-12-22).
+- No actual Meta API request was sent. The code has not been run locally or through CI in this session. The new tests are authored but **not executed**.
+- The endpoint is not yet exposed in the dashboard UI. Instagram publishing and its durable queue worker are not implemented.
+- Submission failures are marked `NeedsVerification` to avoid blindly retrying a request that may have reached Meta. Manual reconciliation is needed before retry.
+- No Buffer posts, job records, credentials, or runtime data were modified.
+
+### Repository commits
+
+- `src/meta-organic.js`: `af27ce52ca3f13dbf9ad3e360d9fa0012a27b32a`
+- `src/server.js`: `09819df3ba2f2bd5a46e89c0d8c1d40ce9a6d474`
+- `test/meta-organic-publishing.test.js`: `5fa0f5f6b2ec521368c4b52b1ebdde0e5930f295`
+- `TASKS.md`: `5256b8bc3bdacfe5c8e85aae625c9e2ea50ad6`
+
+### Next
+
+Run the new tests and syntax checks in the project environment, fix any failures, then implement the durable Instagram schedule worker.
