@@ -2124,6 +2124,54 @@ app.post("/api/reel-performance/sync", async (req, res) => {
   }
 });
 
+app.get("/api/publishing/status", async (_req,res)=>{
+  try{
+    const jobs=readJobs();
+    const youtubeVideos=await youtubeAnalytics.listChannelVideos();
+    const normalized=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+    const queueItems=instagramPublishingQueue.list();
+    const items=[];
+    let changed=false;
+    for(const job of jobs){
+      const saved=job.youtubePublishing||{};
+      const youtubeMatch=(youtubeVideos||[]).find(video=>
+        (saved.videoId&&String(video.id)===String(saved.videoId))||
+        normalized(video.title)===normalized(job.platformCopy?.youtubeTitle||job.topic)
+      );
+      const yt=resolveYouTubePublishingStatus(job,youtubeMatch);
+      if(youtubeMatch){
+        job.youtubePublishing={...saved,status:yt.status,videoId:yt.videoId,publishAt:yt.publishAt,checkedAt:new Date().toISOString()};
+        changed=true;
+      }
+      const meta=job.metaPublishing||{};
+      const instagramQueued=queueItems.find(item=>String(item.jobId)===String(job.id));
+      if(instagramQueued){
+        job.metaPublishing={...meta,instagram:{...(meta.instagram||{}),queueId:instagramQueued.id,status:instagramQueued.status,scheduledAt:instagramQueued.scheduledAt,error:instagramQueued.error||null}};
+        changed=true;
+      }
+      let metaLookup={facebook:null,instagram:null};
+      const facebookId=meta.facebook?.videoId;
+      const instagramId=meta.instagram?.mediaId;
+      if(facebookId||instagramId){
+        metaLookup=await metaOrganic.lookupPublishingStatus({facebookVideoId:facebookId,instagramMediaId:instagramId});
+        job.metaPublishing=job.metaPublishing||{};
+        if(metaLookup.facebook)job.metaPublishing.facebook={...job.metaPublishing.facebook,...metaLookup.facebook};
+        if(metaLookup.instagram)job.metaPublishing.instagram={...job.metaPublishing.instagram,...metaLookup.instagram};
+        changed=true;
+      }
+      items.push({
+        jobId:job.id,topic:job.topic,
+        facebook:job.metaPublishing?.facebook||null,
+        instagram:job.metaPublishing?.instagram||null,
+        youtube:job.youtubePublishing||{status:yt.status},
+        checkedAt:new Date().toISOString()
+      });
+    }
+    if(changed)writeJobs(jobs);
+    res.json({ok:true,source:"direct-platform-apis",checkedAt:new Date().toISOString(),items});
+  }catch(error){res.status(error.status||502).json({error:error.message||"Direct publishing status refresh failed."})}
+});
+
 app.get("/api/youtube/publishing/status", async (_req,res)=>{
   try{
     const videos=await youtubeAnalytics.listChannelVideos();
