@@ -940,13 +940,17 @@
       const directMetaStatus = ["facebook", "instagram"].map(platform => {
         const entry = job.metaPublishing?.[platform] || {};
         const raw = String(entry.status || "").toLowerCase().replace(/[\\s-]+/g, "_");
-        const statusKey = ["published", "sent"].includes(raw) ? "published"
+        const youtubeHasPlan = Boolean(job.youtubePublishing?.status && !["not scheduled", "not verified", "needsverification"].includes(String(job.youtubePublishing.status).toLowerCase()));
+        const inferredPending = !raw && youtubeHasPlan;
+        const statusKey = inferredPending ? "pending"
+          : ["published", "sent"].includes(raw) ? "published"
           : ["scheduled"].includes(raw) ? "scheduled"
           : ["failed", "error"].includes(raw) ? "failed"
           : ["submitting", "processing"].includes(raw) ? "processing"
           : ["needsverification", "needs_verification", "not_verified"].includes(raw) ? "needs-verification"
           : ["queued", "pending"].includes(raw) ? "pending" : "not-scheduled";
-        const label = !raw ? "Not scheduled"
+        const label = inferredPending ? "Pending"
+          : !raw ? "Not scheduled"
           : statusKey === "needs-verification" ? "Needs verification"
           : statusKey === "processing" ? "Submitting"
           : statusKey === "not-scheduled" ? "Not scheduled" : entry.status;
