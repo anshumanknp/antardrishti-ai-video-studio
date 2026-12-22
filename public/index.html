@@ -338,7 +338,7 @@
     .status-review { color:#ffd27a; background:#44351a; border-color:#8e6b2d; }
     .status-production { color:#67d9df; background:#153c43; border-color:#28727a; }
     .status-hold, .status-failed { color:#ff9a9a; background:#48232d; border-color:#8d3d50; }
-    .status-pending, .status-scheduled { color:#f3c875; background:#40331d; border-color:#80602e; }
+    .status-pending, .status-scheduled { color:#f3c875; background:#40331d; border-color:#80602e; }\n    .status-processing { color:#8dc7ff; background:#142f4b; border-color:#326b9b; }\n    .status-needs-verification { color:#ffb0a1; background:#492a22; border-color:#9a5841; }
     .mini-status { margin:3px 5px 2px 0; padding:3px 7px; font-size:9px; }
     .platform-statuses { display:flex; flex-wrap:wrap; gap:3px; margin-top:5px; }
     @media (max-width:760px) { .monthly-plan-heading { align-items:flex-start; flex-direction:column; } .month-controls { justify-content:flex-start; } }
@@ -934,14 +934,29 @@
         ...(Array.isArray(job.bufferQueuedPosts) ? job.bufferQueuedPosts : [])
       ];
       const uniqueBufferItems = [...new Map(allBufferItems.filter(item => item.postId).map(item => [String(item.postId), item])).values()];
-      const platformStatus = uniqueBufferItems.map(item => {
+      const bufferPlatformStatus = uniqueBufferItems.map(item => {
         const rawStatus = String(item.bufferStatus || item.attemptStatus || "").toLowerCase();
         const statusKey = ["published", "sent"].includes(rawStatus) ? "published"
           : ["scheduled", "pending", "submitted"].includes(rawStatus) ? "scheduled"
           : ["failed", "error"].includes(rawStatus) ? "failed" : "unknown";
         const label = statusKey === "published" ? "Published" : statusKey === "scheduled" ? "Scheduled" : statusKey === "failed" ? "Failed" : (rawStatus ? rawStatus.replace(/_/g, " ") : "Status unknown");
         return '<span class="mini-status status-' + statusKey + '">' + escapeHtml(item.platform || item.channelName || "Platform") + ': ' + escapeHtml(label) + '</span>';
-      }).join(" ");
+      });
+      const directMetaStatus = ["facebook", "instagram"].flatMap(platform => {
+        const entry = job.metaPublishing?.[platform];
+        if (!entry?.status) return [];
+        const raw = String(entry.status).toLowerCase();
+        const statusKey = ["published"].includes(raw) ? "published"
+          : ["scheduled"].includes(raw) ? "scheduled"
+          : ["failed"].includes(raw) ? "failed"
+          : ["submitting", "processing"].includes(raw) ? "processing"
+          : ["needsverification", "needs_verification"].includes(raw) ? "needs-verification" : "pending";
+        const label = statusKey === "needs-verification" ? "Needs verification"
+          : statusKey === "processing" ? "Submitting" : entry.status;
+        const details = [entry.scheduledAt ? "Scheduled " + formatDate(entry.scheduledAt) : "", entry.error || ""].filter(Boolean).join(" · ");
+        return ['<span class="mini-status status-' + statusKey + '" title="' + escapeHtml(details) + '">' + platform.toUpperCase() + ': ' + escapeHtml(label) + '</span>'];
+      });
+      const platformStatus = [...bufferPlatformStatus, ...directMetaStatus].join(" ");
       const jobStatusKey = ["published", "partially_published"].includes(job.status) ? "published"
         : job.status === "exported" ? "exported"
         : job.status === "approved" ? "approved"
