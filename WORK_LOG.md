@@ -621,3 +621,11 @@ Retire Buffer as an active publishing path while preserving historical Buffer re
 - `public/publishing.html`: `195edb605c6800f2938fd5bba71c1a48bb3f1dd4`
 - `src/server.js`: `6d649fb9f96ee3fb9f5c8a97a335fe23b57647d8`
 - `test/buffer-retirement.test.js`: `716c7cfc791b340233da406204436429e54db76c`
+
+
+## 2026-12-22 — Session 018: META-008 user verification
+
+- User confirmed old Buffer posts are visible in the Publishing Centre month calendar after pulling the update.
+- User also confirmed the local test suite passed for the Buffer retirement changes.
+- META-008 marked Done. Historical Buffer calendar visibility and read-only migration acceptance are confirmed by the user.
+- Next priority is META-003: verify live Meta OAuth publishing permissions before any real Facebook or Instagram publish attempt.
