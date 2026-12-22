@@ -206,7 +206,7 @@
     .safe-area-toggle input { width:auto; min-height:0; }
     @media (max-width: 700px) { .scene-image-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     .video-result a { display:block; text-align:center; color:#e6c78e; font-size:12px; text-decoration:underline; }
-    .buffer-publish-panel { display:block; }
+    .buffer-publish-panel { display:block; }\n    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] .buffer-channel-selector,\n    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferAiDisclosure,\n    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferAiDisclosure + span,\n    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferSetupNote,\n    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferHostingNote,\n    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferApprovalNote { display:none !important; }
     .studio-step-nav { display:flex; gap:8px; margin:0 0 16px; padding:5px; border:1px solid var(--line); border-radius:10px; background:#0f1928; }
     .studio-step-tab { flex:1; padding:11px 12px; border:1px solid transparent; border-radius:7px; background:transparent; color:#9eafc4; font-size:12px; font-weight:650; cursor:pointer; }
     .studio-step-tab.active { color:#1b2432; background:var(--gold); }
@@ -381,7 +381,7 @@
     <header class="topbar">
       <div class="crumb">Workspace&nbsp; / &nbsp;Dashboard</div>
       <div class="top-actions">
-        <button class="secondary-btn" id="checkBufferNowBtn" type="button">Check Buffer now</button>
+        
         <button class="secondary-btn" id="testEmailBtn" type="button">Test email</button>
         <span class="connection"><span class="dot"></span>Local workspace</span>
         <a class="secondary-btn" href="/publishing.html">Publishing Centre</a>
@@ -771,12 +771,12 @@
 
         <section class="buffer-publish-panel" aria-labelledby="bufferPublishTitle">
           <div class="buffer-panel-head">
-            <h2 id="bufferPublishTitle">Buffer Publishing</h2>
+            <h2 id="bufferPublishTitle">Legacy Buffer Queue History · Read-only</h2>
             <span class="buffer-status-pill" id="bufferConnectionStatus">Not connected</span>
           </div>
-          <p class="buffer-help">Final video एक बार Cloudinary पर अपने-आप upload होगा। फिर एक ही click से चुने हुए Facebook, Instagram और YouTube channels पर उनकी अलग-अलग saved captions/title के साथ Buffer Queue में जाएगा। URL copy-paste नहीं करना होगा।</p>
+          <p class="buffer-help">Buffer से पहले भेजी गई posts और उनके पुराने records यहाँ सुरक्षित हैं। नई scheduling अब Direct Meta Publishing और YouTube workflow से होगी। पुराने Buffer scheduled posts को यहाँ से बदला या cancel नहीं किया जाएगा।</p>
           <div class="buffer-channel-selector">
-            <label>BUFFER CHANNELS · SELECT THE CHANNELS TO QUEUE</label>
+            <label>LEGACY BUFFER CHANNELS · ARCHIVED</label>
             <div class="buffer-channel-list" id="bufferChannelList" aria-live="polite">
               <p class="buffer-help">पहले Buffer connect करें।</p>
             </div>
@@ -787,8 +787,8 @@
           </label>
           <p class="buffer-help">Automatic daily scheduling ON · हर Buffer account पर एक calendar date में अधिकतम 1 post। अगली खाली तारीख अपने-आप चुनी जाएगी (channel के local time में सुबह 10:00 बजे)।</p>
           <div class="buffer-actions">
-            <button class="secondary-btn" id="refreshBufferChannelsBtn" type="button">Connect / Refresh Buffer</button>
-            <button class="primary-btn" id="sendToBufferBtn" type="button" disabled>Queue / Schedule Selected Channels</button>
+            <button class="secondary-btn" id="refreshBufferChannelsBtn" type="button" disabled>Buffer queue retired</button>
+            <button class="primary-btn" id="sendToBufferBtn" type="button" disabled>New Buffer scheduling disabled</button>
           </div>
           <p class="buffer-help" id="bufferSetupNote">Buffer API key project की local .env file में सुरक्षित रखें। इसे chat या GitHub में share न करें।</p>
           <p class="buffer-help" id="bufferHostingNote">पहली बार चलाने से पहले Cloudinary का one-time upload setup पूरा करें।</p>
@@ -802,7 +802,7 @@
       </div>
     </dialog>
     
-    <p class="footer-note">यह dashboard video briefs और production status manage करता है। Script Studio में Hindi script, voice, scene images, subtitles और cloud-based video rendering उपलब्ध हैं। Buffer Queue में post भेजने से पहले dashboard में status Approved होना जरूरी है।</p>
+    <p class="footer-note">यह dashboard video briefs और production status manage करता है। Script Studio में Hindi script, voice, scene images, subtitles और cloud-based video rendering उपलब्ध हैं। नई Facebook और Instagram scheduling Direct Meta Publishing से करें। पुराने Buffer records केवल history के लिए रखे गए हैं।</p>
   </main>
 </div>
 
@@ -1530,7 +1530,7 @@
 
   function renderBufferQueueHistory(job) {
     const host = document.getElementById("bufferQueueHistory");
-    const entries = Array.isArray(job?.bufferQueuedPosts) ? job.bufferQueuedPosts : [];
+    const batches = Array.isArray(job?.bufferQueueBatches) ? job.bufferQueueBatches : [];\n    const batchEntries = batches.flatMap(batch => Array.isArray(batch.items) ? batch.items : []);\n    const legacyEntries = Array.isArray(job?.bufferQueuedPosts) ? job.bufferQueuedPosts : [];\n    const entries = [...new Map([...batchEntries, ...legacyEntries].filter(item => item && (item.postId || item.channelId)).map(item => [String(item.postId || item.channelId) + "|" + String(item.dueAt || item.requestedDueAt || ""), item])).values()];
     if (!entries.length) {
       host.textContent = "इस video के लिए अभी Buffer Queue history नहीं है।";
       return;
@@ -1632,7 +1632,7 @@
     return schedules;
   }
 
-  function refreshBufferPublishControls() {
+  function refreshBufferPublishControls() {\n    const retiredButton = document.getElementById("sendToBufferBtn");\n    if (retiredButton) { retiredButton.disabled = true; retiredButton.title = "Buffer scheduling has been retired; use Direct Meta Publishing."; }\n    const refreshButton = document.getElementById("refreshBufferChannelsBtn");\n    if (refreshButton) refreshButton.disabled = true;\n    return;\n    /* Legacy Buffer controls retained below only for backward-compatible history rendering. */
     const approved = ["approved", "exported"].includes(activeJob?.status);
     const savedCopy = isCurrentPlatformCopySaved();
     const selectedChannels = getSelectedBufferChannelIds();
