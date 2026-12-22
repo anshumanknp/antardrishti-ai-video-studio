@@ -729,3 +729,16 @@ Retire Buffer as an active publishing path while preserving historical Buffer re
   - `test/direct-publishing-status.test.js`: `0aee194c7fbb0af9830968187165dff85da37d42`
   - `TASKS.md`: `03506316833755d645c8f6d5ef5efc2b04c3aa1d`
 - Local test execution and browser verification remain pending.
+
+
+## 2026-12-22 — Session 024: Replace Buffer Publishing Centre UI
+
+- Replaced the Buffer-oriented `public/publishing.html` page with a Direct Publishing Dashboard.
+- Removed Buffer Auto-Refill controls, Buffer sync button, Buffer-specific history table and Buffer endpoint calls from the Publishing Centre UI.
+- New page loads `/api/publishing/status` and `/api/jobs` and shows per-job YouTube, Facebook and Instagram status columns.
+- Added direct platform published counters, monthly calendar with month navigation, search and status/platform filters.
+- Existing runtime Buffer records and externally scheduled Buffer posts were not modified or deleted. Only the active Publishing Centre UI was replaced.
+- Inline JavaScript source passed syntax compilation using `new Function` in the source inspection step.
+- Local `npm test`, live API status verification and browser responsive verification have not yet been run.
+- META-008 remains In Progress pending local test and browser acceptance.
+- Commit: `public/publishing.html` `3b5433b24f451d5628311d7403d5bd8bb8252358`.
