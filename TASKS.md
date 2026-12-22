@@ -1,0 +1,40 @@
+# Antardrishti AI Video Studio — Task List
+
+Last updated: 2026-12-22  
+Branch: `feature/meta-ads-integration`
+
+## Working rules
+
+- Update this file whenever task scope or status changes.
+- Add a dated entry to [WORK_LOG.md](WORK_LOG.md) for each work session, code change, investigation result, test run, failure, or deployment-relevant action.
+- A task is **Done** only after the change is committed and the stated verification has been completed.
+- Record the relevant commit SHA in the work log. Keep credentials, tokens, personal data, and runtime data out of Git.
+- Do not delete or cancel existing Buffer-scheduled posts as part of this migration. Retire Buffer from the active workflow only after the replacement is ready.
+
+## Active workstream: replace Buffer with direct Meta publishing
+
+| ID | Task | Status | Notes |
+|---|---|---|---|
+| META-001 | Inspect Git history and recover the previous per-channel scheduling workflow | In Progress | Earlier commit identified: `a6e2961c4e937b1a46b2c55f22a3b0eacdc1b1c7` |
+| META-002 | Inspect current job schema, media URLs, approval state, and dashboard navigation | Pending | Identify the exact source of Pending posts and existing schedule controls |
+| META-003 | Add/verify Meta publishing OAuth permissions | Pending | Facebook: `pages_manage_posts`; Instagram: `instagram_content_publish`; preserve existing token until reauthorization succeeds |
+| META-004 | Implement safe Facebook Page publishing and scheduled publishing | Pending | Target only the approved Antar Drishti Page |
+| META-005 | Implement durable Instagram publishing queue and due-time worker | Pending | Persist queue; avoid duplicate publication across restarts |
+| META-006 | Restore per-channel scheduling controls in the dashboard | Pending | Select Facebook and/or Instagram and set schedule date/time |
+| META-007 | Show Pending, Scheduled, Published, Failed states and actionable errors | Pending | Do not mark posts published until Meta confirms success |
+| META-008 | Retire Buffer controls from the active dashboard and publishing centre | Pending | Keep existing Buffer records untouched; do not cancel external scheduled posts |
+| META-009 | Verify syntax, routes, scheduling, duplicate guards, and regression behaviour | Pending | Record exact checks and outcomes; do not claim unrun tests |
+| META-010 | Document setup/reconnect steps and user-side rollout | Pending | Include required Meta permission grant and server restart steps |
+
+## Status definitions
+
+- **Pending** — not started.
+- **In Progress** — actively being investigated or implemented.
+- **Blocked** — cannot proceed; the blocker must be recorded in WORK_LOG.md.
+- **Done** — implementation committed and verification recorded.
+
+## Scope boundaries
+
+- Preserve existing script generation, Hindi voice, visuals, rendering, subtitles, social copy/SEO, approvals, and YouTube workflows.
+- The immediate publishing migration covers Facebook and Instagram.
+- Do not commit `.env`, access tokens, runtime queue files, job data, or private user data.
