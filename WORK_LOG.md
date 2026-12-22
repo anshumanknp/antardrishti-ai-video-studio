@@ -640,3 +640,44 @@ Retire Buffer as an active publishing path while preserving historical Buffer re
 - META-003 marked Done.
 - No live post was created or scheduled.
 - Next: META-004 Facebook live scheduling test, followed by Instagram live Reel test. Each real publishing action requires explicit user approval of the job and schedule.
+
+
+## 2026-12-22 — Session 020: Switch dashboard status to direct platforms only
+
+### User direction
+- User explicitly confirmed Buffer work is finished and requested dashboard status to come directly from Instagram, YouTube and Facebook.
+- Buffer is no longer used as a source for active publishing status.
+
+### Changes committed
+- `src/meta-organic.js`:
+  - Added `lookupPublishingStatus()` to look up saved Facebook video IDs and Instagram media IDs directly through Meta Graph.
+  - Facebook status includes published/scheduled state, schedule timestamp and permalink when returned by Graph.
+  - Instagram media ID lookup confirms published media and returns permalink/timestamp.
+  - Lookup errors are surfaced as NeedsVerification instead of guessing.
+- `src/server.js`:
+  - Added `GET /api/publishing/status`.
+  - Reconciles Facebook and Instagram post IDs with Meta Graph.
+  - Reconciles Instagram durable queue state with the local queue.
+  - Reconciles YouTube jobs against the connected YouTube channel, preferring saved video ID and falling back to normalized title match.
+  - YouTube lookup failure no longer blocks Facebook/Instagram status refresh; error is returned separately.
+  - Updates saved job publishing states after successful lookups.
+- `public/index.html`:
+  - Removed legacy Buffer items from active Production Queue status pills.
+  - Active status pills now use direct Facebook/Instagram job state and YouTube state only.
+  - Added direct-platform status refresh on job load and manual Refresh Status.
+- Added `test/direct-publishing-status.test.js` covering direct-source wiring and dashboard script syntax.
+
+### Verification
+- Dashboard inline JavaScript passed source-level syntax validation after the changes.
+- New tests have not yet been run locally.
+- Live API verification remains pending because the application is on the user's localhost and requires the user's connected Meta/YouTube tokens.
+- No post was published, scheduled, edited or cancelled by this update.
+- META-007 remains In Progress pending local tests and live status reconciliation.
+
+### Commits
+- `src/meta-organic.js`: `cc6d73834c0854595311b6a2306dda2f976cb2ac`
+- `src/server.js`: `6bd0670789bc4791104338f0f6532b024e62ae5c`
+- `src/server.js` resilience: `33fbd22493aa8dc3635ad20447ee05111a880494`
+- `public/index.html`: `34532b9315e30da38302df3db4f05601d31dd41c`
+- `public/index.html` auto-refresh: `07d03c15500b6b0f44cdd679ba0fe5402c93d390`
+- `test/direct-publishing-status.test.js`: `708866b5b59fa2b59fa24c7cd8d089e8504db564`
