@@ -432,3 +432,33 @@ The next two priorities are (1) update the mobile dashboard and (2) restore the 
 - MOB-001: In Progress — investigation started; no mobile link changed.
 - VIS-001: In Progress — current source inspected; historical visual comparison and restoration remain.
 - No application code changed and no tests run in this session.
+
+
+## 2026-12-22 — Session 011: Mobile dashboard and visual restoration implementation
+
+**Branch:** `feature/meta-ads-integration`
+
+### Code inspection findings
+
+1. The current dashboard stylesheet contained six literal backslash-n sequences in the stat-card accent CSS instead of actual CSS line breaks. These sequences were introduced inside the style block and prevented the accent selectors from being parsed as separate rules.
+2. The dashboard already had a responsive navigation strip, but the mobile top bar and action controls could wrap poorly on narrow screens.
+3. The inspected dashboard markup did not contain a separate mobile dashboard URL or an identifiable stale destination. No destination was guessed or changed.
+
+### Changes committed
+
+- Replaced the six literal newline escape sequences in the CSS block with real line breaks, restoring the stat-card accent selectors for blue, purple, teal and orange cards.
+- Added mobile layout refinements for sticky compact navigation, horizontal navigation scrolling, stacked top-bar actions, responsive queue filters, touch-friendly controls and constrained modal scrolling.
+- Preserved existing dashboard sections, publishing links, Script Studio and job actions.
+
+### Verification and status
+
+- Source-level inspection confirms the CSS newline escape sequences were confined to the style block and were replaced there.
+- Browser/device visual verification has not yet been run.
+- Automated tests and HTML/CSS validation have not yet been run.
+- MOB-001 remains In Progress pending narrow-screen browser verification and confirmation of whether any separate stale mobile link exists.
+- VIS-001 remains In Progress pending desktop/mobile visual verification against the historical production dashboard.
+
+### Commit
+
+- `public/index.html`: `c63d4de595e70ecceed0399de837212217e7e780`
+
