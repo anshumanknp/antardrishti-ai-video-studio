@@ -22,6 +22,7 @@ import { sendAutoRefillEmail } from "./email-alerts.js";
 import { createMetaAdsService } from "./meta-ads.js";
 import { createYouTubeAnalyticsService } from "./youtube-analytics.js";
 import { createMetaOrganicService } from "./meta-organic.js";
+import { createInstagramPublishingQueue } from "./instagram-publishing-queue.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -50,6 +51,7 @@ const OUTPUT_DIR = path.join(__dirname, "..", "outputs");
 const JOBS_FILE = path.join(DATA_DIR, "jobs.json");
 const BUFFER_AUTO_REFILL_FILE = path.join(DATA_DIR, "buffer-auto-refill.json");
 const RENDER_QUEUE_FILE = path.join(DATA_DIR, "render-queue.json");
+const INSTAGRAM_PUBLISHING_QUEUE_FILE = path.join(DATA_DIR, "instagram-publishing-queue.json");
 const FFMPEG_PATH = process.env.FFMPEG_PATH || "ffmpeg";
 const ANTARDRISHTI_FONT_FILE = process.env.ANTARDRISHTI_FONT_FILE || "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf";
 const BRAND_LOGO_META_FILE = path.join(DATA_DIR, "brand-logo.json");
@@ -122,6 +124,9 @@ app.use("/outputs", authSecurity.outputsMiddleware, express.static(OUTPUT_DIR));
 const metaAds = createMetaAdsService({ dataDir: DATA_DIR });
 const youtubeAnalytics = createYouTubeAnalyticsService({ dataDir: DATA_DIR });
 const metaOrganic = createMetaOrganicService({ dataDir: DATA_DIR });
+const instagramPublishingQueue = createInstagramPublishingQueue(INSTAGRAM_PUBLISHING_QUEUE_FILE);
+const recoveredInstagramQueueItems = instagramPublishingQueue.recoverInterrupted();
+if (recoveredInstagramQueueItems) console.warn("[instagram-publishing-worker] recovered " + recoveredInstagramQueueItems + " interrupted item(s) for manual verification.");
 
 function readOAuthCookies(req) {
   return Object.fromEntries(String(req.headers.cookie || "").split(";").map(part => {
@@ -169,6 +174,23 @@ app.post("/api/jobs/:id/meta/facebook/schedule",async(req,res)=>{
     return res.status(error.status||502).json({error:error.message||"Facebook scheduling failed; verify Meta Business Suite before retrying.",publishing:job.metaPublishing.facebook});
   }
 });
+
+app.post("/api/jobs/:id/meta/instagram/schedule",(req,res)=>{
+  const {jobs,job}=findJob(req.params.id);
+  if(!job)return res.status(404).json({error:"Video brief not found."});
+  if(!["approved","exported"].includes(job.status))return res.status(409).json({error:"पहले final video और captions approve करें।"});
+  if(!job.renderedVideoFile||!job.bufferVideoUrl)return res.status(409).json({error:"Final rendered video का public hosted URL उपलब्ध नहीं है। पहले video upload करें।"});
+  const caption=String(job.platformCopy?.instagramCaption||"").trim();
+  if(!caption)return res.status(409).json({error:"Approved Instagram caption उपलब्ध नहीं है।"});
+  try{
+    const result=instagramPublishingQueue.enqueue({jobId:job.id,scheduledAt:req.body?.scheduledAt,videoUrl:job.bufferVideoUrl,caption});
+    job.metaPublishing=job.metaPublishing||{};
+    job.metaPublishing.instagram={queueId:result.item.id,status:result.item.status,scheduledAt:result.item.scheduledAt,alreadyQueued:result.alreadyExists};
+    job.updatedAt=new Date().toISOString();writeJobs(jobs);
+    return res.status(result.alreadyExists?200:201).json({ok:true,alreadyQueued:result.alreadyExists,queueItem:result.item,job});
+  }catch(error){return res.status(error.status||400).json({error:error.message||"Instagram schedule save नहीं हो पाया।"});}
+});
+app.get("/api/meta/instagram/queue",(_req,res)=>res.json({items:instagramPublishingQueue.list()}));
 
 app.get("/api/meta-organic/status",(_req,res)=>res.json(metaOrganic.status()));
 app.get("/api/meta-organic/connect",(_req,res)=>{
@@ -3392,6 +3414,47 @@ const bufferAutoRefillInterval = setInterval(() => {
 }, 60 * 60 * 1000);
 bufferAutoRefillInterval.unref?.();
 runBufferAutoRefill().catch(error => console.error("[buffer-auto-refill] " + (error?.message || "Unknown error")));
+
+let instagramPublishingWorkerRunning = false;
+async function processInstagramPublishingQueue() {
+  if (instagramPublishingWorkerRunning) return;
+  instagramPublishingWorkerRunning = true;
+  try {
+    const item = instagramPublishingQueue.claimDue();
+    if (!item) return;
+    const jobs = readJobs();
+    const job = jobs.find(record => String(record.id) === String(item.jobId));
+    if (!job || !["approved","exported"].includes(job.status)) {
+      instagramPublishingQueue.update(item.id,{status:"Failed",error:"Job अब approved/exported स्थिति में नहीं है; publish नहीं किया गया।",finishedAt:new Date().toISOString()});
+      return;
+    }
+    try {
+      const result = await metaOrganic.publishInstagramReel({videoUrl:item.videoUrl,caption:item.caption,jobId:item.jobId});
+      instagramPublishingQueue.update(item.id,{...result,status:"Published",finishedAt:new Date().toISOString(),error:null});
+      job.metaPublishing=job.metaPublishing||{};
+      job.metaPublishing.instagram={...result,queueId:item.id,status:"Published"};
+      job.updatedAt=new Date().toISOString();writeJobs(jobs);
+      console.info("[instagram-publishing-worker] published job="+item.jobId+" media="+result.mediaId);
+    } catch(error) {
+      const status=error.status&&error.status<500?"Failed":"NeedsVerification";
+      const message=String(error.message||"Instagram publishing failed.").slice(0,800);
+      instagramPublishingQueue.update(item.id,{status,error:message,finishedAt:new Date().toISOString()});
+      job.metaPublishing=job.metaPublishing||{};
+      job.metaPublishing.instagram={queueId:item.id,status,error:message,scheduledAt:item.scheduledAt};
+      job.updatedAt=new Date().toISOString();writeJobs(jobs);
+      console.error("[instagram-publishing-worker] "+status+" job="+item.jobId+": "+message);
+    }
+  } catch(error) {
+    console.error("[instagram-publishing-worker] "+(error.message||"Queue processing failed."));
+  } finally {
+    instagramPublishingWorkerRunning = false;
+  }
+}
+
+const instagramPublishingWorkerInterval = setInterval(() => {
+  processInstagramPublishingQueue().catch(error => console.error("[instagram-publishing-worker] " + (error?.message || "Unknown error")));
+}, 2000);
+instagramPublishingWorkerInterval.unref?.();
 
 const renderWorkerInterval = setInterval(() => {
   processNextRenderTask().catch(error => console.error("[server-render-worker] " + (error?.message || "Unknown error")));
