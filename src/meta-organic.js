@@ -50,7 +50,13 @@ export function createMetaOrganicService({dataDir,fetchImpl=fetch,now=()=>Date.n
     if(publishedPostsError||!(feed.data||[]).length){try{const pageFeed=await graph(page.id+"/feed",{fields:"id,message,created_time,permalink_url,shares,likes.summary(true),comments.summary(true),is_published,from{id,name}",limit:100},pageToken);feed={...pageFeed,data:(pageFeed.data||[]).filter(post=>post.is_published!==false&&String(post.from?.id||"")===String(page.id))};feedSource="feed fallback"}catch(error){feedFallbackError=String(error.message||"feed fallback failed").slice(0,300)}}
     if(feedFallbackError)throw fail("Facebook Page "+page.name+" post read failed. published_posts: "+publishedPostsError+". feed: "+feedFallbackError,403);
     if(publishedPostsError)feedSource="feed fallback after published_posts error";
-    pagesChecked.push({id:String(page.id),name:page.name||"Facebook Page",postsReturned:(feed.data||[]).length,feedSource});
+    const facebookPosts=[...(feed.data||[])];
+    if(!publishedPostsError&&feed.paging?.cursors?.after){
+     const cursor=syncCache.facebook.after;
+     if(cursor){try{const older=await graph(page.id+"/published_posts",{fields:"id,message,created_time,permalink_url,shares,likes.summary(true),comments.summary(true)",limit:100,after:cursor},pageToken);facebookPosts.push(...(older.data||[]));syncCache.facebook.after=older.paging?.cursors?.after||cursor}catch(error){console.warn("[meta-organic] Facebook older-page fetch: "+String(error.message||"failed").slice(0,180))}}
+     else syncCache.facebook.after=feed.paging.cursors.after;
+    }
+    pagesChecked.push({id:String(page.id),name:page.name||"Facebook Page",postsReturned:facebookPosts.length,feedSource});
     const cached=syncCache.facebook.entries;
     for(const p of feed.data||[]){
      const id="facebook:"+p.id,old=cached[id]||{};
