@@ -206,7 +206,13 @@
     .safe-area-toggle input { width:auto; min-height:0; }
     @media (max-width: 700px) { .scene-image-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     .video-result a { display:block; text-align:center; color:#e6c78e; font-size:12px; text-decoration:underline; }
-    .buffer-publish-panel { display:block; }\n    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] .buffer-channel-selector,\n    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferAiDisclosure,\n    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferAiDisclosure + span,\n    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferSetupNote,\n    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferHostingNote,\n    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferApprovalNote { display:none !important; }
+    .buffer-publish-panel { display:block; }
+    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] .buffer-channel-selector,
+    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferAiDisclosure,
+    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferAiDisclosure + span,
+    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferSetupNote,
+    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferHostingNote,
+    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferApprovalNote { display:none !important; }
     .studio-step-nav { display:flex; gap:8px; margin:0 0 16px; padding:5px; border:1px solid var(--line); border-radius:10px; background:#0f1928; }
     .studio-step-tab { flex:1; padding:11px 12px; border:1px solid transparent; border-radius:7px; background:transparent; color:#9eafc4; font-size:12px; font-weight:650; cursor:pointer; }
     .studio-step-tab.active { color:#1b2432; background:var(--gold); }
@@ -1530,12 +1536,16 @@
 
   function renderBufferQueueHistory(job) {
     const host = document.getElementById("bufferQueueHistory");
-    const batches = Array.isArray(job?.bufferQueueBatches) ? job.bufferQueueBatches : [];\n    const batchEntries = batches.flatMap(batch => Array.isArray(batch.items) ? batch.items : []);\n    const legacyEntries = Array.isArray(job?.bufferQueuedPosts) ? job.bufferQueuedPosts : [];\n    const entries = [...new Map([...batchEntries, ...legacyEntries].filter(item => item && (item.postId || item.channelId)).map(item => [String(item.postId || item.channelId) + "|" + String(item.dueAt || item.requestedDueAt || ""), item])).values()];
+    if (!host) return;
+    const batches = Array.isArray(job?.bufferQueueBatches) ? job.bufferQueueBatches : [];
+    const batchEntries = batches.flatMap(batch => Array.isArray(batch.items) ? batch.items : []);
+    const legacyEntries = Array.isArray(job?.bufferQueuedPosts) ? job.bufferQueuedPosts : [];
+    const entries = [...new Map([...batchEntries, ...legacyEntries].filter(item => item && (item.postId || item.channelId)).map(item => [String(item.postId || item.channelId) + "|" + String(item.dueAt || item.requestedDueAt || ""), item])).values()];
     if (!entries.length) {
       host.textContent = "इस video के लिए अभी Buffer Queue history नहीं है।";
       return;
     }
-    host.innerHTML = "<strong>Buffer Queue history</strong><ul>" + entries.slice().reverse().map(entry => {
+    host.innerHTML = "<strong>Buffer Queue history · Read-only</strong><ul>" + entries.slice().reverse().map(entry => {
       const platform = String(entry.platform || "").toUpperCase();
       const channel = escapeHtml(entry.channelName || platform || "Buffer channel");
       const due = entry.dueAt ? " · " + escapeHtml(new Date(entry.dueAt).toLocaleString("en-IN")) : "";
@@ -1632,34 +1642,11 @@
     return schedules;
   }
 
-  function refreshBufferPublishControls() {\n    const retiredButton = document.getElementById("sendToBufferBtn");\n    if (retiredButton) { retiredButton.disabled = true; retiredButton.title = "Buffer scheduling has been retired; use Direct Meta Publishing."; }\n    const refreshButton = document.getElementById("refreshBufferChannelsBtn");\n    if (refreshButton) refreshButton.disabled = true;\n    return;\n    /* Legacy Buffer controls retained below only for backward-compatible history rendering. */
-    const approved = ["approved", "exported"].includes(activeJob?.status);
-    const savedCopy = isCurrentPlatformCopySaved();
-    const selectedChannels = getSelectedBufferChannelIds();
-    const hasCurrentRender = Boolean(currentVideoBlob && currentVideoJobId === activeJobId);
-    const hasVideo = Boolean(activeJob?.bufferVideoUrl || hasCurrentRender);
-    const canHostVideo = Boolean(activeJob?.bufferVideoUrl ||
-      (hasCurrentRender && cloudinaryConfig?.configured));
-    document.getElementById("sendToBufferBtn").disabled =
-      !(approved && savedCopy && selectedChannels.length && hasVideo && canHostVideo);
-    document.getElementById("bufferApprovalNote").textContent = !approved
-      ? "Publishing बंद है। पहले final video और captions review करके dashboard में status Approved करें।"
-      : !savedCopy
-        ? "Platform copy में unsaved बदलाव हैं। Save Social Copy करें; फिर job को दोबारा Approved करें।"
-        : !hasVideo
-          ? "पहले Script Studio में final video बनाएं।"
-          : !selectedChannels.length
-            ? "कम-से-कम एक Buffer channel चुनें। तीनों selected रहने पर तीनों पर एक साथ queue होगा।"
-            : "Final video और saved platform copy Approved हैं। एक click से selected channels पर queue करें।";
-
-    const hostingNote = document.getElementById("bufferHostingNote");
-    if (activeJob?.bufferVideoUrl && !currentVideoNeedsUpload) {
-      hostingNote.textContent = "इस job का hosted video पहले से तैयार है। दोबारा upload नहीं होगा।";
-    } else if (cloudinaryConfig?.configured) {
-      hostingNote.textContent = "Cloudinary connected · final video पहली बार अपने-आप upload होगा और URL सुरक्षित रूप से job में save रहेगा।";
-    } else {
-      hostingNote.textContent = "Cloudinary one-time setup बाकी है। .env में CLOUDINARY_CLOUD_NAME और CLOUDINARY_UPLOAD_PRESET जोड़ें, फिर server restart करें।";
-    }
+  function refreshBufferPublishControls() {
+    const retiredButton = document.getElementById("sendToBufferBtn");
+    if (retiredButton) { retiredButton.disabled = true; retiredButton.title = "Buffer scheduling has been retired; use Direct Meta Publishing."; }
+    const refreshButton = document.getElementById("refreshBufferChannelsBtn");
+    if (refreshButton) refreshButton.disabled = true;
   }
 
   function isCurrentPlatformCopySaved() {
