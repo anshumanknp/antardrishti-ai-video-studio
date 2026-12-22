@@ -714,3 +714,18 @@ Retire Buffer as an active publishing path while preserving historical Buffer re
   - `src/server.js` Unicode matching fix: `d4a596f3b9db9f069c46b7a059f421f5637f0eae`
   - `public/index.html`: `90b95155e203858196f7c2118c53317b645734bc`
   - `test/direct-publishing-status.test.js`: `999bb2d0db4a7ebc2d51c11c51546b05bb10fc57`
+
+
+## 2026-12-22 — Session 023: Unified three-platform publishing progress
+
+- User requested a per-video progress view for Facebook, Instagram and YouTube, based on the former Buffer status display.
+- Dashboard already shows all three platform statuses per job. Updated the inference rule: when a job has a YouTube publishing record but no Facebook or Instagram direct match/schedule record, those channels display `Pending` rather than `Not scheduled`. This reflects the user's usual cross-posting workflow; it is an inferred pending state, not proof of a platform-side queue entry.
+- Fixed YouTube reconciliation so exact normalized title match is preferred. A saved YouTube video ID is used only when it belongs to exactly one job. Duplicate saved IDs shared by multiple jobs are no longer accepted as a match.
+- Added regression assertions for unique YouTube matching and inferred Facebook/Instagram Pending status.
+- No platform posts were created, published, scheduled, edited or cancelled.
+- Commits:
+  - `src/server.js`: `47e2a2fd897681ceb34131c0f91c59efb36e3773`
+  - `public/index.html`: `ba9979c14a2ab19af67640c93a644619d2b1d855`
+  - `test/direct-publishing-status.test.js`: `0aee194c7fbb0af9830968187165dff85da37d42`
+  - `TASKS.md`: `03506316833755d645c8f6d5ef5efc2b04c3aa1d`
+- Local test execution and browser verification remain pending.
