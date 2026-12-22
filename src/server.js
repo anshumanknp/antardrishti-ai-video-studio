@@ -67,6 +67,7 @@ const IMAGE_USAGE_FILE = path.join(DATA_DIR, "cloudflare-image-usage.json");
 const CLOUDFLARE_IMAGE_ENABLED = process.env.CLOUDFLARE_IMAGE_ENABLED === "true" &&
   Boolean(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN);
 const BUFFER_API_KEY = process.env.BUFFER_API_KEY || "";
+const BUFFER_WORKFLOW_RETIRED = true;
 const CLOUDINARY_CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME || "";
 const CLOUDINARY_UPLOAD_PRESET = process.env.CLOUDINARY_UPLOAD_PRESET || "";
 const FEMALE_TTS_VOICES = new Set(["Kore", "Aoede", "Leda", "Zephyr", "Gacrux"]);
@@ -1036,10 +1037,11 @@ function buildPublishingTrackerSnapshot(jobs, bufferPosts, channels, syncInfo) {
 
 
 app.get("/api/buffer/auto-refill", (_req, res) => {
-  res.json({ ...readBufferAutoRefillSettings(), emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM) });
+  res.json({ ...readBufferAutoRefillSettings(), enabled: false, retired: true, lastRunMessage: "Buffer auto-refill is retired. Existing scheduled posts are unchanged.", emailConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM) });
 });
 
 app.put("/api/buffer/auto-refill", async (req, res) => {
+  if (BUFFER_WORKFLOW_RETIRED) return res.status(410).json({ error: "Buffer auto-refill has been retired. Existing scheduled posts are unchanged." });
   if (typeof req.body?.enabled !== "boolean") {
     return res.status(400).json({ error: "enabled must be true or false." });
   }
@@ -1060,6 +1062,7 @@ app.put("/api/buffer/auto-refill", async (req, res) => {
 });
 
 app.post("/api/buffer/auto-refill/run", async (_req, res) => {
+  if (BUFFER_WORKFLOW_RETIRED) return res.status(410).json({ error: "Buffer auto-refill has been retired. Existing scheduled posts are unchanged." });
   try {
     const result = await runBufferAutoRefill({ force: true });
     return res.status(result.ok === false && !result.skipped ? 502 : 200).json({
@@ -1171,6 +1174,7 @@ function updateLocalBufferPostRecords(postId, updater) {
 }
 
 app.post("/api/buffer/posts/:id/reschedule", async (req, res) => {
+  if (BUFFER_WORKFLOW_RETIRED) return res.status(410).json({ error: "Buffer post changes are retired. Existing scheduled posts are unchanged." });
   if (!BUFFER_API_KEY) return res.status(503).json({ error: "BUFFER_API_KEY local .env में configure नहीं है।" });
   const postId = String(req.params.id || "").trim();
   if (!postId) return res.status(400).json({ error: "Buffer Post ID जरूरी है।" });
@@ -1212,6 +1216,7 @@ app.post("/api/buffer/posts/:id/reschedule", async (req, res) => {
 });
 
 app.delete("/api/buffer/posts/:id", async (req, res) => {
+  if (BUFFER_WORKFLOW_RETIRED) return res.status(410).json({ error: "Buffer post cancellation is retired. Existing scheduled posts are unchanged." });
   if (!BUFFER_API_KEY) return res.status(503).json({ error: "BUFFER_API_KEY local .env में configure नहीं है।" });
   const postId = String(req.params.id || "").trim();
   if (!postId) return res.status(400).json({ error: "Buffer Post ID जरूरी है।" });
@@ -1381,6 +1386,7 @@ app.post("/api/jobs/:id/generate-social-copy", async (req, res) => {
 });
 
 app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
+  if (BUFFER_WORKFLOW_RETIRED) return res.status(410).json({ error: "New Buffer scheduling is retired. Use Direct Meta Publishing or the YouTube workflow." });
   const { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });
   if (!BUFFER_API_KEY) {
@@ -1526,6 +1532,7 @@ app.delete("/api/jobs/:id/buffer/media", (req, res) => {
 });
 
 app.post("/api/jobs/:id/buffer/queue-all", async (req, res) => {
+  if (BUFFER_WORKFLOW_RETIRED) return res.status(410).json({ error: "New Buffer scheduling is retired. Use Direct Meta Publishing or the YouTube workflow." });
   const { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });
   if (!BUFFER_API_KEY) {
@@ -3176,6 +3183,7 @@ async function deliverAutoRefillEmail(subject, text) {
 }
 
 async function runBufferAutoRefill({ force = false } = {}) {
+  if (BUFFER_WORKFLOW_RETIRED) return { ok: false, skipped: true, retired: true, message: "Buffer auto-refill is retired. Existing scheduled posts are unchanged." };
   const settings = readBufferAutoRefillSettings();
   if (!settings.enabled) return { ok: false, skipped: true, message: "Auto-Refill is OFF." };
   if (!BUFFER_API_KEY) throw new Error("BUFFER_API_KEY local .env में configure नहीं है।");
