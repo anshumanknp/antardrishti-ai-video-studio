@@ -2042,13 +2042,14 @@ app.post("/api/reel-performance/sync", async (req, res) => {
   if (!["all", "youtube", "instagram", "facebook"].includes(platform)) return res.status(400).json({ error: "Unsupported analytics platform." });
   try {
     const targets = platform === "all" ? ["youtube","instagram","facebook"] : [platform];
+    const previous = readPerformanceEntries(PERFORMANCE_FILE);
     const results = [];
     for (const target of targets) {
-      const result = target === "youtube" ? await youtubeAnalytics.sync() : await metaOrganic.sync(target);
+      const knownEntries = previous.filter(item => String(item.platform || "").toLowerCase() === target);
+      const result = target === "youtube" ? await youtubeAnalytics.sync() : await metaOrganic.sync(target, knownEntries);
       results.push(result);
     }
     const incoming = results.flatMap(x => x.entries || []);
-    const previous = readPerformanceEntries(PERFORMANCE_FILE);
     const retained = previous.filter(item => !targets.includes(String(item.platform || "").toLowerCase()));
     const updated = [...retained, ...incoming].sort((a,b)=>String(b.postedAt||"").localeCompare(String(a.postedAt||""))).slice(0,1000);
     const saved = incoming.length ? updated : previous;
