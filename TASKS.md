@@ -15,8 +15,8 @@ Branch: `feature/meta-ads-integration`
 
 | Priority | ID | Task | Status | Acceptance |
 |---|---|---|---|---|
-| 1 | MOB-001 | Update the mobile dashboard | In Progress | Mobile navigation/layout refinements committed. Browser verification remains; no separate stale destination was found in the inspected dashboard markup. |
-| 2 | VIS-001 | Restore the previous visual dashboard design | In Progress | Stat-card accent CSS fixed. Added month previous/next/Today navigation, selected-month job count, distinct status colours and corrected YouTube Awaiting Schedule display conditions. Browser verification and confirmation of the intended month metric (created vs scheduled date) remain. |
+| 1 | MOB-001 | Update the mobile dashboard | In Progress | Mobile navigation/layout refinements committed; added source-level regression coverage for responsive layout. Local test execution and browser/device verification remain. No separate stale destination was found in the inspected dashboard markup. |
+| 2 | VIS-001 | Restore the previous visual dashboard design | In Progress | Stat-card accent CSS fixed. Added month previous/next/Today navigation, selected-month job count, distinct status colours and corrected YouTube Awaiting Schedule display conditions. Added regression tests for month navigation, status colours, YouTube awaiting logic, inline script syntax and mobile CSS. Local test execution and browser verification remain. The month metric currently counts job creation month. |
 
 ## Active workstream: replace Buffer with direct Meta publishing
 
