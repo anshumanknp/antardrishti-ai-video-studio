@@ -2127,8 +2127,8 @@ app.post("/api/reel-performance/sync", async (req, res) => {
 app.get("/api/publishing/status", async (_req,res)=>{
   try{
     const jobs=readJobs();
-    const normalize=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
-    const compact=value=>normalize(value).replace(/\\s+/g," ");
+    const normalize=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+    const compact=value=>normalize(value).replace(/\s+/g," ");
     const tokens=value=>new Set(compact(value).split(" ").filter(word=>word.length>2));
     const matchPost=(job,posts,platform)=>{
       const candidates=[
