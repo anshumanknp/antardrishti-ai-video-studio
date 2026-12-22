@@ -580,3 +580,44 @@ The next two priorities are (1) update the mobile dashboard and (2) restore the 
 - `src/publishing-status.js`: `516623828c222f15c4571f62d25cdab554a63555`
 - `src/server.js`: `18d06f5e52c2a7fdcaf94864bf74c32599ee9370`
 - `test/publishing-status.test.js`: `b7f501d496577d07d1d324ff59b9bc1356b66029`
+
+
+## 2026-12-22 — Session 017: Buffer workflow retirement (safe/read-only migration)
+
+### Scope
+Retire Buffer as an active publishing path while preserving historical Buffer records and all posts already scheduled externally. Do not delete job fields, Buffer runtime files, or historical post data.
+
+### Changes committed
+- Dashboard:
+  - Removed the active "Check Buffer now" action.
+  - Renamed the Buffer panel to "Legacy Buffer Queue History · Read-only".
+  - Disabled Buffer channel refresh and new queue controls.
+  - Kept the per-job legacy Buffer history display and expanded it to include both `bufferQueueBatches[].items[]` and legacy `bufferQueuedPosts[]`.
+  - Kept Direct Meta Publishing controls unchanged.
+- Publishing Centre:
+  - Kept the monthly calendar, filters, Buffer history sync and Studio submission diagnostics.
+  - Changed sync label to "Refresh legacy history (read-only)".
+  - Disabled Auto-Refill and Refill Now controls.
+  - Removed Reschedule and Cancel actions from historical scheduled rows.
+  - Changed explanatory text to state that old Buffer records are read-only and existing scheduled posts are untouched.
+- Server:
+  - Added `BUFFER_WORKFLOW_RETIRED` guard.
+  - Auto-Refill worker now exits without queueing.
+  - Auto-Refill API reports retired/disabled state; attempts to enable or manually run it return HTTP 410.
+  - New Buffer queue, queue-all, reschedule and cancel API mutations return HTTP 410.
+  - Read-only `GET /api/buffer/publishing-tracker` remains available.
+  - No job records, Buffer queue files, Buffer history, credentials, or externally scheduled posts were modified.
+- Added `test/buffer-retirement.test.js` for dashboard controls, read-only Publishing Centre, server mutation guards and inline script syntax.
+
+### Source verification
+- GitHub read-back confirms retirement guard and read-only tracker remain.
+- Dashboard and Publishing Centre inline scripts both parse successfully in source-level syntax validation.
+- Automated `npm test` has not yet been run by the user for this change.
+- Browser and API runtime verification remain outstanding.
+- META-008 remains In Progress until local tests pass and the user verifies that old Buffer posts remain visible in read-only calendar/history.
+
+### Commits
+- `public/index.html`: `91662d883eab5702dac4e451149cf9bb60d48c1b`
+- `public/publishing.html`: `195edb605c6800f2938fd5bba71c1a48bb3f1dd4`
+- `src/server.js`: `6d649fb9f96ee3fb9f5c8a97a335fe23b57647d8`
+- `test/buffer-retirement.test.js`: `716c7cfc791b340233da406204436429e54db76c`
