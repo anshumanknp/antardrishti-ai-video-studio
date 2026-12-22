@@ -328,3 +328,35 @@ Implement the durable Instagram schedule queue and due-time worker, then run the
 ### Next
 
 Review the new server route/worker integration, add route-level tests if the server test harness supports it, and run `npm test` plus `node --check` locally.
+
+
+## 2026-12-22 — Session 012
+
+**Task:** Fix the Instagram publishing test failure reported by the user.
+
+### Root cause
+
+The Instagram mock expected a POST request, but the shared Graph API helper always issued GET requests. The Instagram service therefore did not send the publishing operations using Meta's required POST method. The mock also inspected request parameters in the URL rather than the POST body.
+
+### Fix
+
+1. Extended the Graph API helper to support POST requests with URL-encoded form bodies.
+2. Changed Instagram media-container creation and `media_publish` to use POST.
+3. Updated the test to inspect the POST body for `media_type`, `video_url`, and `creation_id`.
+4. Corrected the Graph API path-normalization regular expression after reviewing the committed source.
+
+### Verification
+
+- User-provided run before the fix: 133 passed, 1 failed, 1 skipped (135 total).
+- The failing test was the Instagram Reel publishing test; the mock rejected the request because the expected method was not sent.
+- The fixes are committed, but the updated local test suite has not yet been run. Do not treat the failure as verified resolved until the user reruns `npm test`.
+
+### Commits
+
+- `src/meta-organic.js`: `7ca030800c16b446e698cc6cc74a36b178e5e2b3`
+- `test/meta-organic-publishing.test.js`: `640be3d35c0a8a6c83603a83b61a884f2c4a8c18`
+- `src/meta-organic.js` regex correction: `88ffda64fe3fa185a7579b177267e5c3230eb1e2`
+
+### Next
+
+Pull the branch and rerun the full test suite to confirm the Instagram POST flow and regression tests pass.
