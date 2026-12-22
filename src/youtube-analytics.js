@@ -33,20 +33,45 @@ export function createYouTubeAnalyticsService({dataDir, fetchImpl=fetch, now=()=
   async function complete({code,state,expectedState,error,errorDescription}){if(error)throw fail(errorDescription||error,400);const a=String(state||""),b=String(expectedState||""),exp=pending.get(a);pending.delete(a);if(!a||a.length!==b.length||!timingSafeEqual(Buffer.from(a),Buffer.from(b))||!exp||exp<=now())throw fail("Google OAuth state invalid या expire हो गया। फिर Connect करें।",400);const body=new URLSearchParams({code,client_id:clientId,client_secret:clientSecret,redirect_uri:redirectUri,grant_type:"authorization_code"});const r=await fetchImpl(TOKEN_URL,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body});const d=await r.json().catch(()=>({}));if(!r.ok||!d.refresh_token)throw fail(d.error_description||d.error||"Google refresh token नहीं मिला। Revoke access करके फिर Connect करें।",502);write(encrypt({refreshToken:d.refresh_token,accessToken:d.access_token,scope:d.scope||"",expiresAt:now()+Number(d.expires_in||3600)*1000}));return status()}
   async function accessToken(){const saved=decrypt();if(!saved?.refreshToken)throw fail("YouTube अभी connected नहीं है। पहले Connect करें।",409);if(saved.accessToken&&saved.expiresAt>now()+60000)return saved.accessToken;const r=await fetchImpl(TOKEN_URL,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,refresh_token:saved.refreshToken,grant_type:"refresh_token"})});const d=await r.json().catch(()=>({}));if(!r.ok||!d.access_token)throw fail(d.error_description||d.error||"Google token refresh failed.",401);write(encrypt({...saved,accessToken:d.access_token,expiresAt:now()+Number(d.expires_in||3600)*1000}));return d.access_token}
   async function get(url,token){const r=await fetchImpl(url,{headers:{Authorization:"Bearer "+token}});const d=await r.json().catch(()=>({}));if(!r.ok)throw fail(d.error?.message||"YouTube API request failed.",r.status===401?401:502);return d}
-  async function sync(){const token=await accessToken();const end=new Date(now()-86400000).toISOString().slice(0,10),start=new Date(now()-365*86400000).toISOString().slice(0,10);
-    const q=new URL(API);for(const [k,v] of Object.entries({ids:"channel==MINE",startDate:start,endDate:end,metrics:"views,likes,comments,shares,estimatedMinutesWatched,averageViewDuration",dimensions:"video",sort:"-views",maxResults:"200"}))q.searchParams.set(k,v);
-    const report=await get(q,token);const headers=report.columnHeaders||[];const ix=Object.fromEntries(headers.map((h,i)=>[h.name,i]));
-    const rows=report.rows||[];const analyticsEntries=new Map(rows.map(row=>{const id=row[ix.video],n=k=>ix[k]===undefined?null:Number(row[ix[k]]);return [id,{views:n("views"),reactions:n("likes"),comments:n("comments"),shares:n("shares"),estimatedMinutesWatched:n("estimatedMinutesWatched"),averageViewDuration:n("averageViewDuration")}]}).filter(([id])=>id));
-    // YouTube Analytics can lag behind recent uploads. Use the Data API's current
-    // public counters for recent videos, including today's uploads, and retain
-    // Analytics API watch-time fields whenever they are available.
-    const recent=await listChannelVideos();
-    const recentCutoff=Date.parse(start+"T00:00:00.000Z");
-    const entries=recent.filter(v=>v.publishedAt&&Date.parse(v.publishedAt)>=recentCutoff).map(v=>{
-      const a=analyticsEntries.get(v.id)||{};
-      const isScheduled=Boolean(v.publishAt&&Date.parse(v.publishAt)>now()&&v.privacyStatus==="private");return {id:"youtube:"+v.id,videoId:v.id,title:v.title||"YouTube video",platform:"youtube",postedAt:isScheduled?v.publishAt:(v.publishAt||v.publishedAt),scheduledAt:v.publishAt||null,publishingStatus:isScheduled?"scheduled":"published",externalLink:"https://www.youtube.com/watch?v="+v.id,views:v.views??a.views??0,reach:null,reactions:v.likes??a.reactions??0,comments:v.comments??a.comments??0,shares:a.shares??null,estimatedMinutesWatched:a.estimatedMinutesWatched??null,averageViewDuration:a.averageViewDuration??null,metricsUpdatedAt:new Date(now()).toISOString(),source:"youtube-data-api"+(analyticsEntries.has(v.id)?" + youtube-analytics":"")};
+  async function sync(knownEntries=[]) {
+    const token=await accessToken();
+    const cacheFile=path.join(dataDir,"youtube-analytics-sync-cache.json");
+    let cache={videos:{},after:null,playlistId:null};
+    try{cache={...cache,...JSON.parse(fs.readFileSync(cacheFile,"utf8"))}}catch{}
+    for(const item of Array.isArray(knownEntries)?knownEntries:[]){
+      const id=String(item.id||"").replace(/^youtube:/,"");
+      if(id)cache.videos[id]??={id,title:item.title||"",publishedAt:item.postedAt||null,privacyStatus:item.publishingStatus==="scheduled"?"private":"public",publishAt:item.scheduledAt||null,views:item.views??0,likes:item.reactions??0,comments:item.comments??0,shares:item.shares??null};
+    }
+    const channel=await get(new URL(YT_API+"/channels?part=contentDetails&mine=true"),token);
+    const playlistId=channel.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+    if(!playlistId)throw fail("Connected YouTube channel की uploads playlist नहीं मिली।",404);
+    if(cache.playlistId&&cache.playlistId!==playlistId){cache={videos:{},after:null,playlistId}}
+    cache.playlistId=playlistId;
+    const firstUrl=new URL(YT_API+"/playlistItems");firstUrl.searchParams.set("part","contentDetails,snippet");firstUrl.searchParams.set("playlistId",playlistId);firstUrl.searchParams.set("maxResults","50");
+    const first=await get(firstUrl,token);
+    const playlistItems=[...(first.items||[])];
+    if(cache.after){
+      const olderUrl=new URL(YT_API+"/playlistItems");olderUrl.searchParams.set("part","contentDetails,snippet");olderUrl.searchParams.set("playlistId",playlistId);olderUrl.searchParams.set("maxResults","50");olderUrl.searchParams.set("pageToken",cache.after);
+      const older=await get(olderUrl,token);playlistItems.push(...(older.items||[]));cache.after=older.nextPageToken||cache.after;
+    }else cache.after=first.nextPageToken||null;
+    const ids=[...new Set(playlistItems.map(item=>item.contentDetails?.videoId).filter(Boolean))];
+    const refreshIds=ids.filter(id=>!cache.videos[id]||ids.indexOf(id)<50);
+    for(let i=0;i<refreshIds.length;i+=50){
+      const url=new URL(YT_API+"/videos");url.searchParams.set("part","snippet,status,statistics");url.searchParams.set("id",refreshIds.slice(i,i+50).join(","));
+      const data=await get(url,token);
+      for(const video of data.items||[])cache.videos[video.id]={id:video.id,title:video.snippet?.title||"",publishedAt:video.snippet?.publishedAt||null,privacyStatus:video.status?.privacyStatus||"",publishAt:video.status?.publishAt||null,uploadStatus:video.status?.uploadStatus||"",views:Number(video.statistics?.viewCount||0),likes:Number(video.statistics?.likeCount||0),comments:Number(video.statistics?.commentCount||0)};
+    }
+    fs.writeFileSync(cacheFile,JSON.stringify(cache,null,2),"utf8");
+    const endDate=new Date(now()-86400000).toISOString().slice(0,10),startDate=new Date(now()-365*86400000).toISOString().slice(0,10);
+    const query=new URL(API);for(const [key,value] of Object.entries({ids:"channel==MINE",startDate,endDate,metrics:"views,likes,comments,shares,estimatedMinutesWatched,averageViewDuration",dimensions:"video",sort:"-views",maxResults:"200"}))query.searchParams.set(key,value);
+    const report=await get(query,token),headers=report.columnHeaders||[],ix=Object.fromEntries(headers.map((h,i)=>[h.name,i]));
+    const analyticsEntries=new Map((report.rows||[]).map(row=>{const id=row[ix.video],n=key=>ix[key]===undefined?null:Number(row[ix[key]]);return [id,{views:n("views"),reactions:n("likes"),comments:n("comments"),shares:n("shares"),estimatedMinutesWatched:n("estimatedMinutesWatched"),averageViewDuration:n("averageViewDuration")}]}).filter(([id])=>id));
+    const cutoff=Date.parse(startDate+"T00:00:00.000Z");
+    const entries=Object.values(cache.videos).filter(video=>video.publishedAt&&Date.parse(video.publishedAt)>=cutoff).map(video=>{
+      const a=analyticsEntries.get(video.id)||{},scheduled=Boolean(video.publishAt&&Date.parse(video.publishAt)>now()&&video.privacyStatus==="private");
+      return {id:"youtube:"+video.id,videoId:video.id,title:video.title||"YouTube video",platform:"youtube",postedAt:scheduled?video.publishAt:(video.publishAt||video.publishedAt),scheduledAt:video.publishAt||null,publishingStatus:scheduled?"scheduled":"published",externalLink:"https://www.youtube.com/watch?v="+video.id,views:video.views??a.views??0,reach:null,reactions:video.likes??a.reactions??0,comments:video.comments??a.comments??0,shares:a.shares??null,estimatedMinutesWatched:a.estimatedMinutesWatched??null,averageViewDuration:a.averageViewDuration??null,metricsUpdatedAt:new Date(now()).toISOString(),source:"youtube-data-api"+(analyticsEntries.has(video.id)?" + youtube-analytics":"")};
     }).sort((a,b)=>Date.parse(b.postedAt||0)-Date.parse(a.postedAt||0));
-    return {entries,syncedAt:new Date(now()).toISOString(),source:"youtube-data-api+youtube-analytics",platform:"youtube",summary:{reelCount:entries.length,totals:entries.reduce((s,x)=>{for(const k of ["views","reactions","comments","shares"])s[k]=(s[k]||0)+(x[k]||0);return s},{})}};
+    return {entries,syncedAt:new Date(now()).toISOString(),source:"youtube-data-api+youtube-analytics",platform:"youtube",summary:{reelCount:entries.length,totals:entries.reduce((sum,item)=>{for(const key of ["views","reactions","comments","shares"])sum[key]=(sum[key]||0)+(item[key]||0);return sum},{})}};
   }
   async function listChannelVideos(){
     const token=await accessToken();
