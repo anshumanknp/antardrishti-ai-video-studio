@@ -25,6 +25,7 @@ Branch: `feature/meta-ads-integration`
 | META-008 | Retire Buffer controls from the active dashboard and publishing centre | Pending | Keep existing Buffer records untouched; do not cancel external scheduled posts |
 | META-009 | Verify syntax, routes, scheduling, duplicate guards, and regression behaviour | Pending | Record exact checks and outcomes; do not claim unrun tests |
 | META-010 | Document setup/reconnect steps and user-side rollout | Pending | Include required Meta permission grant and server restart steps |
+| META-011 | Update the outdated link shown on the mobile interface | Pending | Locate the mobile UI link, verify its intended destination, and replace the stale URL |
 
 ## Status definitions
 
