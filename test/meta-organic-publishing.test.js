@@ -6,7 +6,7 @@ import path from "node:path";
 import { createMetaOrganicService } from "../src/meta-organic.js";
 
 function response(payload,status=200){return {ok:status>=200&&status<300,status,json:async()=>payload};}
-async function connectedService(t,{permissions=["pages_show_list","pages_read_engagement","pages_manage_posts"],publishResponse={id:"fb-video-123"}}={}){
+async function connectedService(t,{permissions=["pages_show_list","pages_read_engagement","pages_manage_posts"],publishResponse={id:"fb-video-123"},instagramAccount=null}={}){
   const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),"antardrishti-meta-"));
   t.after(()=>fs.rmSync(dataDir,{recursive:true,force:true}));
   process.env.META_APP_ID="test-app";
@@ -18,7 +18,10 @@ async function connectedService(t,{permissions=["pages_show_list","pages_read_en
     if(url.pathname.endsWith("/oauth/access_token")&&url.searchParams.has("code"))return response({access_token:"short-user-token"});
     if(url.pathname.endsWith("/oauth/access_token")&&url.searchParams.get("grant_type")==="fb_exchange_token")return response({access_token:"long-user-token"});
     if(url.pathname.endsWith("/me/permissions"))return response({data:permissions.map(permission=>({permission,status:"granted"}))});
-    if(url.pathname.endsWith("/me/accounts"))return response({data:[{id:"683867671769154",name:"Antar Drishti",access_token:"page-token",tasks:["CREATE_CONTENT"]}]});
+    if(url.pathname.endsWith("/me/accounts"))return response({data:[{id:"683867671769154",name:"Antar Drishti",access_token:"page-token",tasks:["CREATE_CONTENT"],...(instagramAccount?{instagram_business_account:instagramAccount}:{})}]});
+    if(url.pathname.endsWith("/17841421017666483/media")&&options.method==="POST")return response({id:"ig-container-123"});
+    if(url.pathname.endsWith("/ig-container-123"))return response({id:"ig-container-123",status_code:"FINISHED"});
+    if(url.pathname.endsWith("/17841421017666483/media_publish"))return response({id:"ig-media-123"});
     if(url.pathname.endsWith("/683867671769154/videos"))return response(publishResponse);
     throw new Error("Unexpected Meta request: "+url.pathname);
   };
@@ -78,4 +81,40 @@ test("rejects non-public media URLs before calling Meta",async t=>{
     scheduledAt:"2026-12-22T09:00:00.000Z"
   }),/public HTTPS/);
   assert.equal(calls.length,before);
+});
+
+test("publishes an Instagram Reel through a completed media container",async t=>{
+  const permissions=["pages_show_list","pages_read_engagement","pages_manage_posts","instagram_content_publish"];
+  const {service,calls}=await connectedService(t,{permissions,instagramAccount:{id:"17841421017666483",username:"psiantardrishti"}});
+  const result=await service.publishInstagramReel({
+    videoUrl:"https://cdn.example.com/final.mp4",
+    caption:"हिंदी में Instagram caption",
+    jobId:"job-ig-1"
+  });
+  assert.equal(result.status,"Published");
+  assert.equal(result.mediaId,"ig-media-123");
+  assert.equal(result.instagramAccountId,"17841421017666483");
+  const create=calls.find(call=>call.url.pathname.endsWith("/17841421017666483/media"));
+  assert.equal(create.options.method,"POST");
+  assert.equal(create.url.searchParams.get("media_type"),"REELS");
+  assert.equal(create.url.searchParams.get("video_url"),"https://cdn.example.com/final.mp4");
+  const publish=calls.find(call=>call.url.pathname.endsWith("/17841421017666483/media_publish"));
+  assert.equal(publish.url.searchParams.get("creation_id"),"ig-container-123");
+});
+
+test("blocks Instagram publishing when instagram_content_publish is missing",async t=>{
+  const {service}=await connectedService(t,{permissions:["pages_show_list","pages_read_engagement"],instagramAccount:{id:"17841421017666483"}});
+  await assert.rejects(()=>service.publishInstagramReel({
+    videoUrl:"https://cdn.example.com/final.mp4",
+    caption:"caption"
+  }),/instagram_content_publish/);
+});
+
+test("rejects Instagram publishing without a linked professional account",async t=>{
+  const permissions=["pages_show_list","pages_read_engagement","instagram_content_publish"];
+  const {service}=await connectedService(t,{permissions});
+  await assert.rejects(()=>service.publishInstagramReel({
+    videoUrl:"https://cdn.example.com/final.mp4",
+    caption:"caption"
+  }),/linked Instagram professional account/);
 });
