@@ -171,3 +171,29 @@ Proceed with direct Facebook Page publishing and the durable Instagram schedule 
 ### Next
 
 Run the new tests and syntax checks in the project environment, fix any failures, then implement the durable Instagram schedule worker.
+
+
+## 2026-12-22 — Session 007
+
+**Branch:** `feature/meta-ads-integration`  
+**Task:** Execute the complete automated test suite after pulling the Facebook publishing implementation.
+
+### Test result
+
+User ran `npm test` in the local Windows project environment.
+
+- Total tests: 128
+- Passed: 127
+- Failed: 0
+- Skipped: 1
+- Duration: 1,874.993 ms
+- All four Facebook publishing tests passed: approved Page scheduling, schedule-window validation, missing publishing permission rejection, and public media URL validation.
+- The FFmpeg integration test was skipped because FFmpeg, ffprobe, or the Noto Sans Devanagari font was unavailable. This is a skipped integration test, not a pass.
+
+### Result and limits
+
+- Automated regression suite: **127 passed, 0 failed, 1 skipped**.
+- META-004 remains In Progress until live Meta permissions and an actual scheduled post can be verified safely.
+- No live Meta publishing request was made.
+- No application code or runtime data was changed during this test run.
+- META-005 (durable Instagram scheduling queue and worker) is the next implementation task.
