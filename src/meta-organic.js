@@ -74,6 +74,36 @@ export function createMetaOrganicService({dataDir,fetchImpl=fetch,now=()=>Date.n
   }
   return {entries,syncedAt:new Date(now()).toISOString(),source:"meta-graph",platform,pagesChecked,pagesAvailable,pagesPaginationCount:pages.paginationPages,activePageIds:[...ACTIVE_PAGE_IDS],activePageLookup,summary:{reelCount:entries.length}};
  }
+ async function publishInstagramReel({videoUrl,caption,jobId}={}){
+  const safeUrl=String(videoUrl||"").trim();let parsed;
+  try{parsed=new URL(safeUrl)}catch{throw fail("Hosted video URL सही नहीं है।",400)}
+  if(parsed.protocol!=="https:"||parsed.username||parsed.password||!parsed.hostname||parsed.hostname==="localhost"||/^(127\\.|10\\.|192\\.168\\.|169\\.254\\.)/.test(parsed.hostname))throw fail("Instagram publishing के लिए public HTTPS video URL आवश्यक है।",400);
+  const safeCaption=String(caption||"").trim();
+  if(!safeCaption)throw fail("Approved Instagram caption उपलब्ध नहीं है।",400);
+  const token=await access(),permissionPayload=await graph("me/permissions",{},token);
+  const granted=new Set((permissionPayload.data||[]).filter(x=>x.status==="granted").map(x=>x.permission));
+  const missing=["pages_show_list","pages_read_engagement","instagram_content_publish"].filter(x=>!granted.has(x));
+  if(missing.length)throw fail("Instagram publishing permissions missing: "+missing.join(", ")+". Meta account reconnect करें।",403);
+  const pages=await graph("me/accounts",{fields:"id,name,access_token,instagram_business_account{id,username}",limit:100},token);
+  const page=(pages.data||[]).find(x=>String(x.id)==="683867671769154");
+  const instagram=page?.instagram_business_account;
+  if(!page||!instagram?.id)throw fail("Approved Facebook Page से linked Instagram professional account नहीं मिला।",403);
+  const pageToken=page.access_token||token;
+  const created=await graph(instagram.id+"/media",{media_type:"REELS",video_url:safeUrl,caption:safeCaption,share_to_feed:"true"},pageToken);
+  if(!created.id)throw fail("Instagram ने media container ID नहीं लौटाई।",502);
+  let containerStatus="IN_PROGRESS";
+  for(let attempt=0;attempt<30;attempt++){
+   const state=await graph(created.id,{fields:"status_code,status"},pageToken);
+   containerStatus=String(state.status_code||"").toUpperCase();
+   if(containerStatus==="FINISHED")break;
+   if(containerStatus==="ERROR"||containerStatus==="EXPIRED")throw fail("Instagram media processing "+containerStatus+": "+String(state.status||"No further detail"),502);
+   if(attempt<29)await new Promise(resolve=>setTimeout(resolve,2000));
+  }
+  if(containerStatus!=="FINISHED")throw fail("Instagram video processing अभी पूरा नहीं हुआ। Container ID "+created.id+" सुरक्षित रखें; verify किए बिना नया publish attempt न करें।",502);
+  const published=await graph(instagram.id+"/media_publish",{creation_id:created.id},pageToken);
+  if(!published.id)throw fail("Instagram ने published media ID नहीं लौटाई; status verify किए बिना retry न करें।",502);
+  return {platform:"instagram",pageId:"683867671769154",instagramAccountId:String(instagram.id),username:instagram.username||null,containerId:String(created.id),mediaId:String(published.id),status:"Published",publishedAt:new Date(now()).toISOString(),jobId:String(jobId||"")};
+ }
  async function publishFacebookVideo({videoUrl,caption,title,scheduledAt,jobId}={}){
   const safeUrl=String(videoUrl||"").trim();let parsed;
   try{parsed=new URL(safeUrl)}catch{throw fail("Hosted video URL सही नहीं है।",400)}
@@ -99,5 +129,5 @@ export function createMetaOrganicService({dataDir,fetchImpl=fetch,now=()=>Date.n
   return {platform:"facebook",pageId:"683867671769154",videoId:String(result.id),scheduledAt:new Date(due).toISOString(),status:"Scheduled",jobId:String(jobId||"")};
  }
  function disconnect(){try{fs.rmSync(store,{force:true})}catch{}return status()}
- return {status,authorizationUrl,complete,sync,publishFacebookVideo,disconnect};
+ return {status,authorizationUrl,complete,sync,publishFacebookVideo,publishInstagramReel,disconnect};
 }
