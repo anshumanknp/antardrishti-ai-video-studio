@@ -16,7 +16,7 @@ Branch: `feature/meta-ads-integration`
 | ID | Task | Status | Notes |
 |---|---|---|---|
 | META-001 | Inspect Git history and recover the previous per-channel scheduling workflow | Done | Verified historical UI, timezone conversion, API payload, backend validation, calendar, and guarded reschedule/cancel behaviour in commit `a6e2961c4e937b1a46b2c55f22a3b0eacdc1b1c7` |
-| META-002 | Inspect current job schema, media URLs, approval state, and dashboard navigation | Pending | Identify the exact source of Pending posts and existing schedule controls |
+| META-002 | Inspect current job schema, media URLs, approval state, and dashboard navigation | Done | `/api/jobs` returns job records; statuses include `brief_created`, `script_ready`, `in_production`, `review`, `approved`, `exported`, `partially_published`, `published`, `on_hold`. Per-channel Buffer attempts are in `bufferQueueBatches[].items[]`; no generic job `pending` status. Current dashboard still has Buffer UI. Meta organic service is analytics-only. |
 | META-003 | Add/verify Meta publishing OAuth permissions | Pending | Facebook: `pages_manage_posts`; Instagram: `instagram_content_publish`; preserve existing token until reauthorization succeeds |
 | META-004 | Implement safe Facebook Page publishing and scheduled publishing | Pending | Target only the approved Antar Drishti Page |
 | META-005 | Implement durable Instagram publishing queue and due-time worker | Pending | Persist queue; avoid duplicate publication across restarts |
