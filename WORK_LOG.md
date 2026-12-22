@@ -108,3 +108,34 @@ Proceed to META-002: inspect the current job schema, pending/approval states, me
 ### Next
 
 Proceed to META-003: design and add publishing permission checks while preserving the existing Meta analytics connection. Then implement Facebook and Instagram publishing paths with explicit duplicate protection.
+
+
+## 2026-12-22 — Session 005
+
+**Branch:** `feature/meta-ads-integration`  
+**Tasks:** META-003 — Meta publishing OAuth permissions; analytics connection UI readiness.
+
+### Changes
+
+1. Added `pages_manage_posts` and `instagram_content_publish` to the existing Meta organic OAuth scope. Existing analytics scopes were retained.
+2. Extended `GET /api/meta-organic/status` with separate `missingPublishingPermissions`, `analyticsReady`, and `publishingReady` fields. Existing `missingPermissions` continues to represent analytics permissions.
+3. Updated the Analytics connection panel to show whether Meta publishing permissions are granted and to label the reconnect action when they are missing.
+4. Updated `TASKS.md`: META-003 is In Progress, because a user-side OAuth reconnect and real permission grant are still required.
+
+### Safety and verification
+
+- The OAuth completion flow still writes the new encrypted token only after successful token exchange and permission lookup. A failed reconnect does not intentionally overwrite the existing token.
+- No live Meta account was connected or reauthorized in this session. Permission grant and publishing are not verified.
+- No Facebook/Instagram publishing endpoint or queue worker was implemented in this session.
+- No tests or local syntax checks were run; GitHub source edits only.
+- No Buffer records, job data, credentials, or runtime data were changed.
+
+### Repository commits
+
+- `src/meta-organic.js`: `7b001e01ee43ee262156e00e4a933d6347fb0472`
+- `public/analytics.html`: `275457ee2689b5a94d0a0e7b385e39ede4a80734`
+- `TASKS.md`: `0f3e43cc2da1f9bdb5a092b57177b2158679eeb3`
+
+### Next
+
+Proceed with direct Facebook Page publishing and the durable Instagram schedule worker. Keep YouTube unchanged and preserve existing Buffer queue records.
