@@ -15,8 +15,8 @@ Branch: `feature/meta-ads-integration`
 
 | Priority | ID | Task | Status | Acceptance |
 |---|---|---|---|---|
-| 1 | MOB-001 | Update the mobile dashboard | In Progress | Mobile navigation/layout refinements committed; added source-level regression coverage for responsive layout. Local test execution and browser/device verification remain. No separate stale destination was found in the inspected dashboard markup. |
-| 2 | VIS-001 | Restore the previous visual dashboard design | In Progress | Stat-card accent CSS fixed. Added month previous/next/Today navigation, selected-month job count, distinct status colours and corrected YouTube Awaiting Schedule display conditions. Added regression tests for month navigation, status colours, YouTube awaiting logic, inline script syntax and mobile CSS. Local test execution and browser verification remain. The month metric currently counts job creation month. |
+| 1 | MOB-001 | Update the mobile dashboard | Done | User confirmed the updated mobile dashboard is acceptable. Responsive layout regression coverage added. |
+| 2 | VIS-001 | Restore the previous visual dashboard design | Done | User confirmed the restored monthly navigation and visual/status improvements are acceptable. Regression tests added. Monthly target currently counts job creation month. |
 
 ## Active workstream: replace Buffer with direct Meta publishing
 
@@ -28,7 +28,7 @@ Branch: `feature/meta-ads-integration`
 | META-004 | Implement safe Facebook Page publishing and scheduled publishing | In Progress | Backend endpoint and service are implemented; all four dedicated tests pass. Remaining acceptance work: exercise the endpoint against the reconnected Meta account using an approved test job and confirm the scheduled video appears in Meta Business Suite. Requires live permissions, a hosted test video, and explicit approval before creating a real scheduled post. |
 | META-005 | Implement durable Instagram publishing queue and due-time worker | Done | Reel publishing service, durable queue, due-time worker, restart recovery and uncertain-result guard are implemented; the user's full test run passed the Instagram service and queue tests. Live Meta publishing verification remains in META-010.
 | META-006 | Restore per-channel scheduling controls in the dashboard | In Progress | Direct Meta channel selection, India-local date/time input, confirmation and schedule requests added to Script Studio; local browser/API workflow verification remains.
-| META-007 | Show Pending, Scheduled, Published, Failed states and actionable errors | Pending | Do not mark posts published until Meta confirms success |
+| META-007 | Show Pending, Scheduled, Published, Failed states and actionable errors | In Progress | Dashboard now displays direct Facebook/Instagram Scheduled, Published, Failed, Submitting and Needs Verification states, with errors on hover. Local/browser verification and end-to-end status reconciliation remain. |
 | META-008 | Retire Buffer controls from the active dashboard and publishing centre | Pending | Keep existing Buffer records untouched; do not cancel external scheduled posts |
 | META-009 | Verify syntax, routes, scheduling, duplicate guards, and regression behaviour | Pending | Record exact checks and outcomes; do not claim unrun tests |
 | META-010 | Document setup/reconnect steps and user-side rollout | Pending | Include required Meta permission grant and server restart steps |
