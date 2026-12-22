@@ -33,6 +33,8 @@ test("server exposes direct-platform status reconciliation without Buffer API", 
   assert.match(server, /metaOrganic\.sync\(platform,\[\]\)/);
   assert.match(server, /direct-platform-title-match/);
   assert.match(server, /matchedCounts/);
+  assert.match(server, /savedIdOwners.length===1/);
+  assert.match(server, /titleMatches.length===1/);
 });
 
 test("Meta service can look up existing Facebook and Instagram post IDs", () => {
