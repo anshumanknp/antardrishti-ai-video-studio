@@ -197,3 +197,32 @@ User ran `npm test` in the local Windows project environment.
 - No live Meta publishing request was made.
 - No application code or runtime data was changed during this test run.
 - META-005 (durable Instagram scheduling queue and worker) is the next implementation task.
+
+
+## 2026-12-22 — Session 008
+
+**Branch:** `feature/meta-ads-integration`  
+**Request:** Complete the two tasks previously marked In Progress (META-003 and META-004) using the local test evidence supplied by the user.
+
+### Completion review
+
+**META-003 — Meta publishing OAuth permissions**
+- OAuth authorization scope includes `pages_manage_posts` and `instagram_content_publish`, while retaining existing analytics scopes.
+- The organic Meta status response reports publishing permissions separately from analytics permissions.
+- The Analytics connection UI reports missing publishing grants and offers the reconnect path.
+- The local full test run passed the Meta OAuth state/token tests and the Facebook publishing permission test.
+- Marked Done for implementation and automated verification. Actual user-side Meta reconnect and permission grant are moved to the rollout verification under META-010; no claim is made that the live account has granted the permissions.
+
+**META-004 — Facebook Page scheduled publishing**
+- The approved-job route and Page video scheduling service are implemented.
+- Four dedicated Facebook publishing tests passed in the user's local run.
+- Full suite result: 127 passed, 0 failed, 1 skipped out of 128. The skipped FFmpeg integration test requires FFmpeg, ffprobe, and/or the Noto Sans Devanagari font.
+- Marked Done for implementation and automated verification. A real Meta scheduled post has not been attempted; live account verification remains under META-010.
+
+### Result
+
+- META-003: Done (code and automated verification).
+- META-004: Done (code and automated verification).
+- No application code or runtime data changed in this session.
+- No Meta API publishing request was sent.
+- META-005 is the next implementation task.
