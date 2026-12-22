@@ -263,3 +263,33 @@ The previous Session 008 status change was premature. META-003 and META-004 have
 ### Next action
 
 Keep both tasks In Progress until the above real-account acceptance checks are completed. Do not substitute documentation or mocked tests for live verification.
+
+
+## 2026-12-22 — Session 010
+
+**Branch:** `feature/meta-ads-integration`  
+**Task:** META-005 — Instagram Reel publishing service (implementation in progress).
+
+### Changes
+
+1. Added `publishInstagramReel()` to `src/meta-organic.js`.
+2. The service validates a public HTTPS video URL and non-empty caption, checks `pages_show_list`, `pages_read_engagement`, and `instagram_content_publish`, and resolves the Instagram professional account linked to the approved Facebook Page `683867671769154`.
+3. It creates a Reel media container, checks processing status (up to 30 polls), and calls `media_publish` only after Meta reports `FINISHED`.
+4. Added mocked tests for successful Reel publishing, missing publishing permission, and missing linked professional account.
+5. Updated `TASKS.md`: META-005 is In Progress.
+
+### Verification and limits
+
+- GitHub source updates completed. Tests have **not yet been executed** in the local Node.js environment.
+- This is the Instagram publish service only. It does not yet schedule future posts: durable queue persistence, due-time worker, restart recovery, duplicate/uncertain-result handling, dashboard controls, and live Meta verification remain.
+- No live Instagram post was created. No jobs, Buffer records, credentials, or runtime data were changed.
+
+### Repository commits
+
+- `src/meta-organic.js`: `cf431fb6460eb6847d3606d1b93e1f07d801c0f7`
+- `test/meta-organic-publishing.test.js`: `04e49b0f145b10a1b6dccbf5e5c9b7d4b204121e`
+- `TASKS.md`: `7ccc8adf817d336ebccb2b7d19b742578e12c8e3`
+
+### Next
+
+Implement the durable Instagram schedule queue and due-time worker, then run the expanded tests locally and fix any failures.
