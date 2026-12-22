@@ -984,12 +984,30 @@
     }).join("");
   }
 
+  async function refreshDirectPublishingStatusesForJobs() {
+    const response = await fetch("/api/publishing/status", { signal: AbortSignal.timeout(60000) });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Direct platform status unavailable.");
+    const refreshed = new Map((payload.items || []).map(item => [String(item.jobId), item]));
+    jobs = jobs.map(job => {
+      const item = refreshed.get(String(job.id));
+      if (!item) return job;
+      return { ...job,
+        metaPublishing: { ...(job.metaPublishing || {}), ...(item.facebook ? { facebook: item.facebook } : {}), ...(item.instagram ? { instagram: item.instagram } : {}) },
+        youtubePublishing: item.youtube || job.youtubePublishing
+      };
+    });
+    renderQueue();
+    return payload;
+  }
+
   async function loadJobs() {
     const response = await fetch("/api/jobs", { signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error("Queue could not be loaded.");
     jobs = await response.json();
     renderStats();
     renderQueue();
+    refreshDirectPublishingStatusesForJobs().catch(error => console.warn("Direct publishing status refresh:", error.message));
   }
 
   const scriptDialog = document.getElementById("scriptDialog");
