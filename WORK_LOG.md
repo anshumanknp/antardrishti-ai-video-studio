@@ -24,9 +24,29 @@ This file is the chronological record of investigations, implementation, verific
 
 ### Repository commits
 
-- Task list commit: recorded in the assistant's completion response for this session.
-- Work log commit: recorded in the assistant's completion response for this session.
+- Task list initial commit: `b3af7553ab5e0ea4d4cf06daa1fc1a880f84c742`
+- Work log initial commit: `e612a165c6f62c03c82856d1664bf6b8097aeebe`
 
 ### Next actions
 
 Continue with META-001 and META-002: inspect the historical scheduling commit and current job/dashboard implementation, then update this log with concrete findings before changing application code.
+
+## 2026-12-22 — Session 002
+
+**Branch:** `feature/meta-ads-integration`  
+**Request:** Add a task to update the outdated link shown on the mobile interface.
+
+### Actions
+
+1. Added task `META-011` to `TASKS.md`: locate the mobile UI link, verify its intended destination, and replace the stale URL.
+2. Kept the task Pending because the mobile link's location and correct destination have not yet been inspected or confirmed.
+
+### Result
+
+- Task list updated.
+- No application code or mobile link was changed.
+- No tests were run.
+
+### Repository commit
+
+- `TASKS.md`: `4a38d011ae96f0e218cedb2e36a127e8801c1820`
