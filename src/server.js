@@ -23,6 +23,7 @@ import { createMetaAdsService } from "./meta-ads.js";
 import { createYouTubeAnalyticsService } from "./youtube-analytics.js";
 import { createMetaOrganicService } from "./meta-organic.js";
 import { createInstagramPublishingQueue } from "./instagram-publishing-queue.js";
+import { resolveYouTubePublishingStatus } from "./publishing-status.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -2120,17 +2121,17 @@ app.get("/api/youtube/publishing/status", async (_req,res)=>{
   try{
     const videos=await youtubeAnalytics.listChannelVideos();
     const jobs=readJobs();
-    const normalized=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+    const normalized=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
     let changed=false;
     const matched=jobs.map(job=>{
       const title=job.platformCopy?.youtubeTitle||job.topic;
       const match=videos.find(video=>normalized(video.title)===normalized(title));
+      const resolved=resolveYouTubePublishingStatus(job,match);
       if(match){
-        const nextStatus=match.privacyStatus==="public"||match.privacyStatus==="unlisted"?"Published":match.publishAt?"Scheduled":"Awaiting Schedule";
-        job.youtubePublishing={...(job.youtubePublishing||{}),status:nextStatus,videoId:match.id,publishAt:match.publishAt||null,url:"https://www.youtube.com/watch?v="+match.id,checkedAt:new Date().toISOString()};
+        job.youtubePublishing={...(job.youtubePublishing||{}),status:resolved.status,videoId:resolved.videoId,publishAt:resolved.publishAt,url:"https://www.youtube.com/watch?v="+resolved.videoId,checkedAt:new Date().toISOString()};
         changed=true;
       }
-      return {jobId:job.id,title,status:match?job.youtubePublishing.status:(job.youtubePublishing?.status||"Awaiting Schedule"),videoId:match?.id||job.youtubePublishing?.videoId||null,publishAt:match?.publishAt||job.youtubePublishing?.publishAt||null};
+      return {jobId:job.id,title,status:resolved.status,videoId:resolved.videoId,publishAt:resolved.publishAt};
     });
     if(changed)writeJobs(jobs);
     res.json({connected:true,channelVideoCount:videos.length,items:matched});
