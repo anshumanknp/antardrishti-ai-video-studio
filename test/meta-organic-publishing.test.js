@@ -96,10 +96,11 @@ test("publishes an Instagram Reel through a completed media container",async t=>
   assert.equal(result.instagramAccountId,"17841421017666483");
   const create=calls.find(call=>call.url.pathname.endsWith("/17841421017666483/media"));
   assert.equal(create.options.method,"POST");
-  assert.equal(create.url.searchParams.get("media_type"),"REELS");
-  assert.equal(create.url.searchParams.get("video_url"),"https://cdn.example.com/final.mp4");
+  const createBody=new URLSearchParams(create.options.body);
+  assert.equal(createBody.get("media_type"),"REELS");
+  assert.equal(createBody.get("video_url"),"https://cdn.example.com/final.mp4");
   const publish=calls.find(call=>call.url.pathname.endsWith("/17841421017666483/media_publish"));
-  assert.equal(publish.url.searchParams.get("creation_id"),"ig-container-123");
+  assert.equal(new URLSearchParams(publish.options.body).get("creation_id"),"ig-container-123");
 });
 
 test("blocks Instagram publishing when instagram_content_publish is missing",async t=>{
