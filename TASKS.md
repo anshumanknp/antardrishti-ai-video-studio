@@ -11,6 +11,13 @@ Branch: `feature/meta-ads-integration`
 - Record the relevant commit SHA in the work log. Keep credentials, tokens, personal data, and runtime data out of Git.
 - Do not delete or cancel existing Buffer-scheduled posts as part of this migration. Retire Buffer from the active workflow only after the replacement is ready.
 
+## Priority work — complete these before continuing the publishing migration
+
+| Priority | ID | Task | Status | Acceptance |
+|---|---|---|---|---|
+| 1 | MOB-001 | Update the mobile dashboard | In Progress | Find and replace the stale mobile dashboard link; verify the mobile layout, navigation and key dashboard actions on a narrow viewport. |
+| 2 | VIS-001 | Restore the previous visual dashboard design | In Progress | Compare against the historical production dashboard, restore its colourful visual hierarchy/cards without removing current features, and verify desktop plus mobile layouts. |
+
 ## Active workstream: replace Buffer with direct Meta publishing
 
 | ID | Task | Status | Notes |
@@ -39,3 +46,11 @@ Branch: `feature/meta-ads-integration`
 - Preserve existing script generation, Hindi voice, visuals, rendering, subtitles, social copy/SEO, approvals, and YouTube workflows.
 - The immediate publishing migration covers Facebook and Instagram.
 - Do not commit `.env`, access tokens, runtime queue files, job data, or private user data.
+
+
+## Priority execution rule
+
+- MOB-001 and VIS-001 take precedence over META-003 through META-010.
+- Do not remove or replace existing dashboard sections while updating the mobile interface or restoring the visual design.
+- Keep the mobile link destination evidence-based; do not guess a URL.
+- A task remains In Progress until code is committed and the relevant viewport/browser checks are recorded.
