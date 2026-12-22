@@ -2127,7 +2127,9 @@ app.post("/api/reel-performance/sync", async (req, res) => {
 app.get("/api/publishing/status", async (_req,res)=>{
   try{
     const jobs=readJobs();
-    const youtubeVideos=await youtubeAnalytics.listChannelVideos();
+    let youtubeVideos=[];
+    let youtubeLookupError=null;
+    try{youtubeVideos=await youtubeAnalytics.listChannelVideos()}catch(error){youtubeLookupError=String(error.message||"YouTube status unavailable").slice(0,220)}
     const normalized=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
     const queueItems=instagramPublishingQueue.list();
     const items=[];
@@ -2138,7 +2140,9 @@ app.get("/api/publishing/status", async (_req,res)=>{
         (saved.videoId&&String(video.id)===String(saved.videoId))||
         normalized(video.title)===normalized(job.platformCopy?.youtubeTitle||job.topic)
       );
-      const yt=resolveYouTubePublishingStatus(job,youtubeMatch);
+      const yt=youtubeLookupError
+        ? (saved.status ? {status:saved.status,videoId:saved.videoId||null,publishAt:saved.publishAt||null,error:youtubeLookupError} : {status:"NeedsVerification",videoId:null,publishAt:null,error:youtubeLookupError})
+        : resolveYouTubePublishingStatus(job,youtubeMatch);
       if(youtubeMatch){
         job.youtubePublishing={...saved,status:yt.status,videoId:yt.videoId,publishAt:yt.publishAt,checkedAt:new Date().toISOString()};
         changed=true;
@@ -2168,7 +2172,7 @@ app.get("/api/publishing/status", async (_req,res)=>{
       });
     }
     if(changed)writeJobs(jobs);
-    res.json({ok:true,source:"direct-platform-apis",checkedAt:new Date().toISOString(),items});
+    res.json({ok:true,source:"direct-platform-apis",youtubeLookupError,checkedAt:new Date().toISOString(),items});
   }catch(error){res.status(error.status||502).json({error:error.message||"Direct publishing status refresh failed."})}
 });
 
