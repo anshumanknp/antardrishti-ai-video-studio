@@ -326,6 +326,22 @@
       .panel { padding: 13px; }
     }
 
+      .monthly-plan-heading { align-items: center; }
+    .month-controls { display:flex; align-items:center; justify-content:flex-end; gap:7px; flex-wrap:wrap; }
+    .month-nav-btn, .month-today-btn { min-width:32px; min-height:30px; padding:4px 9px; border:1px solid var(--line); border-radius:7px; background:#252b49; color:var(--text); cursor:pointer; }
+    .month-nav-btn { font-size:19px; line-height:1; }
+    .month-today-btn { font-size:10px; }
+    .status-pill, .mini-status { display:inline-flex; align-items:center; border:1px solid transparent; border-radius:20px; padding:5px 9px; font-size:10px; font-weight:650; white-space:nowrap; }
+    .status-published, .status-published .mini-status { color:#65e0ad; background:#123c32; border-color:#28765d; }
+    .status-exported { color:#8dc7ff; background:#142f4b; border-color:#326b9b; }
+    .status-approved { color:#bda4ff; background:#30234f; border-color:#7055a5; }
+    .status-review { color:#ffd27a; background:#44351a; border-color:#8e6b2d; }
+    .status-production { color:#67d9df; background:#153c43; border-color:#28727a; }
+    .status-hold, .status-failed { color:#ff9a9a; background:#48232d; border-color:#8d3d50; }
+    .status-pending, .status-scheduled { color:#f3c875; background:#40331d; border-color:#80602e; }
+    .mini-status { margin:3px 5px 2px 0; padding:3px 7px; font-size:9px; }
+    .platform-statuses { display:flex; flex-wrap:wrap; gap:3px; margin-top:5px; }
+    @media (max-width:760px) { .monthly-plan-heading { align-items:flex-start; flex-direction:column; } .month-controls { justify-content:flex-start; } }
   </style>
 </head>
 <body>
@@ -406,9 +422,14 @@
 
       <div class="overview-grid">
         <section class="panel">
-          <div class="panel-heading">
+          <div class="panel-heading monthly-plan-heading">
             <h2>Monthly production target</h2>
-            <span class="panel-kicker" id="monthPlanLabel">THIS MONTH</span>
+            <div class="month-controls">
+              <button class="month-nav-btn" id="previousPlanMonth" type="button" aria-label="Previous month">‹</button>
+              <span class="panel-kicker" id="monthPlanLabel">THIS MONTH</span>
+              <button class="month-nav-btn" id="nextPlanMonth" type="button" aria-label="Next month">›</button>
+              <button class="month-today-btn" id="currentPlanMonth" type="button">Today</button>
+            </div>
           </div>
           <div class="target-row">
             <div>
@@ -861,15 +882,21 @@
     messageEl.classList.toggle("toast-error", isError);
   }
 
+  // Month selector is independent of the system date, so past and future months remain viewable.
+  const selectedPlanMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  function shiftPlanMonth(delta) {
+    selectedPlanMonth.setMonth(selectedPlanMonth.getMonth() + delta);
+    renderStats();
+  }
+
   function renderStats() {
     const count = jobs.length;
     const production = jobs.filter(job => job.status === "in_production").length;
     const review = jobs.filter(job => job.status === "review").length;
     const approved = jobs.filter(job => ["approved", "exported", "partially_published", "published"].includes(job.status)).length;
-    const now = new Date();
     const monthCount = jobs.filter(job => {
       const created = new Date(job.createdAt);
-      return !Number.isNaN(created.getTime()) && created.getMonth() === now.getMonth() && created.getFullYear() === now.getFullYear();
+      return !Number.isNaN(created.getTime()) && created.getMonth() === selectedPlanMonth.getMonth() && created.getFullYear() === selectedPlanMonth.getFullYear();
     }).length;
     const percent = Math.min(100, Math.round((monthCount / 30) * 100));
 
@@ -878,6 +905,7 @@
     document.getElementById("reviewCount").textContent = review;
     document.getElementById("approvedCount").textContent = approved;
     document.getElementById("monthCount").textContent = monthCount;
+    document.getElementById("monthPlanLabel").textContent = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(selectedPlanMonth).toUpperCase() + " PLAN";
     document.getElementById("targetPercent").textContent = percent + "%";
     document.getElementById("targetProgress").style.width = percent + "%";
     document.getElementById("remainingCount").textContent = Math.max(0, 30 - monthCount) + " remaining";
@@ -907,21 +935,32 @@
       ];
       const uniqueBufferItems = [...new Map(allBufferItems.filter(item => item.postId).map(item => [String(item.postId), item])).values()];
       const platformStatus = uniqueBufferItems.map(item => {
-        const rawStatus = String(item.bufferStatus || item.attemptStatus || "awaiting_status").toLowerCase();
-        const label = ["published", "sent"].includes(rawStatus) ? "Published"
-          : ["scheduled", "pending", "submitted"].includes(rawStatus) ? "Scheduled"
-          : ["failed", "error"].includes(rawStatus) ? "Failed" : rawStatus.replace(/_/g, " ");
-        return escapeHtml(item.platform || item.channelName || "Platform") + ": " + escapeHtml(label);
-      }).join(" · ");
+        const rawStatus = String(item.bufferStatus || item.attemptStatus || "").toLowerCase();
+        const statusKey = ["published", "sent"].includes(rawStatus) ? "published"
+          : ["scheduled", "pending", "submitted"].includes(rawStatus) ? "scheduled"
+          : ["failed", "error"].includes(rawStatus) ? "failed" : "unknown";
+        const label = statusKey === "published" ? "Published" : statusKey === "scheduled" ? "Scheduled" : statusKey === "failed" ? "Failed" : (rawStatus ? rawStatus.replace(/_/g, " ") : "Status unknown");
+        return '<span class="mini-status status-' + statusKey + '">' + escapeHtml(item.platform || item.channelName || "Platform") + ': ' + escapeHtml(label) + '</span>';
+      }).join(" ");
+      const jobStatusKey = ["published", "partially_published"].includes(job.status) ? "published"
+        : job.status === "exported" ? "exported"
+        : job.status === "approved" ? "approved"
+        : job.status === "review" ? "review"
+        : job.status === "in_production" ? "production"
+        : job.status === "on_hold" ? "hold" : "pending";
       const yt = job.youtubePublishing || {};
-      const youtubeStatus = yt.status ? "YouTube: " + yt.status + (yt.publishAt ? " · " + formatDate(yt.publishAt) : "") + (yt.error ? " · " + yt.error : "") : "YouTube: Awaiting Schedule";
+      const ytStatus = String(yt.status || "").trim();
+      const youtubeStatus = ytStatus
+        ? "YouTube: " + ytStatus + (yt.publishAt ? " · " + formatDate(yt.publishAt) : "") + (yt.error ? " · " + yt.error : "")
+        : ["approved", "exported"].includes(job.status) && job.renderedVideoFile
+          ? "YouTube: Awaiting Schedule" : "";
       return `
         <tr data-job-id="${escapeHtml(job.id)}">
           <td><div class="video-title">${escapeHtml(job.topic)}</div><div class="video-meta">Hindi 90% · English 10% · 9:16 vertical</div></td>
           <td><span class="format-pill">${formatLabel}</span></td>
           <td>${escapeHtml(job.duration)} sec</td>
           <td>${formatDate(job.createdAt)}</td>
-          <td><span class="format-pill">${escapeHtml(statusLabels[job.status] || job.status || "Brief created")}</span>${platformStatus ? '<div class="video-meta">' + platformStatus + '</div>' : ""}<div class="video-meta">${escapeHtml(job.renderedVideoFile ? youtubeStatus : "YouTube: —")}</div></td>
+          <td><span class="status-pill status-${jobStatusKey}">${escapeHtml(statusLabels[job.status] || job.status || "Brief created")}</span>${platformStatus ? '<div class="video-meta platform-statuses">' + platformStatus + '</div>' : ""}${youtubeStatus ? '<div class="video-meta">' + escapeHtml(youtubeStatus) + '</div>' : ""}</td>
           <td><button class="open-script" type="button">Open Studio</button></td>
           <td>${job.status === "review" && job.renderedVideoFile && job.platformCopy?.facebookCaption && job.platformCopy?.instagramCaption && job.platformCopy?.youtubeTitle && job.platformCopy?.youtubeDescription && job.platformCopy?.youtubeTags
             ? '<button class="approve-job" type="button">Final Review · Approve</button>'
@@ -3345,12 +3384,17 @@
   searchInput.addEventListener("input", renderQueue);
   filterStatus.addEventListener("change", renderQueue);
 
+  document.getElementById("previousPlanMonth").addEventListener("click", () => shiftPlanMonth(-1));
+  document.getElementById("nextPlanMonth").addEventListener("click", () => shiftPlanMonth(1));
+  document.getElementById("currentPlanMonth").addEventListener("click", () => {
+    const now = new Date();
+    selectedPlanMonth.setFullYear(now.getFullYear(), now.getMonth(), 1);
+    renderStats();
+  });
+
   document.getElementById("todayDate").textContent = new Intl.DateTimeFormat("en-IN", {
     weekday: "short", day: "2-digit", month: "short", year: "numeric"
   }).format(new Date());
-  document.getElementById("monthPlanLabel").textContent = new Intl.DateTimeFormat("en-IN", {
-    month: "long", year: "numeric"
-  }).format(new Date()).toUpperCase() + " PLAN";
 
   refreshImageGenerationStatus();
   loadBrandLogo();
