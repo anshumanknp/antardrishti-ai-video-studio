@@ -293,3 +293,38 @@ Keep both tasks In Progress until the above real-account acceptance checks are c
 ### Next
 
 Implement the durable Instagram schedule queue and due-time worker, then run the expanded tests locally and fix any failures.
+
+
+## 2026-12-22 — Session 011
+
+**Branch:** `feature/meta-ads-integration`  
+**Task:** META-005 — Durable Instagram queue and due-time worker (implementation in progress).
+
+### Changes
+
+1. Added `src/instagram-publishing-queue.js`: atomic JSON persistence, explicit-timezone/future-time validation, per-job duplicate protection, due-time claim, and queue status updates.
+2. Added `test/instagram-publishing-queue.test.js` with tests for persistence/duplicate prevention, timestamp validation, due-time claiming, and interrupted-worker recovery.
+3. Integrated queue initialization and restart recovery into `src/server.js`.
+4. Added `POST /api/jobs/:id/meta/instagram/schedule`, requiring an approved/exported job, hosted video URL, and saved Instagram caption.
+5. Added `GET /api/meta/instagram/queue`.
+6. Added a two-second due-time worker. It records successful media IDs as Published and conservatively marks ambiguous 5xx outcomes as NeedsVerification to avoid blind duplicate publishing.
+7. Updated `TASKS.md`; META-005 remains In Progress.
+
+### Verification and limits
+
+- Source changes committed through GitHub. Node syntax checks and automated tests have **not yet been executed** in the local project environment.
+- No live Instagram publishing was performed.
+- Queue JSON is runtime data under the server data directory and is not committed.
+- Queue cancellation/rescheduling UI, Facebook/Instagram dashboard controls, live permissions, and final regression testing remain open.
+- On restart, items left in Processing are moved to NeedsVerification rather than automatically retried.
+
+### Repository commits
+
+- `src/instagram-publishing-queue.js`: `132a04f0e64873b2ecb6ee2c091dad4050665002`
+- `test/instagram-publishing-queue.test.js`: `6d5d67fb3fe1ae255cc4c1c42deb6000e5ba0961`
+- `src/server.js`: `b3df9a9d8acdbe677e17a5bc7f461ec8f4157c0b`
+- `TASKS.md`: `a8dae90e4aad0eb119ea47b797c44e7d56a45642`
+
+### Next
+
+Review the new server route/worker integration, add route-level tests if the server test harness supports it, and run `npm test` plus `node --check` locally.
