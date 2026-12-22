@@ -554,3 +554,29 @@ The next two priorities are (1) update the mobile dashboard and (2) restore the 
 - Recorded this as a user-reported local test pass for the current dashboard regression and publishing changes.
 - META-007 remains In Progress because browser/API end-to-end status reconciliation has not yet been confirmed.
 - No live Meta publishing was performed; OAuth permission verification and a real scheduled-post check remain separate acceptance items.
+
+
+## 2026-12-22 — Session 016: YouTube status accuracy
+
+### Issue found
+- `GET /api/youtube/publishing/status` returned `Awaiting Schedule` for every job with no matching YouTube video, including jobs not approved or not rendered. This could mislead the dashboard and the user.
+
+### Changes committed
+- Added `src/publishing-status.js` with a single eligibility-aware YouTube status resolver.
+- Updated the YouTube publishing status endpoint to use the resolver.
+- Jobs not approved/exported or without a rendered video now return `Not Ready` when there is no saved publishing record.
+- Approved/exported rendered jobs without a matching/saved YouTube record return `Awaiting Schedule`.
+- Existing saved states such as Scheduled, Published and Failed are retained when a channel lookup has no match.
+- Matched public/unlisted videos return Published; private videos with a publishAt date return Scheduled.
+- Added `test/publishing-status.test.js` covering the above cases.
+
+### Verification
+- Source read-back completed.
+- The new tests have not yet been run locally; user needs to pull and run `npm test`.
+- No live YouTube API call or upload was made.
+- META-007 remains In Progress pending local test execution and connected-account API verification.
+
+### Commits
+- `src/publishing-status.js`: `516623828c222f15c4571f62d25cdab554a63555`
+- `src/server.js`: `18d06f5e52c2a7fdcaf94864bf74c32599ee9370`
+- `test/publishing-status.test.js`: `b7f501d496577d07d1d324ff59b9bc1356b66029`
