@@ -2127,52 +2127,96 @@ app.post("/api/reel-performance/sync", async (req, res) => {
 app.get("/api/publishing/status", async (_req,res)=>{
   try{
     const jobs=readJobs();
-    let youtubeVideos=[];
-    let youtubeLookupError=null;
+    const normalize=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+    const compact=value=>normalize(value).replace(/\\s+/g," ");
+    const tokens=value=>new Set(compact(value).split(" ").filter(word=>word.length>2));
+    const matchPost=(job,posts,platform)=>{
+      const candidates=[
+        job.topic,
+        job.platformCopy?.[platform+"Caption"],
+        job.platformCopy?.[platform+"Title"],
+        job.script?.title,
+        job.title
+      ].map(compact).filter(value=>value.length>=5);
+      if(!candidates.length)return null;
+      const scored=(posts||[]).map(post=>{
+        const body=compact(post.title||post.caption||"");
+        if(!body)return null;
+        let score=0,matchedText="";
+        for(const candidate of candidates){
+          if(body===candidate||body.includes(candidate)||candidate.includes(body)&&body.length>=12){
+            const next=Math.min(candidate.length,body.length)+100;
+            if(next>score){score=next;matchedText=candidate}
+          }else{
+            const a=tokens(candidate),b=tokens(body);
+            if(a.size<3)continue;
+            const overlap=[...a].filter(word=>b.has(word)).length;
+            const ratio=overlap/Math.max(a.size,1);
+            if(overlap>=3&&ratio>=0.8&&overlap*10>score){score=overlap*10;matchedText=candidate}
+          }
+        }
+        return score?{post,score,matchedText}:null;
+      }).filter(Boolean).sort((a,b)=>b.score-a.score);
+      if(!scored.length)return null;
+      if(scored.length>1&&scored[0].score===scored[1].score)return null;
+      return scored[0].post;
+    };
+    let youtubeVideos=[],youtubeLookupError=null;
     try{youtubeVideos=await youtubeAnalytics.listChannelVideos()}catch(error){youtubeLookupError=String(error.message||"YouTube status unavailable").slice(0,220)}
-    const normalized=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+    const platformPosts={facebook:[],instagram:[]},platformErrors={};
+    for(const platform of ["facebook","instagram"]){
+      try{
+        const sync=await metaOrganic.sync(platform,[]);
+        platformPosts[platform]=sync.entries||[];
+      }catch(error){platformErrors[platform]=String(error.message||"Platform lookup failed").slice(0,220)}
+    }
     const queueItems=instagramPublishingQueue.list();
-    const items=[];
     let changed=false;
+    const items=[];
     for(const job of jobs){
       const saved=job.youtubePublishing||{};
       const youtubeMatch=(youtubeVideos||[]).find(video=>
         (saved.videoId&&String(video.id)===String(saved.videoId))||
-        normalized(video.title)===normalized(job.platformCopy?.youtubeTitle||job.topic)
+        normalize(video.title)===normalize(job.platformCopy?.youtubeTitle||job.topic)
       );
       const yt=youtubeLookupError
-        ? (saved.status ? {status:saved.status,videoId:saved.videoId||null,publishAt:saved.publishAt||null,error:youtubeLookupError} : {status:"NeedsVerification",videoId:null,publishAt:null,error:youtubeLookupError})
+        ? (saved.status?{status:saved.status,videoId:saved.videoId||null,publishAt:saved.publishAt||null,error:youtubeLookupError}:{status:"NeedsVerification",videoId:null,publishAt:null,error:youtubeLookupError})
         : resolveYouTubePublishingStatus(job,youtubeMatch);
       if(youtubeMatch){
-        job.youtubePublishing={...saved,status:yt.status,videoId:yt.videoId,publishAt:yt.publishAt,checkedAt:new Date().toISOString()};
+        job.youtubePublishing={...saved,status:yt.status,videoId:yt.videoId,publishAt:yt.publishAt,url:"https://www.youtube.com/watch?v="+yt.videoId,checkedAt:new Date().toISOString()};
         changed=true;
       }
-      const meta=job.metaPublishing||{};
+      job.metaPublishing=job.metaPublishing||{};
+      const meta=job.metaPublishing;
+      for(const platform of ["facebook","instagram"]){
+        const existing=meta[platform]||{};
+        const matched=matchPost(job,platformPosts[platform],platform);
+        if(matched){
+          const publishedAt=matched.postedAt||matched.createdAt||null;
+          const record={...existing,status:"Published",publishedAt,scheduledAt:null,postId:matched.id||existing.postId||null,videoId:platform==="facebook"?(matched.id||existing.videoId||null):existing.videoId||null,mediaId:platform==="instagram"?(matched.id||existing.mediaId||null):existing.mediaId||null,permalink:matched.externalLink||existing.permalink||null,source:"direct-platform-title-match",matchedTitle:matched.title||null,checkedAt:new Date().toISOString()};
+          if(JSON.stringify(existing)!==JSON.stringify(record)){meta[platform]=record;changed=true}
+        }else if(platformErrors[platform]&&!existing.status){
+          meta[platform]={...existing,status:"NeedsVerification",error:platformErrors[platform],source:"direct-platform-api"};
+          changed=true;
+        }
+      }
       const instagramQueued=queueItems.find(item=>String(item.jobId)===String(job.id));
-      if(instagramQueued){
-        job.metaPublishing={...meta,instagram:{...(meta.instagram||{}),queueId:instagramQueued.id,status:instagramQueued.status,scheduledAt:instagramQueued.scheduledAt,error:instagramQueued.error||null}};
+      if(instagramQueued&&meta.instagram?.status!=="Published"){
+        meta.instagram={...(meta.instagram||{}),queueId:instagramQueued.id,status:instagramQueued.status,scheduledAt:instagramQueued.scheduledAt,error:instagramQueued.error||null};
         changed=true;
       }
-      let metaLookup={facebook:null,instagram:null};
       const facebookId=meta.facebook?.videoId;
       const instagramId=meta.instagram?.mediaId;
-      if(facebookId||instagramId){
-        metaLookup=await metaOrganic.lookupPublishingStatus({facebookVideoId:facebookId,instagramMediaId:instagramId});
-        job.metaPublishing=job.metaPublishing||{};
-        if(metaLookup.facebook)job.metaPublishing.facebook={...job.metaPublishing.facebook,...metaLookup.facebook};
-        if(metaLookup.instagram)job.metaPublishing.instagram={...job.metaPublishing.instagram,...metaLookup.instagram};
+      if((facebookId||instagramId)&&!meta.facebook?.permalink&&!meta.instagram?.permalink){
+        const lookup=await metaOrganic.lookupPublishingStatus({facebookVideoId:facebookId,instagramMediaId:instagramId});
+        if(lookup.facebook)meta.facebook={...meta.facebook,...lookup.facebook};
+        if(lookup.instagram)meta.instagram={...meta.instagram,...lookup.instagram};
         changed=true;
       }
-      items.push({
-        jobId:job.id,topic:job.topic,
-        facebook:job.metaPublishing?.facebook||null,
-        instagram:job.metaPublishing?.instagram||null,
-        youtube:job.youtubePublishing||{status:yt.status},
-        checkedAt:new Date().toISOString()
-      });
+      items.push({jobId:job.id,topic:job.topic,facebook:meta.facebook||{status:"Not verified",error:platformErrors.facebook||"No title match found"},instagram:meta.instagram||{status:"Not verified",error:platformErrors.instagram||"No title match found"},youtube:job.youtubePublishing||{status:yt.status},checkedAt:new Date().toISOString()});
     }
     if(changed)writeJobs(jobs);
-    res.json({ok:true,source:"direct-platform-apis",youtubeLookupError,checkedAt:new Date().toISOString(),items});
+    res.json({ok:true,source:"direct-platform-apis",platformErrors,youtubeLookupError,matchedCounts:{facebook:items.filter(x=>x.facebook?.status==="Published").length,instagram:items.filter(x=>x.instagram?.status==="Published").length,youtube:items.filter(x=>x.youtube?.status==="Published").length},checkedAt:new Date().toISOString(),items});
   }catch(error){res.status(error.status||502).json({error:error.message||"Direct publishing status refresh failed."})}
 });
 
