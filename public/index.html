@@ -483,7 +483,7 @@
       <div class="modal-body">
         <nav class="studio-step-nav" aria-label="Video workflow steps">
           <button class="studio-step-tab active" id="productionStepTab" type="button" aria-current="step">1. Video Production</button>
-          <button class="studio-step-tab" id="publishingStepTab" type="button">2. Captions & Buffer</button>
+          <button class="studio-step-tab" id="publishingStepTab" type="button">2. Captions & Publishing</button>
         </nav>
         <section class="studio-step-page" id="productionStepPage">
 
@@ -631,7 +631,7 @@
         </div>
         <div class="studio-step-actions">
           <span class="panel-kicker">Video, voice और subtitles तैयार होने के बाद अगले चरण पर जाएँ।</span>
-          <button class="primary-btn" id="goToPublishingStepBtn" type="button">Next: Captions & Buffer →</button>
+          <button class="primary-btn" id="goToPublishingStepBtn" type="button">Next: Captions & Publishing →</button>
         </div>
       </section>
       <section class="studio-step-page" id="publishingStepPage">
@@ -676,6 +676,32 @@
             <button class="secondary-btn" id="saveSocialCopyBtn" type="button">Save Social Copy</button>
             <span class="panel-kicker" id="socialCopyNote">Social copy अभी generate नहीं हुई है।</span>
           </div>
+        </section>
+
+        <section class="buffer-publish-panel" aria-labelledby="metaPublishTitle">
+          <div class="buffer-panel-head">
+            <h2 id="metaPublishTitle">Direct Meta Publishing</h2>
+            <span class="buffer-status-pill" id="metaPublishingReadiness">Checking job…</span>
+          </div>
+          <p class="buffer-help">Facebook Page और Instagram Reel को सीधे Meta पर schedule करें। यह action केवल Approved / Exported video और saved platform caption के साथ उपलब्ध है।</p>
+          <div class="buffer-grid">
+            <div>
+              <label for="metaScheduleAt">PUBLISH DATE &amp; TIME · INDIA TIME</label>
+              <input id="metaScheduleAt" type="datetime-local">
+            </div>
+            <div>
+              <label>DESTINATIONS</label>
+              <div class="buffer-channel-list">
+                <label><input id="metaFacebookSelected" type="checkbox" checked style="width:auto;min-height:0"> Facebook Page · Antar Drishti</label>
+                <label><input id="metaInstagramSelected" type="checkbox" checked style="width:auto;min-height:0"> Instagram · @psiantardrishti</label>
+              </div>
+            </div>
+          </div>
+          <div class="buffer-actions">
+            <button class="primary-btn" id="scheduleMetaPostsBtn" type="button" disabled>Schedule Selected Meta Channels</button>
+            <button class="secondary-btn" id="refreshMetaPublishingBtn" type="button">Refresh Status</button>
+          </div>
+          <p class="buffer-help" id="metaPublishingStatus" role="status">Meta schedule status अभी load नहीं हुआ है।</p>
         </section>
 
         <section class="buffer-publish-panel" aria-labelledby="bufferPublishTitle">
@@ -1862,6 +1888,100 @@
     }
   }
 
+  function localDateTimeToIso(value) {
+    const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(String(value || ""));
+    if (!match) throw new Error("कृपया publish date और time चुनें।");
+    const [, year, month, day, hour, minute] = match;
+    const local = new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), 0, 0);
+    if (Number.isNaN(local.getTime())) throw new Error("Publish date/time सही नहीं है।");
+    return local.toISOString();
+  }
+
+  function refreshMetaPublishingControls() {
+    const button = document.getElementById("scheduleMetaPostsBtn");
+    const readiness = document.getElementById("metaPublishingReadiness");
+    if (!button || !activeJob) return;
+    const approved = ["approved", "exported"].includes(activeJob.status);
+    const hosted = Boolean(activeJob.renderedVideoFile && activeJob.bufferVideoUrl);
+    const fbCaption = Boolean(activeJob.platformCopy?.facebookCaption?.trim());
+    const igCaption = Boolean(activeJob.platformCopy?.instagramCaption?.trim());
+    const fbDone = ["Scheduled", "Published"].includes(activeJob.metaPublishing?.facebook?.status);
+    const igStatus = activeJob.metaPublishing?.instagram?.status;
+    const igDone = ["Queued", "Processing", "Published"].includes(igStatus);
+    const selected = (document.getElementById("metaFacebookSelected").checked && fbCaption && !fbDone) ||
+      (document.getElementById("metaInstagramSelected").checked && igCaption && !igDone);
+    button.disabled = !approved || !hosted || !selected;
+    readiness.textContent = !approved ? "Approval required" : !hosted ? "Hosted video required" : "Ready";
+    const input = document.getElementById("metaScheduleAt");
+    if (input && !input.value) {
+      const d = new Date(Date.now() + 15 * 60 * 1000);
+      d.setSeconds(0, 0);
+      input.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    }
+  }
+
+  async function scheduleDirectMetaPosts() {
+    if (!activeJob) return;
+    const button = document.getElementById("scheduleMetaPostsBtn");
+    const status = document.getElementById("metaPublishingStatus");
+    const facebook = document.getElementById("metaFacebookSelected").checked;
+    const instagram = document.getElementById("metaInstagramSelected").checked;
+    if (!facebook && !instagram) { status.textContent = "कम से कम एक Meta channel चुनें।"; return; }
+    let scheduledAt;
+    try { scheduledAt = localDateTimeToIso(document.getElementById("metaScheduleAt").value); }
+    catch (error) { status.textContent = error.message; return; }
+    if (!window.confirm("क्या आप चुने हुए Meta channel(s) पर इस approved video को " +
+      new Date(scheduledAt).toLocaleString("en-IN") + " पर schedule करना चाहते हैं?")) return;
+    button.disabled = true;
+    status.textContent = "Meta scheduling request भेजी जा रही है…";
+    const outcomes = [];
+    try {
+      for (const [platform, selected] of [["facebook", facebook], ["instagram", instagram]]) {
+        if (!selected) continue;
+        const response = await fetch("/api/jobs/" + encodeURIComponent(activeJob.id) + "/meta/" + platform + "/schedule", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scheduledAt })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) outcomes.push(platform + ": FAILED — " + (result.error || "Unknown error"));
+        else {
+          if (platform === "facebook") activeJob.metaPublishing = { ...(activeJob.metaPublishing || {}), facebook: result.publishing };
+          if (platform === "instagram") activeJob.metaPublishing = { ...(activeJob.metaPublishing || {}), instagram: {
+            queueId: result.queueItem?.id, status: result.queueItem?.status, scheduledAt: result.queueItem?.scheduledAt
+          }};
+          outcomes.push(platform + ": " + (platform === "facebook" ? result.publishing?.status : result.queueItem?.status));
+        }
+      }
+      status.textContent = outcomes.join(" · ");
+      await loadJobs();
+      activeJob = jobs.find(item => item.id === activeJob.id) || activeJob;
+      refreshMetaPublishingControls();
+    } catch (error) {
+      status.textContent = error.message || "Meta scheduling request पूरी नहीं हुई।";
+    } finally {
+      refreshMetaPublishingControls();
+    }
+  }
+
+  document.getElementById("scheduleMetaPostsBtn")?.addEventListener("click", scheduleDirectMetaPosts);
+  document.getElementById("refreshMetaPublishingBtn")?.addEventListener("click", async () => {
+    if (!activeJob) return;
+    try {
+      await loadJobs();
+      activeJob = jobs.find(item => item.id === activeJob.id) || activeJob;
+      const fb = activeJob.metaPublishing?.facebook?.status || "Not scheduled";
+      const ig = activeJob.metaPublishing?.instagram?.status || "Not scheduled";
+      document.getElementById("metaPublishingStatus").textContent = "Facebook: " + fb + " · Instagram: " + ig;
+      refreshMetaPublishingControls();
+    } catch (error) {
+      document.getElementById("metaPublishingStatus").textContent = error.message || "Status refresh नहीं हुआ।";
+    }
+  });
+  ["metaFacebookSelected", "metaInstagramSelected"].forEach(id =>
+    document.getElementById(id)?.addEventListener("change", refreshMetaPublishingControls)
+  );
+
   let selectedVideoTheme = "clean-documentary";
   function setSelectedVideoTheme(themeId) {
     const allowed = ["color-pop", "clean-documentary", "bold-creator", "cinematic-gold"];
@@ -1914,6 +2034,10 @@
     writePlatformCopyToFields(job.platformCopy);
     renderBufferQueueHistory(job);
     refreshBufferPublishControls();
+    const fbStatus = job.metaPublishing?.facebook?.status || "Not scheduled";
+    const igStatus = job.metaPublishing?.instagram?.status || "Not scheduled";
+    document.getElementById("metaPublishingStatus").textContent = "Facebook: " + fbStatus + " · Instagram: " + igStatus;
+    refreshMetaPublishingControls();
     renderSceneImageGallery(job.sceneImages || []);
     updateImageGenerationControls();
     document.getElementById("voiceProvider").value = job.voiceProvider || "gemini";
