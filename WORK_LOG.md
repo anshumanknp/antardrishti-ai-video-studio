@@ -696,3 +696,21 @@ Retire Buffer as an active publishing path while preserving historical Buffer re
 - Commits:
   - `public/index.html`: `3376415dd990190a84d7cfd6f60f2e56ed9bcbb0`
   - `test/direct-publishing-status.test.js`: `2da1ccfa474fa2731724f00752b6b0989996fb4c`
+
+
+## 2026-12-22 — Session 022: Match existing Facebook and Instagram posts by title
+
+- User asked to reconcile already-published posts by comparing dashboard job titles with Facebook and Instagram platform posts.
+- Updated `GET /api/publishing/status` to call the direct Meta Graph read/sync for Facebook and Instagram, then match post captions/titles against job topic, platform caption/title, script title and job title.
+- Matching uses normalized Unicode text and conservative exact/substring/token-overlap rules; ambiguous equal-score matches are left unmatched rather than guessed.
+- Confirmed matches are saved as Published with platform postedAt timestamp, permalink, Meta post/media ID, source and matched title.
+- Unmatched jobs now return Needs verification rather than implying they are not scheduled.
+- Instagram durable queue state remains authoritative for known scheduled/processing entries.
+- Added source-level regression assertions for direct Meta sync and title reconciliation.
+- No new posts were published or scheduled; only read/sync and local job metadata reconciliation is performed.
+- Local test execution and actual account matching remain pending.
+- Commits:
+  - `src/server.js`: `8be3d086ea188bf7281d0ad9dc6356485aa193d8`
+  - `src/server.js` Unicode matching fix: `d4a596f3b9db9f069c46b7a059f421f5637f0eae`
+  - `public/index.html`: `90b95155e203858196f7c2118c53317b645734bc`
+  - `test/direct-publishing-status.test.js`: `999bb2d0db4a7ebc2d51c11c51546b05bb10fc57`
