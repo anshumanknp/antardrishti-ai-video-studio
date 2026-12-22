@@ -43,5 +43,5 @@ test("mobile dashboard includes responsive navigation and action layout", () => 
 });
 
 test("dashboard stylesheet has no literal newline escape sequences", () => {
-  assert.equal(style.includes(String.raw\`\\n\`), false);
+  assert.equal(style.includes("\\n"), false);
 });
