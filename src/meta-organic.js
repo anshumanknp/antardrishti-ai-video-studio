@@ -38,8 +38,8 @@ export function createMetaOrganicService({dataDir,fetchImpl=fetch,now=()=>Date.n
     const ig=page.instagram_business_account;if(!ig?.id)continue;const pageToken=page.access_token||token;
     const first=await graph(ig.id+"/media",{fields:"id,caption,media_type,permalink,timestamp,like_count,comments_count",limit:100},pageToken);
     const mediaItems=[...(first.data||[])];const cursor=syncCache.instagram.after;
-    if(cursor){try{const older=await graph(ig.id+"/media",{fields:"id,caption,media_type,permalink,timestamp,like_count,comments_count",limit:100,after:cursor},pageToken);mediaItems.push(...(older.data||[]));syncCache.instagram.after=older.paging?.cursors?.after||cursor}catch(error){console.warn("[meta-organic] Instagram older-page fetch: "+String(error.message||"failed").slice(0,180))}}
-    else syncCache.instagram.after=first.paging?.cursors?.after||null;
+    if(cursor&&!syncCache.instagram.historyComplete){try{const older=await graph(ig.id+"/media",{fields:"id,caption,media_type,permalink,timestamp,like_count,comments_count",limit:100,after:cursor},pageToken);mediaItems.push(...(older.data||[]));syncCache.instagram.after=older.paging?.cursors?.after||null;syncCache.instagram.historyComplete=!older.paging?.next}catch(error){console.warn("[meta-organic] Instagram older-page fetch: "+String(error.message||"failed").slice(0,180))}}
+    else if(!cursor&&!syncCache.instagram.historyComplete)syncCache.instagram.after=first.paging?.cursors?.after||null;
     for(const item of mediaItems){const id="instagram:"+item.id;const old=syncCache.instagram.entries[id]||{};const failed=new Set();const metrics={views:old.views??null,reach:old.reach??null,likes:old.reactions??null,comments:old.comments??null,shares:old.shares??null,saved:old.saves??null,total_interactions:old.totalInteractions??null};const metricNames=["views","reach","likes","comments","shares","saved","total_interactions"];for(const metric of metricNames){if(metrics[metric]!==null||failed.has(metric))continue;try{const m=await graph(item.id+"/insights",{metric},token);const value=m.data?.[0];if(value)metrics[metric]=value.values?.[0]?.value??value.total_value?.value??null;else failed.add(metric)}catch(error){failed.add(metric);console.warn("[meta-organic] Instagram "+item.id+" "+metric+": "+String(error.message||"unavailable").slice(0,220))}}
      syncCache.instagram.entries[id]={id,title:(item.caption||old.title||"Instagram post").slice(0,150),platform:"instagram",postedAt:item.timestamp||old.postedAt||null,externalLink:item.permalink||old.externalLink||null,views:metrics.views,reach:metrics.reach,reactions:metrics.likes??item.like_count??old.reactions??null,comments:metrics.comments??item.comments_count??old.comments??null,shares:metrics.shares,saves:metrics.saved,totalInteractions:metrics.total_interactions,insightsErrors:[...failed].map(metric=>metric+": request failed; check server log for Meta error details"),metricsUpdatedAt:new Date(now()).toISOString(),source:"meta-graph"}}
     saveSyncCache();entries.push(...Object.values(syncCache.instagram.entries));
@@ -53,12 +53,12 @@ export function createMetaOrganicService({dataDir,fetchImpl=fetch,now=()=>Date.n
     const facebookPosts=[...(feed.data||[])];
     if(!publishedPostsError&&feed.paging?.cursors?.after){
      const cursor=syncCache.facebook.after;
-     if(cursor){try{const older=await graph(page.id+"/published_posts",{fields:"id,message,created_time,permalink_url,shares,likes.summary(true),comments.summary(true)",limit:100,after:cursor},pageToken);facebookPosts.push(...(older.data||[]));syncCache.facebook.after=older.paging?.cursors?.after||cursor}catch(error){console.warn("[meta-organic] Facebook older-page fetch: "+String(error.message||"failed").slice(0,180))}}
-     else syncCache.facebook.after=feed.paging.cursors.after;
+     if(cursor&&!syncCache.facebook.historyComplete){try{const older=await graph(page.id+"/published_posts",{fields:"id,message,created_time,permalink_url,shares,likes.summary(true),comments.summary(true)",limit:100,after:cursor},pageToken);facebookPosts.push(...(older.data||[]));syncCache.facebook.after=older.paging?.cursors?.after||null;syncCache.facebook.historyComplete=!older.paging?.next}catch(error){console.warn("[meta-organic] Facebook older-page fetch: "+String(error.message||"failed").slice(0,180))}}
+     else if(!cursor&&!syncCache.facebook.historyComplete)syncCache.facebook.after=feed.paging.cursors.after;
     }
     pagesChecked.push({id:String(page.id),name:page.name||"Facebook Page",postsReturned:facebookPosts.length,feedSource});
     const cached=syncCache.facebook.entries;
-    for(const p of feed.data||[]){
+    for(const p of facebookPosts){
      const id="facebook:"+p.id,old=cached[id]||{};
      const metrics={views:old.views??null,reach:old.reach??null};
      const failed=new Set((old.insightsErrors||[]).map(value=>String(value).split(":")[0]));
