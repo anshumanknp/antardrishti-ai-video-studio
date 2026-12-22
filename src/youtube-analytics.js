@@ -36,7 +36,7 @@ export function createYouTubeAnalyticsService({dataDir, fetchImpl=fetch, now=()=
   async function sync(knownEntries=[]) {
     const token=await accessToken();
     const cacheFile=path.join(dataDir,"youtube-analytics-sync-cache.json");
-    let cache={videos:{},after:null,playlistId:null};
+    let cache={videos:{},after:null,playlistId:null,historyComplete:false};
     try{cache={...cache,...JSON.parse(fs.readFileSync(cacheFile,"utf8"))}}catch{}
     for(const item of Array.isArray(knownEntries)?knownEntries:[]){
       const id=String(item.id||"").replace(/^youtube:/,"");
@@ -45,7 +45,7 @@ export function createYouTubeAnalyticsService({dataDir, fetchImpl=fetch, now=()=
     const channel=await get(new URL(YT_API+"/channels?part=contentDetails&mine=true"),token);
     const playlistId=channel.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
     if(!playlistId)throw fail("Connected YouTube channel की uploads playlist नहीं मिली।",404);
-    if(cache.playlistId&&cache.playlistId!==playlistId){cache={videos:{},after:null,playlistId}}
+    if(cache.playlistId&&cache.playlistId!==playlistId){cache={videos:{},after:null,playlistId,historyComplete:false}}
     cache.playlistId=playlistId;
     const firstUrl=new URL(YT_API+"/playlistItems");firstUrl.searchParams.set("part","contentDetails,snippet");firstUrl.searchParams.set("playlistId",playlistId);firstUrl.searchParams.set("maxResults","50");
     const first=await get(firstUrl,token);
