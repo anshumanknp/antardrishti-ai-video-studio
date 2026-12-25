@@ -143,18 +143,18 @@ function setOAuthCookie(res, name, value, maxAge=600) {
 app.get("/api/youtube/status", (_req,res)=>res.json(youtubeAnalytics.status()));
 app.get("/api/youtube/connect", (_req,res)=>{
   try { const a=youtubeAnalytics.authorizationUrl(); setOAuthCookie(res,"youtube_oauth_state",a.state); return res.redirect(302,a.url); }
-  catch(e){ return res.status(e.status||500).send(e.message||"Google OAuth start failed."); }
+  catch(e){ return res.redirect("/?tab=analytics&youtube_error="+encodeURIComponent(e.message||"Google OAuth start failed.")); }
 });
 app.get("/api/youtube/callback", async(req,res)=>{
   const cookies=readOAuthCookies(req); setOAuthCookie(res,"youtube_oauth_state","",0);
-  try { await youtubeAnalytics.complete({code:req.query.code,state:req.query.state,expectedState:cookies.youtube_oauth_state,error:req.query.error,errorDescription:req.query.error_description}); return res.redirect("/analytics.html?youtube=connected"); }
-  catch(e){ console.error("[youtube-oauth] "+(e.message||"failed")); return res.redirect("/analytics.html?youtube_error="+encodeURIComponent(e.message||"YouTube connection failed.")); }
+  try { await youtubeAnalytics.complete({code:req.query.code,state:req.query.state,expectedState:cookies.youtube_oauth_state,error:req.query.error,errorDescription:req.query.error_description}); return res.redirect("/?tab=analytics&youtube=connected"); }
+  catch(e){ console.error("[youtube-oauth] "+(e.message||"failed")); return res.redirect("/?tab=analytics&youtube_error="+encodeURIComponent(e.message||"YouTube connection failed.")); }
 });
 app.post("/api/youtube/disconnect",(_req,res)=>res.json(youtubeAnalytics.disconnect()));
 app.post("/api/jobs/:id/meta/facebook/schedule",async(req,res)=>{
   const {jobs,job}=findJob(req.params.id);
   if(!job)return res.status(404).json({error:"Video brief not found."});
-  if(!["approved","exported"].includes(job.status))return res.status(409).json({error:"पहले final video और captions approve करें।"});
+  if(!["approved","exported","partially_published","published"].includes(job.status))return res.status(409).json({error:"पहले final video और captions approve करें।"});
   if(!job.renderedVideoFile||!job.bufferVideoUrl)return res.status(409).json({error:"Final rendered video का public hosted URL उपलब्ध नहीं है। पहले video upload करें।"});
   const current=job.metaPublishing?.facebook;
   if(current?.status==="Scheduled")return res.json({ok:true,alreadyScheduled:true,publishing:current});
@@ -162,8 +162,9 @@ app.post("/api/jobs/:id/meta/facebook/schedule",async(req,res)=>{
   const scheduledAt=String(req.body?.scheduledAt||"");
   const caption=String(job.platformCopy?.facebookCaption||"").trim();
   if(!caption)return res.status(409).json({error:"Approved Facebook caption उपलब्ध नहीं है।"});
+  const activePageId=process.env.META_PAGE_ID||"683867671769154";
   job.metaPublishing=job.metaPublishing||{};
-  job.metaPublishing.facebook={status:"Submitting",scheduledAt,startedAt:new Date().toISOString(),pageId:"683867671769154"};
+  job.metaPublishing.facebook={status:"Submitting",scheduledAt,startedAt:new Date().toISOString(),pageId:activePageId};
   job.updatedAt=new Date().toISOString();writeJobs(jobs);
   try{
     const result=await metaOrganic.publishFacebookVideo({videoUrl:job.bufferVideoUrl,caption,title:job.scriptData?.title||job.topic,scheduledAt,jobId:job.id});
@@ -171,7 +172,7 @@ app.post("/api/jobs/:id/meta/facebook/schedule",async(req,res)=>{
     job.updatedAt=new Date().toISOString();writeJobs(jobs);
     return res.json({ok:true,publishing:job.metaPublishing.facebook,job});
   }catch(error){
-    job.metaPublishing.facebook={status:"NeedsVerification",scheduledAt,attemptedAt:job.metaPublishing.facebook.startedAt,error:error.message||"Meta publishing result is unknown.",pageId:"683867671769154"};
+    job.metaPublishing.facebook={status:"NeedsVerification",scheduledAt,attemptedAt:job.metaPublishing.facebook.startedAt,error:error.message||"Meta publishing result is unknown.",pageId:activePageId};
     job.updatedAt=new Date().toISOString();writeJobs(jobs);
     return res.status(error.status||502).json({error:error.message||"Facebook scheduling failed; verify Meta Business Suite before retrying.",publishing:job.metaPublishing.facebook});
   }
@@ -180,7 +181,7 @@ app.post("/api/jobs/:id/meta/facebook/schedule",async(req,res)=>{
 app.post("/api/jobs/:id/meta/instagram/schedule",(req,res)=>{
   const {jobs,job}=findJob(req.params.id);
   if(!job)return res.status(404).json({error:"Video brief not found."});
-  if(!["approved","exported"].includes(job.status))return res.status(409).json({error:"पहले final video और captions approve करें।"});
+  if(!["approved","exported","partially_published","published"].includes(job.status))return res.status(409).json({error:"पहले final video और captions approve करें।"});
   if(!job.renderedVideoFile||!job.bufferVideoUrl)return res.status(409).json({error:"Final rendered video का public hosted URL उपलब्ध नहीं है। पहले video upload करें।"});
   const caption=String(job.platformCopy?.instagramCaption||"").trim();
   if(!caption)return res.status(409).json({error:"Approved Instagram caption उपलब्ध नहीं है।"});
@@ -192,17 +193,65 @@ app.post("/api/jobs/:id/meta/instagram/schedule",(req,res)=>{
     return res.status(result.alreadyExists?200:201).json({ok:true,alreadyQueued:result.alreadyExists,queueItem:result.item,job});
   }catch(error){return res.status(error.status||400).json({error:error.message||"Instagram schedule save नहीं हो पाया।"});}
 });
+
+app.post("/api/jobs/:id/youtube/schedule", async (req,res)=>{
+  const {jobs,job}=findJob(req.params.id);
+  if(!job)return res.status(404).json({error:"Video brief not found."});
+  if(!youtubeAnalytics.status().publishingReady){
+    return res.status(403).json({error:"YouTube Upload अनुमति अभी नहीं मिली है। Analytics & Meta Ads tab में YouTube को दोबारा Connect करें।"});
+  }
+  if(!["approved","exported","partially_published","published"].includes(job.status))return res.status(409).json({error:"पहले final video और captions approve करें।"});
+  if(!job.renderedVideoFile)return res.status(409).json({error:"पहले video render करें।"});
+  const current=job.youtubePublishing;
+  if(["Scheduled","Published"].includes(current?.status)){
+    return res.json({ok:true,alreadyScheduled:true,publishing:current,job});
+  }
+  const requestedAt=String(req.body?.scheduledAt||"").trim();
+  let publishAt;
+  if(requestedAt){
+    const parsed=Date.parse(requestedAt);
+    if(!Number.isFinite(parsed)||parsed<Date.now()+60*1000){
+      return res.status(400).json({error:"YouTube publish time भविष्य का सही समय होना चाहिए।"});
+    }
+    publishAt=new Date(parsed).toISOString();
+  }else{
+    const istToday=new Date(Date.now()+330*60000).toISOString().slice(0,10);
+    let nextDay=new Date(istToday+"T04:30:00.000Z");
+    if(nextDay.getTime()<=Date.now()+15*60*1000)nextDay=new Date(nextDay.getTime()+86400000);
+    publishAt=nextDay.toISOString();
+  }
+  const filePath=path.join(OUTPUT_DIR,path.basename(job.renderedVideoFile));
+  if(!fs.existsSync(filePath))return res.status(404).json({error:"Rendered video file disk पर नहीं मिली।"});
+  const title=String(job.platformCopy?.youtubeTitle||job.topic||"Antardrishti Video").slice(0,100);
+  const description=String(job.platformCopy?.youtubeDescription||job.platformCopy?.instagramCaption||"").slice(0,5000);
+  const tags=String(job.platformCopy?.youtubeTags||"").split(",").map(x=>x.trim()).filter(Boolean);
+  job.youtubePublishing={status:"Uploading",publishAt,startedAt:new Date().toISOString()};
+  job.updatedAt=new Date().toISOString();writeJobs(jobs);
+  try{
+    const upload=await youtubeAnalytics.uploadAndSchedule({filePath,title,description,tags,publishAt});
+    job.youtubePublishing={status:"Scheduled",videoId:upload.videoId,publishAt:upload.publishAt,url:upload.url,scheduledAt:new Date().toISOString()};
+    const fbPub=job.metaPublishing?.facebook?.status==="Published";
+    const igPub=job.metaPublishing?.instagram?.status==="Published";
+    if(job.status!=="published")job.status=(fbPub&&igPub)?"published":"partially_published";
+    job.updatedAt=new Date().toISOString();writeJobs(jobs);
+    return res.json({ok:true,publishing:job.youtubePublishing,job});
+  }catch(error){
+    job.youtubePublishing={status:"Failed",publishAt,error:error.message||"YouTube upload failed",failedAt:new Date().toISOString()};
+    job.updatedAt=new Date().toISOString();writeJobs(jobs);
+    return res.status(error.status||502).json({error:error.message||"YouTube scheduling पूरी नहीं हो सकी।",publishing:job.youtubePublishing});
+  }
+});
 app.get("/api/meta/instagram/queue",(_req,res)=>res.json({items:instagramPublishingQueue.list()}));
 
 app.get("/api/meta-organic/status",(_req,res)=>res.json(metaOrganic.status()));
 app.get("/api/meta-organic/connect",(_req,res)=>{
   try { const a=metaOrganic.authorizationUrl(); setOAuthCookie(res,"meta_organic_oauth_state",a.state); return res.redirect(302,a.url); }
-  catch(e){ return res.status(e.status||500).send(e.message||"Meta OAuth start failed."); }
+  catch(e){ return res.redirect("/?tab=analytics&meta_error="+encodeURIComponent(e.message||"Meta OAuth start failed.")); }
 });
 app.get("/api/meta-organic/callback",async(req,res)=>{
   const cookies=readOAuthCookies(req); setOAuthCookie(res,"meta_organic_oauth_state","",0);
-  try { await metaOrganic.complete({code:req.query.code,state:req.query.state,expectedState:cookies.meta_organic_oauth_state,error:req.query.error,errorDescription:req.query.error_description}); return res.redirect("/analytics.html?meta=connected"); }
-  catch(e){ console.error("[meta-organic-oauth] "+(e.message||"failed")); return res.redirect("/analytics.html?meta_error="+encodeURIComponent(e.message||"Meta connection failed.")); }
+  try { await metaOrganic.complete({code:req.query.code,state:req.query.state,expectedState:cookies.meta_organic_oauth_state,error:req.query.error,errorDescription:req.query.error_description}); return res.redirect("/?tab=analytics&meta=connected"); }
+  catch(e){ console.error("[meta-organic-oauth] "+(e.message||"failed")); return res.redirect("/?tab=analytics&meta_error="+encodeURIComponent(e.message||"Meta connection failed.")); }
 });
 app.post("/api/meta-organic/disconnect",(_req,res)=>res.json(metaOrganic.disconnect()));
 
@@ -218,7 +267,7 @@ app.get("/api/meta/connect", (_req, res) => {
       "; HttpOnly; SameSite=Lax; Path=/api/meta/callback; Max-Age=600" + secure);
     return res.redirect(302, authorization.url);
   } catch (error) {
-    return res.status(error.status || 500).send(error.message || "Meta OAuth start failed.");
+    return res.redirect("/?tab=ads&error=" + encodeURIComponent(error.message || "Meta OAuth start failed."));
   }
 });
 
@@ -237,10 +286,10 @@ app.get("/api/meta/callback", async (req, res) => {
       error: req.query.error,
       errorDescription: req.query.error_description
     });
-    return res.redirect("/meta-ads.html?connected=1");
+    return res.redirect("/?tab=ads&connected=1");
   } catch (error) {
     console.error("[meta-oauth] " + (error.message || "Authorization failed"));
-    return res.redirect("/meta-ads.html?error=" + encodeURIComponent(error.message || "Meta connection failed."));
+    return res.redirect("/?tab=ads&error=" + encodeURIComponent(error.message || "Meta connection failed."));
   }
 });
 
@@ -756,7 +805,13 @@ app.get("/api/health", (_req, res) => {
     imageDailyLimit: CLOUDFLARE_IMAGE_DAILY_LIMIT,
     imageUsageToday,
     imageImagesRemaining: Math.max(0, CLOUDFLARE_IMAGE_DAILY_LIMIT - imageUsageToday),
-    imageLimitType: "Studio safety cap; Cloudflare Neurons quota is separate"
+    imageLimitType: "Studio safety cap; Cloudflare Neurons quota is separate",
+    mediaHosting: {
+      provider: "Cloudinary",
+      configured: Boolean(CLOUDINARY_CLOUD_NAME && CLOUDINARY_UPLOAD_PRESET),
+      cloudName: CLOUDINARY_CLOUD_NAME,
+      uploadPreset: CLOUDINARY_UPLOAD_PRESET
+    }
   });
 });
 
@@ -1508,7 +1563,7 @@ app.post("/api/jobs/:id/buffer/queue", async (req, res) => {
 app.post("/api/jobs/:id/buffer/media", (req, res) => {
   const { jobs, job } = findJob(req.params.id);
   if (!job) return res.status(404).json({ error: "Video brief not found." });
-  if (!["approved", "exported"].includes(job.status)) {
+  if (!["approved", "exported", "partially_published", "published"].includes(job.status)) {
     return res.status(409).json({ error: "पहले final video review करके job को Approved करें।" });
   }
   try {
@@ -2099,10 +2154,11 @@ app.post("/api/reel-performance/sync", async (req, res) => {
   try {
     const targets = platform === "all" ? ["youtube","instagram","facebook"] : [platform];
     const previous = readPerformanceEntries(PERFORMANCE_FILE);
+    const force = req.body?.force === true;
     const results = [];
     for (const target of targets) {
       const knownEntries = previous.filter(item => String(item.platform || "").toLowerCase() === target);
-      const result = target === "youtube" ? await youtubeAnalytics.sync(knownEntries) : await metaOrganic.sync(target, knownEntries);
+      const result = target === "youtube" ? await youtubeAnalytics.sync(knownEntries) : await metaOrganic.sync(target, knownEntries, { force });
       results.push(result);
     }
     const incoming = results.flatMap(x => x.entries || []);
@@ -2117,15 +2173,23 @@ app.post("/api/reel-performance/sync", async (req, res) => {
     meta.sources = {...(meta.sources||{})};
     for (const target of targets) meta.sources[target] = target === "youtube" ? "youtube-analytics" : "meta-graph";
     fs.writeFileSync(PERFORMANCE_META_FILE,JSON.stringify(meta,null,2),"utf8");
-    return res.json({entries:saved,summary:buildBufferPerformanceSummary(saved),syncedAt:stamp,platformSync:meta.platformSync,source:"direct-platform-apis",platform,results:results.map(x=>({platform:x.platform,count:x.entries?.length||0,source:x.source,pagesChecked:x.pagesChecked||[],pagesAvailable:x.pagesAvailable||[],activePageIds:x.activePageIds||[],activePageLookup:x.activePageLookup||[]})),retainedPreviousSnapshot:!incoming.length});
+    return res.json({entries:saved,summary:buildBufferPerformanceSummary(saved),syncedAt:stamp,platformSync:meta.platformSync,source:"direct-platform-apis",platform,cached:results.every(x=>Boolean(x.cached)),rateLimited:results.some(x=>Boolean(x.rateLimited)),retryAfterAt:results.map(x=>x.retryAfterAt).filter(Boolean)[0]||null,results:results.map(x=>({platform:x.platform,count:x.entries?.length||0,source:x.source,cached:Boolean(x.cached),rateLimited:Boolean(x.rateLimited),retryAfterAt:x.retryAfterAt||null,pagesChecked:x.pagesChecked||[],pagesAvailable:x.pagesAvailable||[],activePageIds:x.activePageIds||[],activePageLookup:x.activePageLookup||[]})),retainedPreviousSnapshot:!incoming.length});
   } catch(error) {
     console.error("[reel-performance-sync] "+(error.message||"Unknown error"));
     return res.status(error.status||502).json({error:error.message||"Direct platform analytics sync नहीं हो पाया। Saved data सुरक्षित है।"});
   }
 });
 
-app.get("/api/publishing/status", async (_req,res)=>{
-  try{
+const PUBLISHING_STATUS_CACHE_TTL_MS = 15 * 60 * 1000;
+let publishingStatusCache = { at: 0, payload: null };
+let publishingStatusInFlight = null;
+
+app.get("/api/publishing/status", async (req,res)=>{
+  const force = String(req.query?.force || "") === "1" || String(req.query?.force || "").toLowerCase() === "true";
+  if (!force && publishingStatusCache.payload && Date.now() - publishingStatusCache.at < PUBLISHING_STATUS_CACHE_TTL_MS) {
+    return res.json({ ...publishingStatusCache.payload, cached: true });
+  }
+  const runRefresh = async () => {
     const jobs=readJobs();
     const normalize=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
     const compact=value=>normalize(value).replace(/\s+/g," ");
@@ -2164,13 +2228,27 @@ app.get("/api/publishing/status", async (_req,res)=>{
     let youtubeVideos=[],youtubeLookupError=null;
     try{youtubeVideos=await youtubeAnalytics.listChannelVideos()}catch(error){youtubeLookupError=String(error.message||"YouTube status unavailable").slice(0,220)}
     const platformPosts={facebook:[],instagram:[]},platformErrors={};
+    const platformCached={};
+    let rateLimited=false,retryAfterAt=null;
     for(const platform of ["facebook","instagram"]){
       try{
-        const sync=await metaOrganic.sync(platform,[]);
+        const sync=await metaOrganic.sync(platform,[],{skipInsights:true,force});
         platformPosts[platform]=sync.entries||[];
-      }catch(error){platformErrors[platform]=String(error.message||"Platform lookup failed").slice(0,220)}
+        platformCached[platform]=Boolean(sync.cached);
+        if(sync.rateLimited){rateLimited=true;retryAfterAt=retryAfterAt||sync.retryAfterAt||null;}
+      }catch(error){
+        platformErrors[platform]=String(error.message||"Platform lookup failed").slice(0,220);
+        if(error?.rateLimited||error?.status===429){rateLimited=true;retryAfterAt=retryAfterAt||error.retryAfterAt||null;}
+      }
     }
     const queueItems=instagramPublishingQueue.list();
+    const exclusiveTitleOwners=new Map();
+    for(const candidate of jobs){
+      const t=normalize(candidate.platformCopy?.youtubeTitle||candidate.topic);
+      if(!t)continue;
+      const ms=(youtubeVideos||[]).filter(v=>normalize(v.title)===t);
+      if(ms.length===1)exclusiveTitleOwners.set(String(ms[0].id),candidate.id);
+    }
     let changed=false;
     const items=[];
     for(const job of jobs){
@@ -2179,16 +2257,34 @@ app.get("/api/publishing/status", async (_req,res)=>{
       const titleMatches=(youtubeVideos||[]).filter(video=>youtubeTitle&&normalize(video.title)===youtubeTitle);
       const savedIdOwners=jobs.filter(candidate=>String(candidate.youtubePublishing?.videoId||"")===String(saved.videoId||""));
       const savedIdIsUnique=Boolean(saved.videoId)&&savedIdOwners.length===1;
+      const claimedElsewhere=saved.videoId&&exclusiveTitleOwners.has(String(saved.videoId))&&exclusiveTitleOwners.get(String(saved.videoId))!==job.id;
       const youtubeMatch=titleMatches.length===1
         ? titleMatches[0]
-        : (!titleMatches.length&&savedIdIsUnique
-          ? (youtubeVideos||[]).find(video=>String(video.id)===String(saved.videoId))
-          : null);
+        : titleMatches.length>1
+          ? (titleMatches.find(v=>["public","unlisted"].includes(String(v.privacyStatus||"").toLowerCase()))||titleMatches.find(v=>v.publishAt&&Date.parse(v.publishAt)>Date.now())||titleMatches[0])
+          : (!titleMatches.length&&savedIdIsUnique&&!claimedElsewhere
+            ? (youtubeVideos||[]).find(video=>String(video.id)===String(saved.videoId))
+            : null);
+      if(!youtubeMatch&&claimedElsewhere&&job.youtubePublishing){
+        delete job.youtubePublishing;
+        changed=true;
+      }
       const yt=youtubeLookupError
         ? (saved.status?{status:saved.status,videoId:saved.videoId||null,publishAt:saved.publishAt||null,error:youtubeLookupError}:{status:"NeedsVerification",videoId:null,publishAt:null,error:youtubeLookupError})
         : resolveYouTubePublishingStatus(job,youtubeMatch);
       if(youtubeMatch){
-        job.youtubePublishing={...saved,status:yt.status,videoId:yt.videoId,publishAt:yt.publishAt,url:"https://www.youtube.com/watch?v="+yt.videoId,checkedAt:new Date().toISOString()};
+        const isPub=yt.status==="Published";
+        const resolvedPublishAt=isPub?null:(youtubeMatch.publishAt||yt.publishAt||null);
+        const resolvedPublishedAt=isPub?(youtubeMatch.publishedAt||saved.publishedAt||null):null;
+        const pastDue=!isPub&&resolvedPublishAt&&Date.parse(resolvedPublishAt)<Date.now()-600000;
+        const nextYt={...saved,status:pastDue?"NeedsVerification":yt.status,videoId:yt.videoId,publishAt:resolvedPublishAt,publishedAt:resolvedPublishedAt,scheduledAt:isPub?null:(saved.scheduledAt||null),...(pastDue?{error:"Scheduled time passed ("+resolvedPublishAt+"); check YouTube Studio"}:{}),url:"https://www.youtube.com/watch?v="+yt.videoId,checkedAt:new Date().toISOString()};
+        if(!pastDue&&nextYt.error)delete nextYt.error;
+        if(JSON.stringify(saved)!==JSON.stringify(nextYt)){job.youtubePublishing=nextYt;changed=true}
+      }else if(job.youtubePublishing?.status==="Published"&&job.youtubePublishing.publishAt&&Date.parse(job.youtubePublishing.publishAt)>Date.now()){
+        job.youtubePublishing={...job.youtubePublishing,publishAt:null,scheduledAt:null};
+        changed=true;
+      }else if(job.youtubePublishing?.status==="Scheduled"&&job.youtubePublishing.publishAt&&Date.parse(job.youtubePublishing.publishAt)<Date.now()-600000){
+        job.youtubePublishing={...job.youtubePublishing,status:"NeedsVerification",error:"Scheduled time passed; check YouTube Studio"};
         changed=true;
       }
       job.metaPublishing=job.metaPublishing||{};
@@ -2198,10 +2294,13 @@ app.get("/api/publishing/status", async (_req,res)=>{
         const matched=matchPost(job,platformPosts[platform],platform);
         if(matched){
           const publishedAt=matched.postedAt||matched.createdAt||null;
-          const record={...existing,status:"Published",publishedAt,scheduledAt:null,postId:matched.id||existing.postId||null,videoId:platform==="facebook"?(matched.id||existing.videoId||null):existing.videoId||null,mediaId:platform==="instagram"?(matched.id||existing.mediaId||null):existing.mediaId||null,permalink:matched.externalLink||existing.permalink||null,source:"direct-platform-title-match",matchedTitle:matched.title||null,checkedAt:new Date().toISOString()};
+          const record={...existing,status:"Published",publishedAt,scheduledAt:null,error:null,postId:matched.id||existing.postId||null,videoId:platform==="facebook"?(matched.id||existing.videoId||null):existing.videoId||null,mediaId:platform==="instagram"?(matched.id||existing.mediaId||null):existing.mediaId||null,permalink:matched.externalLink||existing.permalink||null,source:"direct-platform-title-match",matchedTitle:matched.title||null,checkedAt:new Date().toISOString()};
           if(JSON.stringify(existing)!==JSON.stringify(record)){meta[platform]=record;changed=true}
         }else if(platformErrors[platform]&&!existing.status){
           meta[platform]={...existing,status:"NeedsVerification",error:platformErrors[platform],source:"direct-platform-api"};
+          changed=true;
+        }else if(!platformErrors[platform]&&existing.status==="NeedsVerification"&&existing.source==="direct-platform-api"){
+          delete meta[platform];
           changed=true;
         }
       }
@@ -2212,16 +2311,37 @@ app.get("/api/publishing/status", async (_req,res)=>{
       }
       const facebookId=meta.facebook?.videoId;
       const instagramId=meta.instagram?.mediaId;
-      if((facebookId||instagramId)&&!meta.facebook?.permalink&&!meta.instagram?.permalink){
-        const lookup=await metaOrganic.lookupPublishingStatus({facebookVideoId:facebookId,instagramMediaId:instagramId});
+      const needFbLookup=Boolean(facebookId)&&!(meta.facebook?.status==="Published"&&meta.facebook?.permalink);
+      const needIgLookup=Boolean(instagramId)&&!(meta.instagram?.status==="Published"&&meta.instagram?.permalink);
+      if(!rateLimited&&(needFbLookup||needIgLookup)){
+        const lookup=await metaOrganic.lookupPublishingStatus({facebookVideoId:needFbLookup?facebookId:null,instagramMediaId:needIgLookup?instagramId:null});
         if(lookup.facebook)meta.facebook={...meta.facebook,...lookup.facebook};
         if(lookup.instagram)meta.instagram={...meta.instagram,...lookup.instagram};
         changed=true;
       }
-      items.push({jobId:job.id,topic:job.topic,facebook:meta.facebook||{status:"Not verified",error:platformErrors.facebook||"No title match found"},instagram:meta.instagram||{status:"Not verified",error:platformErrors.instagram||"No title match found"},youtube:job.youtubePublishing||{status:yt.status},checkedAt:new Date().toISOString()});
+      const fbPub=meta.facebook?.status==="Published";
+      const igPub=meta.instagram?.status==="Published";
+      const ytPub=job.youtubePublishing?.status==="Published";
+      const anyActive=fbPub||igPub||ytPub||meta.facebook?.status==="Scheduled"||["Scheduled","Queued"].includes(meta.instagram?.status)||job.youtubePublishing?.status==="Scheduled";
+      const derivedStatus=fbPub&&igPub&&ytPub?"published":anyActive?"partially_published":job.status;
+      if(derivedStatus!==job.status&&["approved","exported","partially_published","published"].includes(job.status)){
+        job.status=derivedStatus;
+        job.updatedAt=new Date().toISOString();
+        changed=true;
+      }
+      items.push({jobId:job.id,status:job.status,topic:job.topic,facebook:meta.facebook||{status:"Not verified",error:platformErrors.facebook||"No title match found"},instagram:meta.instagram||{status:"Not verified",error:platformErrors.instagram||"No title match found"},youtube:job.youtubePublishing||{status:yt.status},checkedAt:new Date().toISOString()});
     }
     if(changed)writeJobs(jobs);
-    res.json({ok:true,source:"direct-platform-apis",platformErrors,youtubeLookupError,matchedCounts:{facebook:items.filter(x=>x.facebook?.status==="Published").length,instagram:items.filter(x=>x.instagram?.status==="Published").length,youtube:items.filter(x=>x.youtube?.status==="Published").length},checkedAt:new Date().toISOString(),items});
+    const payload={ok:true,source:"direct-platform-apis",cached:Boolean(platformCached.facebook&&platformCached.instagram),platformCached,rateLimited,retryAfterAt,platformErrors,youtubeLookupError,matchedCounts:{facebook:items.filter(x=>x.facebook?.status==="Published").length,instagram:items.filter(x=>x.instagram?.status==="Published").length,youtube:items.filter(x=>x.youtube?.status==="Published").length},checkedAt:new Date().toISOString(),items};
+    publishingStatusCache={at:Date.now(),payload};
+    return payload;
+  };
+  try{
+    if(!publishingStatusInFlight){
+      publishingStatusInFlight=runRefresh().finally(()=>{publishingStatusInFlight=null});
+    }
+    const result=await publishingStatusInFlight;
+    res.json(result);
   }catch(error){res.status(error.status||502).json({error:error.message||"Direct publishing status refresh failed."})}
 });
 
@@ -2233,10 +2353,12 @@ app.get("/api/youtube/publishing/status", async (_req,res)=>{
     let changed=false;
     const matched=jobs.map(job=>{
       const title=job.platformCopy?.youtubeTitle||job.topic;
-      const match=videos.find(video=>normalized(video.title)===normalized(title));
+      const matches=videos.filter(video=>normalized(video.title)===normalized(title));
+      const match=matches.find(v=>["public","unlisted"].includes(String(v.privacyStatus||"").toLowerCase()))||matches[0]||null;
       const resolved=resolveYouTubePublishingStatus(job,match);
       if(match){
-        job.youtubePublishing={...(job.youtubePublishing||{}),status:resolved.status,videoId:resolved.videoId,publishAt:resolved.publishAt,url:"https://www.youtube.com/watch?v="+resolved.videoId,checkedAt:new Date().toISOString()};
+        const isPub=resolved.status==="Published";
+        job.youtubePublishing={...(job.youtubePublishing||{}),status:resolved.status,videoId:resolved.videoId,publishAt:isPub?null:resolved.publishAt,publishedAt:isPub?(match.publishedAt||job.youtubePublishing?.publishedAt||null):null,scheduledAt:isPub?null:(job.youtubePublishing?.scheduledAt||null),url:"https://www.youtube.com/watch?v="+resolved.videoId,checkedAt:new Date().toISOString()};
         changed=true;
       }
       return {jobId:job.id,title,status:resolved.status,videoId:resolved.videoId,publishAt:resolved.publishAt};
@@ -2255,7 +2377,9 @@ app.post("/api/youtube/publishing/schedule", async (_req,res)=>{
     const existing=await youtubeAnalytics.listChannelVideos();
     const norm=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
     const occupied=new Set(existing.filter(v=>v.publishAt).map(v=>new Date(new Date(v.publishAt).getTime()+330*60000).toISOString().slice(0,10)));
-    let nextDay=new Date("2026-12-22T04:30:00.000Z");
+    const istToday=new Date(Date.now()+330*60000).toISOString().slice(0,10);
+    let nextDay=new Date(istToday+"T04:30:00.000Z");
+    if(nextDay.getTime()<=Date.now()+15*60*1000)nextDay=new Date(nextDay.getTime()+86400000);
     const results=[];
     const candidates=jobs.filter(job=>job.renderedVideoFile&&["approved","exported","partially_published","published"].includes(job.status)).sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||"")));
     for(const job of candidates){

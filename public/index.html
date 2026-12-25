@@ -207,12 +207,6 @@
     @media (max-width: 700px) { .scene-image-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     .video-result a { display:block; text-align:center; color:#e6c78e; font-size:12px; text-decoration:underline; }
     .buffer-publish-panel { display:block; }
-    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] .buffer-channel-selector,
-    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferAiDisclosure,
-    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferAiDisclosure + span,
-    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferSetupNote,
-    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferHostingNote,
-    .buffer-publish-panel[aria-labelledby="bufferPublishTitle"] #bufferApprovalNote { display:none !important; }
     .studio-step-nav { display:flex; gap:8px; margin:0 0 16px; padding:5px; border:1px solid var(--line); border-radius:10px; background:#0f1928; }
     .studio-step-tab { flex:1; padding:11px 12px; border:1px solid transparent; border-radius:7px; background:transparent; color:#9eafc4; font-size:12px; font-weight:650; cursor:pointer; }
     .studio-step-tab.active { color:#1b2432; background:var(--gold); }
@@ -349,7 +343,36 @@
     .status-needs-verification { color:#ffb0a1; background:#492a22; border-color:#9a5841; }
     .mini-status { margin:3px 5px 2px 0; padding:3px 7px; font-size:9px; }
     .platform-statuses { display:flex; flex-wrap:wrap; gap:3px; margin-top:5px; }
-    @media (max-width:760px) { .monthly-plan-heading { align-items:flex-start; flex-direction:column; } .month-controls { justify-content:flex-start; } }
+    .workspace-view[hidden] { display:none !important; }
+    .subtab-bar { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 18px; }
+    .subtab-btn { border:1px solid var(--line); border-radius:9px; padding:9px 14px; background:var(--panel); color:var(--muted); font-size:12px; font-weight:650; cursor:pointer; }
+    .subtab-btn.active { background:var(--gold); color:#172033; border-color:var(--gold); }
+    .pub-summary-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; margin-bottom:16px; }
+    .pub-toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+    .pub-filters { display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px; margin-bottom:14px; }
+    .pub-cal { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; margin-top:12px; }
+    .pub-day { min-height:86px; border:1px solid var(--line); border-radius:9px; padding:8px; background:#0f1628; }
+    .pub-day.out { opacity:.35; }
+    .pub-day b { font-size:12px; }
+    .pub-chip { display:block; font-size:9px; border-radius:4px; padding:2px 5px; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:#183851; color:#cfe7ff; }
+    .pub-chip.scheduled { background:#173d34; color:#90e6c4; }
+    .pub-chip.pending { background:#4a3922; color:#f2d28c; }
+    .pub-date { display:block; color:var(--muted); font-size:10px; margin-top:4px; }
+    .ads-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-top:14px; }
+    .ads-toolbar { display:flex; align-items:end; gap:12px; flex-wrap:wrap; margin-top:14px; }
+    .ads-toolbar > div { min-width:170px; }
+    .notice-banner { margin:0 0 14px; padding:11px 14px; border-radius:9px; border:1px solid var(--line); background:#182438; color:#d7e1ef; font-size:12px; }
+    .notice-banner.error { border-color:#8d3d50; background:#3b1d26; color:#ffb8c2; }
+    .notice-banner.ok { border-color:#28765d; background:#123c32; color:#8ef0c7; }
+    @media (max-width:760px) {
+      .monthly-plan-heading { align-items:flex-start; flex-direction:column; }
+      .month-controls { justify-content:flex-start; }
+      .pub-summary-cards { grid-template-columns:1fr; }
+      .pub-filters { grid-template-columns:1fr; }
+      .ads-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .pub-day { min-height:66px; padding:5px; }
+      .pub-chip { font-size:8px; }
+    }
   </style>
 </head>
 <body>
@@ -366,41 +389,38 @@
     <div>
       <div class="nav-label">Workspace</div>
       <nav class="nav" aria-label="Main navigation">
-        <a class="active" href="#overview"><span class="nav-icon">◫</span>Overview</a>
-        <a href="#queue"><span class="nav-icon">▤</span>Production Queue</a>
-        <a href="#create"><span class="nav-icon">＋</span>Create Video Brief</a>
-        <a href="/analytics.html"><span class="nav-icon">▥</span>Analytics</a>
-        <a href="/meta-ads.html"><span class="nav-icon">◎</span>Meta Ads</a>
-        <a href="/publishing.html"><span class="nav-icon">▣</span>Publishing Centre</a>
-        <a href="/analytics.html"><span class="nav-icon">◷</span>YouTube Analytics</a>
+        <a class="active" href="#overview" data-workspace-link="overview"><span class="nav-icon">◫</span>Overview</a>
+        <a href="#studio" data-workspace-link="studio"><span class="nav-icon">▤</span>Create &amp; Queue</a>
+        <a href="#publishing" data-workspace-link="publishing"><span class="nav-icon">▣</span>Publishing Calendar</a>
+        <a href="#analytics" data-workspace-link="analytics"><span class="nav-icon">▥</span>Analytics &amp; Meta Ads</a>
       </nav>
     </div>
 
     <div class="side-note">
       <strong>Production goal</strong>
-      <p>30 Reels per month<br>Hindi-first · 9:16 vertical<br>Manual approval before publishing</p>
+      <p>Monthly target: 30 Reels<br>Hindi-first · 9:16 vertical<br>Direct YouTube · Facebook · Instagram</p>
     </div>
-    <div class="side-version">ANTARDRISHTI STUDIO · VERSION 0.2</div>
+    <div class="side-version">ANTARDRISHTI STUDIO · UNIFIED</div>
   </aside>
 
   <main class="main">
     <header class="topbar">
-      <div class="crumb">Workspace&nbsp; / &nbsp;Dashboard</div>
+      <div class="crumb" id="workspaceCrumb">Workspace&nbsp; / &nbsp;Overview</div>
       <div class="top-actions">
-        
         <button class="secondary-btn" id="testEmailBtn" type="button">Test email</button>
         <span class="connection"><span class="dot"></span>Local workspace</span>
-        <a class="secondary-btn" href="/publishing.html">Publishing Centre</a>
-        <a class="primary-btn" href="#create">＋ New video brief</a>
+        <button class="primary-btn" id="quickNewBriefBtn" type="button">＋ New video brief</button>
       </div>
     </header>
+    <div id="globalNoticeBanner" class="notice-banner" hidden></div>
 
+    <div class="workspace-view" data-workspace="overview">
     <section id="overview">
       <div class="page-heading">
         <div>
           <div class="eyebrow">Your content workspace</div>
-          <h1>Video Production Dashboard</h1>
-          <p class="subtitle">नमस्ते! यहाँ से अपने Hypnotherapy और PLR videos की planning और progress track करें।</p>
+          <h1>Antardrishti Video Studio</h1>
+          <p class="subtitle">नमस्ते! वीडियो बनाने से लेकर सीधे YouTube, Facebook, Instagram पर डालने और Analytics देखने तक — सब कुछ एक ही स्क्रीन पर।</p>
         </div>
         <div class="date-chip" id="todayDate">Today</div>
       </div>
@@ -414,17 +434,17 @@
         <article class="stat-card">
           <div class="stat-top"><span>In production</span><span class="stat-symbol">◷</span></div>
           <div class="stat-value" id="productionCount">0</div>
-          <div class="stat-foot">Currently being prepared</div>
+          <div class="stat-foot">Brief, script or rendering</div>
         </article>
         <article class="stat-card">
-          <div class="stat-top"><span>Needs review</span><span class="stat-symbol">◎</span></div>
+          <div class="stat-top"><span>Ready / Partial</span><span class="stat-symbol">◎</span></div>
           <div class="stat-value" id="reviewCount">0</div>
-          <div class="stat-foot">Waiting for your check</div>
+          <div class="stat-foot">Needs review or remaining channels</div>
         </article>
         <article class="stat-card">
-          <div class="stat-top"><span>Approved</span><span class="stat-symbol">✓</span></div>
+          <div class="stat-top"><span>Published (All 3)</span><span class="stat-symbol">✓</span></div>
           <div class="stat-value" id="approvedCount">0</div>
-          <div class="stat-foot">Approved for export</div>
+          <div class="stat-foot">Live on FB, IG &amp; YouTube</div>
         </article>
       </div>
 
@@ -456,17 +476,19 @@
             <span class="panel-kicker">BUILD STATUS</span>
           </div>
           <div class="pipeline">
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">✎</span>AI Hindi script generation</span><span class="state-pending">API key required</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">◉</span>AI presenter / avatar</span><span class="state-pending">Not connected</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▧</span>Cinematic AI video clips</span><span class="state-pending">Paid API later</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▣</span>AI image generation</span><span class="state-pending">Paid API later</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">♫</span>Hindi voice generation</span><span class="state-pending">API key required</span></div>
-            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▶</span>Animated slide video export</span><span class="state-pending">Local browser</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">✎</span>AI Hindi script &amp; voice</span><span class="state-pending" id="setupGeminiBadge">Checking…</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▣</span>AI image generation</span><span class="state-pending" id="setupImagesBadge">Checking…</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▶</span>Video hosting (Cloudinary)</span><span class="state-pending" id="setupCloudinaryBadge">Checking…</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">◷</span>YouTube Direct</span><span class="state-pending" id="setupYoutubeBadge">Checking…</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">◎</span>Facebook &amp; Instagram</span><span class="state-pending" id="setupMetaOrganicBadge">Checking…</span></div>
+            <div class="pipeline-item"><span class="pipeline-name"><span class="pipeline-icon">▥</span>Meta Ads</span><span class="state-pending" id="setupMetaAdsBadge">Checking…</span></div>
           </div>
         </section>
       </div>
     </section>
+    </div>
 
+    <div class="workspace-view" data-workspace="studio" hidden>
     <section class="panel create-panel" id="create">
       <div class="panel-heading">
         <h2>Create a new video brief</h2>
@@ -520,7 +542,6 @@
         </div>
         <div class="queue-tools">
           <button id="startQueuedProductionBtn" class="primary-btn" type="button" style="min-height:35px;padding:8px 11px">Start Production</button>
-          <button id="scheduleYoutubeBtn" class="secondary-btn" type="button" style="min-height:35px;padding:8px 11px">Schedule on YouTube</button>
           <input id="searchInput" type="search" aria-label="Search videos" placeholder="Search topics…">
           <select id="filterStatus" aria-label="Filter by status">
             <option value="all">All statuses</option>
@@ -545,6 +566,157 @@
         <div id="emptyState" class="empty">अभी queue खाली है। पहला video brief ऊपर से create करें।</div>
       </div>
     </section>
+    </div>
+
+    <div class="workspace-view" data-workspace="publishing" hidden>
+      <section id="publishing">
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">Direct platform operations</div>
+            <h1>Publishing Calendar</h1>
+            <p class="subtitle">Facebook · Instagram · YouTube — हर video की वास्तविक स्थिति और मासिक कैलेंडर।</p>
+            <p class="panel-kicker" id="pubSyncInfo" style="margin-top:6px">Saved डेटा दिखाया जा रहा है (0 API calls)। नया status देखने के लिए Refresh दबाएँ।</p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="primary-btn" id="pubRefreshBtn" type="button">↻ Refresh platform status</button>
+          </div>
+        </div>
+        <div id="pubNotice" class="notice-banner" hidden></div>
+        <div class="pub-summary-cards">
+          <article class="stat-card"><div class="stat-top"><span>Facebook Published</span><span class="stat-symbol">◎</span></div><div class="stat-value" id="pubFbCount">—</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Instagram Published</span><span class="stat-symbol">▣</span></div><div class="stat-value" id="pubIgCount">—</div></article>
+          <article class="stat-card"><div class="stat-top"><span>YouTube Published</span><span class="stat-symbol">◷</span></div><div class="stat-value" id="pubYtCount">—</div></article>
+        </div>
+        <section class="panel" style="margin-bottom:16px">
+          <div class="pub-toolbar">
+            <div><h2>Monthly Publishing Calendar</h2><div class="panel-kicker">तीनों platforms की scheduled और published activity (IST)</div></div>
+            <div class="month-controls">
+              <button class="month-nav-btn" id="pubCalPrev" type="button" aria-label="Previous calendar month">‹</button>
+              <strong id="pubCalMonth" style="min-width:130px;text-align:center;font-size:12px">—</strong>
+              <button class="month-nav-btn" id="pubCalNext" type="button" aria-label="Next calendar month">›</button>
+              <button class="month-today-btn" id="pubCalToday" type="button">Today</button>
+            </div>
+          </div>
+          <div class="pub-cal" id="pubCalendar"></div>
+        </section>
+        <section class="panel">
+          <div class="panel-heading"><h2>Video Publishing Status</h2><span class="panel-kicker">YouTube · Facebook · Instagram</span></div>
+          <div class="pub-filters">
+            <input id="pubSearch" type="search" placeholder="Video title खोजें…">
+            <select id="pubStatusFilter">
+              <option value="">All statuses</option>
+              <option value="Published">Published</option>
+              <option value="Scheduled">Scheduled</option>
+              <option value="Pending">Pending</option>
+              <option value="Needs verification">Needs verification</option>
+              <option value="Failed">Failed</option>
+            </select>
+            <select id="pubPlatformFilter">
+              <option value="">All platforms</option>
+              <option value="facebook">Facebook</option>
+              <option value="instagram">Instagram</option>
+              <option value="youtube">YouTube</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Video title</th><th>YouTube</th><th>Facebook</th><th>Instagram</th></tr></thead>
+              <tbody id="pubRows"><tr><td colspan="4">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </div>
+
+    <div class="workspace-view" data-workspace="analytics" hidden>
+      <section id="analytics">
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">Performance &amp; Paid campaigns</div>
+            <h1>Analytics &amp; Meta Ads</h1>
+            <p class="subtitle">YouTube Shorts, Instagram Reels, Facebook Page और Meta Ads के वास्तविक आँकड़े एक जगह।</p>
+          </div>
+        </div>
+        <div class="subtab-bar" role="tablist" aria-label="Analytics sections">
+          <button class="subtab-btn active" id="subtabOrganicBtn" data-analytics-tab="organic" type="button">Organic Analytics (YT · IG · FB)</button>
+          <button class="subtab-btn" id="subtabAdsBtn" data-analytics-tab="ads" type="button">Meta Ads Campaigns</button>
+        </div>
+
+        <div id="analyticsOrganicPane">
+          <section class="panel" style="margin-bottom:16px">
+            <div class="panel-heading"><h2>Account Connections</h2><span class="panel-kicker">Direct OAuth</span></div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+              <button class="primary-btn" id="orgConnectYoutubeBtn" type="button">Connect YouTube</button>
+              <span class="panel-kicker" id="orgYoutubeStatus">Checking…</span>
+              <button class="primary-btn" id="orgConnectMetaBtn" type="button">Connect Instagram / Facebook</button>
+              <span class="panel-kicker" id="orgMetaStatus">Checking…</span>
+            </div>
+          </section>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+            <button class="subtab-btn active" data-org-filter="all" type="button">All Platforms</button>
+            <button class="subtab-btn" data-org-filter="youtube" type="button">YouTube</button>
+            <button class="subtab-btn" data-org-filter="instagram" type="button">Instagram</button>
+            <button class="subtab-btn" data-org-filter="facebook" type="button">Facebook</button>
+            <span style="flex:1"></span>
+            <button class="secondary-btn" data-org-sync="youtube" type="button">Sync YouTube</button>
+            <button class="secondary-btn" data-org-sync="instagram" type="button">Sync Instagram</button>
+            <button class="secondary-btn" data-org-sync="facebook" type="button">Sync Facebook</button>
+            <button class="primary-btn" data-org-sync="all" type="button">Sync All</button>
+          </div>
+          <div id="orgMessage" class="notice-banner">Loading saved analytics…</div>
+          <div class="stats">
+            <article class="stat-card"><div class="stat-top"><span>Published posts</span></div><div class="stat-value" id="orgCount">—</div></article>
+            <article class="stat-card"><div class="stat-top"><span>Views</span></div><div class="stat-value" id="orgViews">—</div></article>
+            <article class="stat-card"><div class="stat-top"><span>Reach</span></div><div class="stat-value" id="orgReach">—</div></article>
+            <article class="stat-card"><div class="stat-top"><span>Reactions</span></div><div class="stat-value" id="orgReactions">—</div></article>
+          </div>
+          <section class="panel">
+            <div class="panel-heading"><h2>Content Metrics</h2><span class="panel-kicker" id="orgLastSync">Not synced yet</span></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Post / Video</th><th>Platform</th><th>Published</th><th>Views</th><th>YT Impressions</th><th>YT CTR</th><th>Meta Reach</th><th>Likes / Reactions</th><th>Comments</th><th>Shares</th></tr></thead>
+                <tbody id="orgRows"><tr><td colspan="10">No saved analytics yet.</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <div id="analyticsAdsPane" hidden>
+          <section class="panel" style="margin-bottom:16px">
+            <div class="pub-toolbar">
+              <div><h2>Meta Ads Connection</h2><p class="panel-kicker" id="adsConnText" style="margin-top:4px">Checking Meta Ads configuration…</p></div>
+              <div style="display:flex;gap:10px;align-items:center">
+                <span class="panel-kicker" id="adsConnStatus">Checking…</span>
+                <button class="primary-btn" id="adsConnectBtn" type="button">Connect Meta Ads</button>
+                <button class="secondary-btn" id="adsDisconnectBtn" type="button" hidden>Disconnect</button>
+              </div>
+            </div>
+            <div id="adsMessage" class="notice-banner" hidden></div>
+          </section>
+          <section class="panel" id="adsReportPanel" hidden style="margin-bottom:16px">
+            <div class="pub-toolbar">
+              <div><h2>Ad Account Performance</h2><div class="panel-kicker">Manual sync · Meta Marketing API</div></div>
+              <button class="primary-btn" id="adsSyncBtn" type="button">Sync Now</button>
+            </div>
+            <div class="ads-toolbar">
+              <div><label for="adsAccountSelect">AD ACCOUNT</label><select id="adsAccountSelect"></select></div>
+              <div><label for="adsDateSelect">DATE RANGE</label><select id="adsDateSelect"><option value="last_7d">Last 7 days</option><option value="last_30d" selected>Last 30 days</option><option value="this_month">This month</option><option value="last_month">Last month</option><option value="today">Today</option><option value="yesterday">Yesterday</option></select></div>
+              <span class="panel-kicker" id="adsSyncTime"></span>
+            </div>
+            <div class="ads-grid" id="adsMetricsGrid"></div>
+          </section>
+          <section class="panel" id="adsCampaignPanel" hidden>
+            <div class="panel-heading"><h2>Campaigns</h2><span class="panel-kicker" id="adsCampaignCount"></span></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Campaign</th><th>Objective</th><th>Delivery status</th><th>Configured status</th><th>Action</th></tr></thead>
+                <tbody id="adsCampaignRows"><tr><td colspan="5">No data yet.</td></tr></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+    </div>
 
     <dialog class="modal" id="scriptDialog" aria-labelledby="scriptDialogTitle">
       <div class="modal-head">
@@ -735,7 +907,7 @@
               <textarea id="youtubeDescription" maxlength="5000" placeholder="SEO-optimised YouTube description…"></textarea>
               <label for="youtubeTags">YOUTUBE SEO KEYWORDS · COMMA SEPARATED</label>
               <textarea id="youtubeTags" maxlength="500" style="min-height:76px" placeholder="mindfulness, self awareness, hindi meditation…"></textarea>
-              <p class="social-copy-note">Buffer API YouTube title और description भेजता है, लेकिन अलग native video-tags field उपलब्ध नहीं कराता। SEO keyword suggestions यहाँ save रहेंगी और मुख्य phrases title/description में स्वाभाविक रूप से शामिल होंगे।</p>
+              <p class="social-copy-note">YouTube Shorts में यहाँ से title, description और SEO keywords सीधे upload होते हैं।</p>
               <div class="social-copy-actions">
                 <button class="secondary-btn" type="button" id="copyYoutubeTitleBtn">Copy Title</button>
                 <button class="secondary-btn" type="button" id="copyYoutubeDescriptionBtn">Copy Description</button>
@@ -749,58 +921,35 @@
           </div>
         </section>
 
-        <section class="buffer-publish-panel" aria-labelledby="metaPublishTitle">
+        <section class="buffer-publish-panel" aria-labelledby="metaPublishTitle" aria-label="Direct Meta Publishing">
           <div class="buffer-panel-head">
-            <h2 id="metaPublishTitle">Direct Meta Publishing</h2>
-            <span class="buffer-status-pill" id="metaPublishingReadiness">Checking job…</span>
+            <h2 id="metaPublishTitle">एक साथ तीनों platforms पर Publish करें</h2>
+            <span class="buffer-status-pill" id="metaPublishingReadiness">जाँच हो रही है…</span>
           </div>
-          <p class="buffer-help">Facebook Page और Instagram Reel को सीधे Meta पर schedule करें। यह action केवल Approved / Exported video और saved platform caption के साथ उपलब्ध है।</p>
+          <p class="buffer-help">एक ही समय पर Facebook Page, Instagram Reel और YouTube Shorts — तीनों पर सीधे schedule करें। केवल Approved video पर ही यह बटन काम करेगा।</p>
           <div class="buffer-grid">
             <div>
               <label for="metaScheduleAt">PUBLISH DATE &amp; TIME · INDIA TIME</label>
-              <input id="metaScheduleAt" type="datetime-local">
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <input id="metaScheduleAt" type="datetime-local" style="flex:1;min-width:190px">
+                <button class="secondary-btn" id="autoNextSlotBtn" type="button" style="white-space:nowrap">Auto: अगला खाली slot</button>
+              </div>
+              <span class="panel-kicker" id="metaSlotHint" style="display:block;margin-top:6px">तीनों platforms के occupied dates छोड़कर अगला खाली 10:00 AM IST slot चुना जाएगा।</span>
             </div>
             <div>
-              <label>DESTINATIONS</label>
+              <label>PLATFORMS (DEFAULT: तीनों चुने हुए हैं)</label>
               <div class="buffer-channel-list">
                 <label><input id="metaFacebookSelected" type="checkbox" checked style="width:auto;min-height:0"> Facebook Page · Antar Drishti</label>
                 <label><input id="metaInstagramSelected" type="checkbox" checked style="width:auto;min-height:0"> Instagram · @psiantardrishti</label>
+                <label><input id="metaYoutubeSelected" type="checkbox" checked style="width:auto;min-height:0"> YouTube Shorts · Antar Drishti</label>
               </div>
             </div>
           </div>
           <div class="buffer-actions">
-            <button class="primary-btn" id="scheduleMetaPostsBtn" type="button" disabled>Schedule Selected Meta Channels</button>
-            <button class="secondary-btn" id="refreshMetaPublishingBtn" type="button">Refresh Status</button>
+            <button class="primary-btn" id="scheduleMetaPostsBtn" type="button" disabled>तीनों platforms पर Schedule करें</button>
+            <button class="secondary-btn" id="refreshMetaPublishingBtn" type="button">Status जाँचें</button>
           </div>
-          <p class="buffer-help" id="metaPublishingStatus" role="status">Meta schedule status अभी load नहीं हुआ है।</p>
-        </section>
-
-        <section class="buffer-publish-panel" aria-labelledby="bufferPublishTitle">
-          <div class="buffer-panel-head">
-            <h2 id="bufferPublishTitle">Legacy Buffer Queue History · Read-only</h2>
-            <span class="buffer-status-pill" id="bufferConnectionStatus">Not connected</span>
-          </div>
-          <p class="buffer-help">Buffer से पहले भेजी गई posts और उनके पुराने records यहाँ सुरक्षित हैं। नई scheduling अब Direct Meta Publishing और YouTube workflow से होगी। पुराने Buffer scheduled posts को यहाँ से बदला या cancel नहीं किया जाएगा।</p>
-          <div class="buffer-channel-selector">
-            <label>LEGACY BUFFER CHANNELS · ARCHIVED</label>
-            <div class="buffer-channel-list" id="bufferChannelList" aria-live="polite">
-              <p class="buffer-help">पहले Buffer connect करें।</p>
-            </div>
-          </div>
-          <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:500">
-            <input id="bufferAiDisclosure" type="checkbox" checked style="width:auto;min-height:0">
-            Mark this post as AI-generated where the channel supports disclosure
-          </label>
-          <p class="buffer-help">Automatic daily scheduling ON · हर Buffer account पर एक calendar date में अधिकतम 1 post। अगली खाली तारीख अपने-आप चुनी जाएगी (channel के local time में सुबह 10:00 बजे)।</p>
-          <div class="buffer-actions">
-            <button class="secondary-btn" id="refreshBufferChannelsBtn" type="button" disabled>Buffer queue retired</button>
-            <button class="primary-btn" id="sendToBufferBtn" type="button" disabled>New Buffer scheduling disabled</button>
-          </div>
-          <p class="buffer-help" id="bufferSetupNote">Buffer API key project की local .env file में सुरक्षित रखें। इसे chat या GitHub में share न करें।</p>
-          <p class="buffer-help" id="bufferHostingNote">पहली बार चलाने से पहले Cloudinary का one-time upload setup पूरा करें।</p>
-          <p class="buffer-help" id="bufferApprovalNote">Final video और platform copy review करके job को Approved करें। उसके बाद एक click में queue करें।</p>
-          <div class="buffer-help" id="bufferQueueHistory" aria-live="polite">इस video के लिए अभी Buffer Queue history नहीं है।</div>
-          <p class="buffer-result" id="bufferResult" role="status"></p>
+          <p class="buffer-help" id="metaPublishingStatus" role="status">Status देखने के लिए "Status जाँचें" दबाएँ।</p>
         </section>
 
         <p class="privacy-note">Free-tier AI requests are sent to Google. Do not include client names, private therapy notes or other sensitive personal information. Generated scripts need your review before publication.</p>
@@ -808,7 +957,7 @@
       </div>
     </dialog>
     
-    <p class="footer-note">यह dashboard video briefs और production status manage करता है। Script Studio में Hindi script, voice, scene images, subtitles और cloud-based video rendering उपलब्ध हैं। नई Facebook और Instagram scheduling Direct Meta Publishing से करें। पुराने Buffer records केवल history के लिए रखे गए हैं।</p>
+    <p class="footer-note">यह Studio video briefs, Hindi voice, subtitles, direct YouTube/Facebook/Instagram publishing और analytics सब एक ही जगह संभालता है।</p>
   </main>
 </div>
 
@@ -820,24 +969,27 @@
   const messageEl = document.getElementById("message");
   const searchInput = document.getElementById("searchInput");
 
-  document.getElementById("checkBufferNowBtn")?.addEventListener("click", async () => {
-    const button = document.getElementById("checkBufferNowBtn");
-    button.disabled = true;
-    const previous = button.textContent;
-    button.textContent = "Checking...";
+  function updateSetupBadge(id, ready, okText, pendingText) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = ready ? okText : pendingText;
+    el.style.color = ready ? "var(--green)" : "#d5ad70";
+    el.style.background = ready ? "#123c32" : "#d5ad7015";
+    el.style.borderColor = ready ? "#28765d" : "#d5ad7035";
+  }
+
+  async function refreshOverviewConnections() {
     try {
-      const response = await fetch("/api/monitoring/check", { method: "POST" });
-      const result = await response.json();
-      messageEl.textContent = result.message || result.error || "Buffer check complete.";
-      messageEl.style.color = result.ok ? "var(--green)" : "var(--red)";
-    } catch (error) {
-      messageEl.textContent = error.message || "Buffer check failed.";
-      messageEl.style.color = "var(--red)";
-    } finally {
-      button.disabled = false;
-      button.textContent = previous;
-    }
-  });
+      const [yt, mo, ma] = await Promise.all([
+        fetch("/api/youtube/status").then(r => r.json()).catch(() => ({})),
+        fetch("/api/meta-organic/status").then(r => r.json()).catch(() => ({})),
+        fetch("/api/meta/status").then(r => r.json()).catch(() => ({}))
+      ]);
+      updateSetupBadge("setupYoutubeBadge", Boolean(yt.connected && yt.publishingReady), "Connected · Upload Ready", yt.connected ? "Reconnect for Upload" : "Connect in Analytics");
+      updateSetupBadge("setupMetaOrganicBadge", Boolean(mo.connected && mo.publishingReady), "Connected (FB + IG)", mo.connected ? "Reconnect for Publishing" : "Connect in Analytics");
+      updateSetupBadge("setupMetaAdsBadge", Boolean(ma.connected), "Connected", "Connect in Meta Ads");
+    } catch {}
+  }
 
   document.getElementById("testEmailBtn")?.addEventListener("click", async () => {
     const button = document.getElementById("testEmailBtn");
@@ -899,9 +1051,9 @@
 
   function renderStats() {
     const count = jobs.length;
-    const production = jobs.filter(job => job.status === "in_production").length;
-    const review = jobs.filter(job => job.status === "review").length;
-    const approved = jobs.filter(job => ["approved", "exported", "partially_published", "published"].includes(job.status)).length;
+    const production = jobs.filter(job => ["brief_created", "script_ready", "in_production"].includes(job.status)).length;
+    const pendingOrPartial = jobs.filter(job => ["review", "approved", "exported", "partially_published"].includes(job.status)).length;
+    const fullyPublished = jobs.filter(job => job.status === "published").length;
     const monthCount = jobs.filter(job => {
       const created = new Date(job.createdAt);
       return !Number.isNaN(created.getTime()) && created.getMonth() === selectedPlanMonth.getMonth() && created.getFullYear() === selectedPlanMonth.getFullYear();
@@ -910,8 +1062,8 @@
 
     document.getElementById("totalCount").textContent = count;
     document.getElementById("productionCount").textContent = production;
-    document.getElementById("reviewCount").textContent = review;
-    document.getElementById("approvedCount").textContent = approved;
+    document.getElementById("reviewCount").textContent = pendingOrPartial;
+    document.getElementById("approvedCount").textContent = fullyPublished;
     document.getElementById("monthCount").textContent = monthCount;
     document.getElementById("monthPlanLabel").textContent = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(selectedPlanMonth).toUpperCase() + " PLAN";
     document.getElementById("targetPercent").textContent = percent + "%";
@@ -939,7 +1091,7 @@
       const formatLabel = job.format === "presenter" ? "AI Presenter" : job.format === "cinematic" ? "Cinematic" : "Mixed";
       const directMetaStatus = ["facebook", "instagram"].map(platform => {
         const entry = job.metaPublishing?.[platform] || {};
-        const raw = String(entry.status || "").toLowerCase().replace(/[\\s-]+/g, "_");
+        const raw = String(entry.status || "").toLowerCase().replace(/[\s-]+/g, "_");
         const youtubeHasPlan = Boolean(job.youtubePublishing?.status && !["not scheduled", "not verified", "needsverification"].includes(String(job.youtubePublishing.status).toLowerCase()));
         const inferredPending = !raw && youtubeHasPlan;
         const statusKey = inferredPending ? "pending"
@@ -954,10 +1106,15 @@
           : statusKey === "needs-verification" ? "Needs verification"
           : statusKey === "processing" ? "Submitting"
           : statusKey === "not-scheduled" ? "Not scheduled" : entry.status;
-        const dateValue = entry.scheduledAt || entry.publishAt || entry.publishedAt || null;
-        const dateLabel = dateValue ? (statusKey === "published" ? "Published " : "Scheduled ") + formatDate(dateValue) : "";
+        const dateValue = statusKey === "published"
+          ? (entry.publishedAt || entry.postedAt || null)
+          : (entry.scheduledAt || entry.publishAt || entry.publishedAt || null);
+        const pastScheduled = statusKey === "scheduled" && dateValue && Date.parse(dateValue) < Date.now() - 600000;
+        const effectiveKey = pastScheduled ? "needs-verification" : statusKey;
+        const effectiveLabel = pastScheduled ? "Past due · check" : label;
+        const dateLabel = dateValue ? (effectiveKey === "published" ? "Published " : "Scheduled ") + formatDate(dateValue) : "";
         const details = [dateLabel, entry.error || ""].filter(Boolean).join(" · ");
-        return '<span class="mini-status status-' + statusKey + '" title="' + escapeHtml(details) + '">' + platform.toUpperCase() + ': ' + escapeHtml(label) + (dateLabel ? ' · ' + escapeHtml(formatDate(dateValue)) : '') + '</span>';
+        return '<span class="mini-status status-' + effectiveKey + '" title="' + escapeHtml(details) + '">' + platform.toUpperCase() + ': ' + escapeHtml(effectiveLabel) + (dateLabel ? ' · ' + escapeHtml(formatDate(dateValue)) : '') + '</span>';
       });
       const platformStatus = directMetaStatus.join(" ");
       const jobStatusKey = ["published", "partially_published"].includes(job.status) ? "published"
@@ -968,8 +1125,14 @@
         : job.status === "on_hold" ? "hold" : "pending";
       const yt = job.youtubePublishing || {};
       const ytStatus = String(yt.status || "").trim();
+      const ytRawDate = ytStatus === "Published"
+        ? (yt.publishedAt || (yt.publishAt && Date.parse(yt.publishAt) <= Date.now() ? yt.publishAt : null))
+        : ytStatus === "Scheduled"
+          ? (yt.publishAt && Date.parse(yt.publishAt) >= Date.now() - 600000 ? yt.publishAt : yt.publishAt || null)
+          : (yt.publishAt || yt.publishedAt || null);
+      const ytPastDue = ytStatus === "Scheduled" && yt.publishAt && Date.parse(yt.publishAt) < Date.now() - 600000;
       const youtubeStatus = ytStatus
-        ? "YouTube: " + ytStatus + ((yt.publishAt || yt.scheduledAt || yt.publishedAt) ? " · " + formatDate(yt.publishAt || yt.scheduledAt || yt.publishedAt) : "") + (yt.error ? " · " + yt.error : "")
+        ? "YouTube: " + (ytPastDue ? "Needs verification" : ytStatus) + (ytRawDate ? " · " + formatDate(ytRawDate) : "") + (yt.error ? " · " + yt.error : "")
         : "YouTube: Not scheduled";
       return `
         <tr data-job-id="${escapeHtml(job.id)}">
@@ -991,8 +1154,8 @@
     }).join("");
   }
 
-  async function refreshDirectPublishingStatusesForJobs() {
-    const response = await fetch("/api/publishing/status", { signal: AbortSignal.timeout(60000) });
+  async function refreshDirectPublishingStatusesForJobs(force = false) {
+    const response = await fetch("/api/publishing/status" + (force ? "?force=1" : ""), { signal: AbortSignal.timeout(60000) });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || "Direct platform status unavailable.");
     const refreshed = new Map((payload.items || []).map(item => [String(item.jobId), item]));
@@ -1000,21 +1163,26 @@
       const item = refreshed.get(String(job.id));
       if (!item) return job;
       return { ...job,
+        status: item.status || job.status,
         metaPublishing: { ...(job.metaPublishing || {}), ...(item.facebook ? { facebook: item.facebook } : {}), ...(item.instagram ? { instagram: item.instagram } : {}) },
         youtubePublishing: item.youtube || job.youtubePublishing
       };
     });
+    lastDirectRefreshAt = Date.now();
+    renderStats();
     renderQueue();
+    if (activeWorkspace === "publishing" && typeof pubRender === "function") pubRender();
     return payload;
   }
 
+  let lastDirectRefreshAt = 0;
   async function loadJobs() {
     const response = await fetch("/api/jobs", { signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error("Queue could not be loaded.");
     jobs = await response.json();
     renderStats();
     renderQueue();
-    refreshDirectPublishingStatusesForJobs().catch(error => console.warn("Direct publishing status refresh:", error.message));
+    if (activeWorkspace === "publishing" && typeof pubRender === "function") pubRender();
   }
 
   const scriptDialog = document.getElementById("scriptDialog");
@@ -1325,6 +1493,11 @@
       const response = await fetch("/api/health");
       const health = await response.json();
       imageGenerationEnabled = response.ok && health.imageGenerationEnabled === true;
+      cloudinaryConfig = health.mediaHosting || null;
+      updateSetupBadge("setupGeminiBadge", Boolean(health.geminiConfigured), "Ready", "API key needed");
+      updateSetupBadge("setupImagesBadge", imageGenerationEnabled, "Cloudflare Free Ready", "Not configured");
+      updateSetupBadge("setupCloudinaryBadge", Boolean(cloudinaryConfig?.configured), "Ready", "Setup needed");
+      refreshOverviewConnections();
       if (imageGenerationEnabled) {
         note.textContent = "Cloudflare का 10,000 Neurons/day free allocation पूरे account में shared है। Studio safety cap: " +
           (health.imageDailyLimit || 30) + " images/day (Cloudflare की असली Neuron limit से अलग)। इस्तेमाल: " +
@@ -1546,120 +1719,9 @@
       : "Social copy अभी generate नहीं हुई है।";
   }
 
-  function renderBufferQueueHistory(job) {
-    const host = document.getElementById("bufferQueueHistory");
-    if (!host) return;
-    const batches = Array.isArray(job?.bufferQueueBatches) ? job.bufferQueueBatches : [];
-    const batchEntries = batches.flatMap(batch => Array.isArray(batch.items) ? batch.items : []);
-    const legacyEntries = Array.isArray(job?.bufferQueuedPosts) ? job.bufferQueuedPosts : [];
-    const entries = [...new Map([...batchEntries, ...legacyEntries].filter(item => item && (item.postId || item.channelId)).map(item => [String(item.postId || item.channelId) + "|" + String(item.dueAt || item.requestedDueAt || ""), item])).values()];
-    if (!entries.length) {
-      host.textContent = "इस video के लिए अभी Buffer Queue history नहीं है।";
-      return;
-    }
-    host.innerHTML = "<strong>Buffer Queue history · Read-only</strong><ul>" + entries.slice().reverse().map(entry => {
-      const platform = String(entry.platform || "").toUpperCase();
-      const channel = escapeHtml(entry.channelName || platform || "Buffer channel");
-      const due = entry.dueAt ? " · " + escapeHtml(new Date(entry.dueAt).toLocaleString("en-IN")) : "";
-      const postId = escapeHtml(entry.postId || "");
-      return "<li>" + escapeHtml(platform) + " · " + channel + due + (postId ? " · Post ID " + postId : "") + "</li>";
-    }).join("") + "</ul>";
-  }
-
-  function getSelectedBufferChannelIds() {
-    return Array.from(document.querySelectorAll('input[name="bufferChannel"]:checked'))
-      .map(input => input.value);
-  }
-
-  function getTimeZoneParts(date, timeZone) {
-    let zone = timeZone || "Asia/Kolkata";
-    let parts;
-    try {
-      parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-      }).formatToParts(date);
-    } catch (_) {
-      zone = "Asia/Kolkata";
-      parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
-        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-      }).formatToParts(date);
-    }
-    const values = {};
-    parts.forEach(part => { if (part.type !== "literal") values[part.type] = part.value; });
-    return values;
-  }
-
-  function formatDateTimeLocalInZone(date, timeZone) {
-    const parts = getTimeZoneParts(date, timeZone);
-    return parts.year + "-" + parts.month + "-" + parts.day + "T" + parts.hour + ":" + parts.minute;
-  }
-
-  function dateTimeLocalToIso(value, timeZone) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(value || ""));
-    if (!match) throw new Error("हर custom schedule के लिए पूरी date और time चुनें।");
-    const [, year, month, day, hour, minute] = match.map((part, index) => index ? Number(part) : part);
-    const targetWallTime = Date.UTC(year, month - 1, day, hour, minute);
-    let guess = targetWallTime;
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const local = getTimeZoneParts(new Date(guess), timeZone);
-      const representedWallTime = Date.UTC(
-        Number(local.year), Number(local.month) - 1, Number(local.day),
-        Number(local.hour), Number(local.minute)
-      );
-      guess += targetWallTime - representedWallTime;
-    }
-    const confirmed = getTimeZoneParts(new Date(guess), timeZone);
-    const matches = Number(confirmed.year) === year &&
-      Number(confirmed.month) === month && Number(confirmed.day) === day &&
-      Number(confirmed.hour) === hour && Number(confirmed.minute) === minute;
-    if (!matches) throw new Error("इस channel timezone में चुना गया local time मौजूद नहीं है। दूसरा समय चुनें।");
-    if (guess <= Date.now() + 60000) throw new Error("Publishing time कम-से-कम एक मिनट भविष्य में चुनें।");
-    return new Date(guess).toISOString();
-  }
-
-  function renderBufferScheduleInputs() {
-    const host = document.getElementById("bufferScheduleList");
-    if (!host) return;
-    const selectedIds = new Set(getSelectedBufferChannelIds());
-    const selected = bufferChannels.filter(channel => selectedIds.has(channel.id));
-    if (!selected.length) {
-      host.innerHTML = '<p class="buffer-help">कम-से-कम एक Buffer channel चुनें।</p>';
-      return;
-    }
-    host.innerHTML = selected.map(channel => {
-      const timezone = channel.timezone || "Asia/Kolkata";
-      const value = bufferScheduleValues[channel.id] || "";
-      const min = formatDateTimeLocalInZone(new Date(), timezone);
-      return '<label class="buffer-schedule-row">' +
-        '<span><strong>' + escapeHtml(String(channel.service || "").toUpperCase() + " · " + channel.name) + '</strong>' +
-        '<small>Channel timezone: ' + escapeHtml(timezone) + '</small></span>' +
-        '<input type="datetime-local" data-channel-schedule="' + escapeHtml(channel.id) + '" min="' + escapeHtml(min) +
-        '" value="' + escapeHtml(value) + '" aria-label="Schedule ' + escapeHtml(channel.name) + '"></label>';
-    }).join("");
-  }
-
-  function getSelectedBufferChannelSchedules(channelIds) {
-    const schedules = {};
-    channelIds.forEach(channelId => {
-      const value = String(bufferScheduleValues[channelId] || "").trim();
-      if (!value) {
-        schedules[channelId] = null;
-        return;
-      }
-      const channel = bufferChannels.find(item => item.id === channelId);
-      schedules[channelId] = dateTimeLocalToIso(value, channel?.timezone || "Asia/Kolkata");
-    });
-    return schedules;
-  }
-
-  function refreshBufferPublishControls() {
-    const retiredButton = document.getElementById("sendToBufferBtn");
-    if (retiredButton) { retiredButton.disabled = true; retiredButton.title = "Buffer scheduling has been retired; use Direct Meta Publishing."; }
-    const refreshButton = document.getElementById("refreshBufferChannelsBtn");
-    if (refreshButton) refreshButton.disabled = true;
-  }
+  function renderBufferQueueHistory() {}
+  function renderBufferScheduleInputs() {}
+  function refreshBufferPublishControls() { refreshMetaPublishingControls(); }
 
   function isCurrentPlatformCopySaved() {
     const current = readPlatformCopyFromFields();
@@ -1750,68 +1812,6 @@
     }
   }
 
-  function setBufferStatus(message, connected = false, isError = false) {
-    const badge = document.getElementById("bufferConnectionStatus");
-    badge.textContent = message;
-    badge.classList.toggle("connected", connected);
-    const result = document.getElementById("bufferResult");
-    result.classList.toggle("error", isError);
-  }
-
-  async function refreshBufferChannels() {
-    const button = document.getElementById("refreshBufferChannelsBtn");
-    const list = document.getElementById("bufferChannelList");
-    button.disabled = true;
-    button.textContent = "Checking Buffer…";
-    setBufferStatus("Connecting…");
-    try {
-      const response = await fetch("/api/buffer/status", { signal: AbortSignal.timeout(40000) });
-      const result = await response.json();
-      if (!response.ok || !result.connected) {
-        bufferChannels = [];
-        cloudinaryConfig = null;
-        list.innerHTML = '<p class="buffer-help">Buffer API connection नहीं है।</p>';
-        document.getElementById("sendToBufferBtn").disabled = true;
-        const message = result.message || result.error || "Buffer connection failed.";
-        setBufferStatus(result.configured ? "Connection error" : "API key needed", false, true);
-        document.getElementById("bufferSetupNote").textContent = message;
-        throw new Error(message);
-      }
-
-      bufferChannels = (result.organizations || []).flatMap(org =>
-        (org.channels || []).map(channel => ({ ...channel, organizationName: org.name }))
-      ).filter(channel => ["facebook", "instagram", "youtube"].includes(String(channel.service || "").toLowerCase()));
-      cloudinaryConfig = result.mediaHosting || null;
-
-      const defaultSelectedServices = new Set();
-      list.innerHTML = bufferChannels.map(channel => {
-        const service = String(channel.service || "").toLowerCase();
-        const checked = !defaultSelectedServices.has(service);
-        if (checked) defaultSelectedServices.add(service);
-        const channelLabel = service.toUpperCase() + " · " + channel.name;
-        const orgLabel = channel.organizationName ? '<small>' + escapeHtml(channel.organizationName) + '</small>' : "";
-        return '<label class="buffer-channel-option">' +
-          '<input type="checkbox" name="bufferChannel" value="' + escapeHtml(channel.id) + '"' +
-          (checked ? ' checked' : '') + '>' +
-          '<span>' + escapeHtml(channelLabel) + orgLabel + '</span></label>';
-      }).join("") || '<p class="buffer-help">Connected Buffer account में supported Facebook, Instagram या YouTube channel नहीं मिला।</p>';
-
-      renderBufferScheduleInputs();
-      setBufferStatus(bufferChannels.length ? "Connected · " + bufferChannels.length + " channels" : "No supported channels", bufferChannels.length > 0);
-      document.getElementById("bufferSetupNote").textContent = bufferChannels.length
-        ? "Buffer connected. हर platform का पहला channel default selected है; चाहें तो selection बदलें।"
-        : "Buffer connected, but no Facebook, Instagram or YouTube channel was found.";
-      document.getElementById("bufferResult").textContent = "";
-      refreshBufferPublishControls();
-    } catch (error) {
-      if (error.message) document.getElementById("bufferSetupNote").textContent = error.message;
-    } finally {
-      button.disabled = false;
-      button.textContent = "Connect / Refresh Buffer";
-      refreshBufferPublishControls();
-    }
-  }
-
   function uploadCloudinaryVideo(uploadEndpoint, formData, onProgress) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
@@ -1849,34 +1849,30 @@
     });
   }
 
-  async function getHostedBufferVideoUrl() {
+  async function ensureHostedVideoUrl(onProgress) {
     if (activeJob?.bufferVideoUrl && !currentVideoNeedsUpload) return activeJob.bufferVideoUrl;
-    if (!currentVideoBlob || currentVideoJobId !== activeJobId) {
+    if (!activeJob?.renderedVideoFile) {
       throw new Error("पहले इसी video job में final video बनाएं।");
+    }
+    if (!currentVideoBlob || currentVideoJobId !== activeJobId) {
+      await restoreSavedRenderedVideo(activeJob);
+    }
+    if (!currentVideoBlob || currentVideoJobId !== activeJobId) {
+      throw new Error("Rendered video load नहीं हो पाया।");
     }
     if (!cloudinaryConfig?.configured || !cloudinaryConfig.cloudName || !cloudinaryConfig.uploadPreset) {
       throw new Error("Cloudinary one-time setup बाकी है। .env में CLOUDINARY_CLOUD_NAME और CLOUDINARY_UPLOAD_PRESET जोड़ें, फिर server restart करें।");
     }
 
-    const mimeType = String(currentVideoBlob.type || "");
-    if (!mimeType.startsWith("video/mp4") && !mimeType.startsWith("video/webm")) {
-      throw new Error("Browser ने MP4 या WebM video नहीं बनाया। Final video फिर से render करें।");
-    }
-
+    const mimeType = String(currentVideoBlob.type || "video/mp4");
     const formData = new FormData();
-    const fileName = "antardrishti-" + activeJobId.slice(0, 8) + "." + currentVideoExtension;
+    const fileName = "antardrishti-" + activeJobId.slice(0, 8) + "." + (currentVideoExtension || "mp4");
     formData.append("file", currentVideoBlob, fileName);
     formData.append("upload_preset", cloudinaryConfig.uploadPreset);
 
     const uploadEndpoint = "https://api.cloudinary.com/v1_1/" +
       encodeURIComponent(cloudinaryConfig.cloudName) + "/video/upload";
-    const uploadResult = await uploadCloudinaryVideo(uploadEndpoint, formData, percent => {
-      const resultHost = document.getElementById("bufferResult");
-      resultHost.classList.remove("error");
-      resultHost.textContent = percent >= 100
-        ? "Cloudinary upload पूरा हुआ। Video URL save हो रहा है…"
-        : "Cloudinary पर video upload हो रहा है: " + percent + "%";
-    });
+    const uploadResult = await uploadCloudinaryVideo(uploadEndpoint, formData, onProgress);
 
     let videoUrl = uploadResult.secure_url || "";
     if (mimeType.startsWith("video/webm")) {
@@ -1884,7 +1880,7 @@
         .find(item => /\.mp4(?:$|\?)/i.test(String(item.secure_url || item.url || "")));
       videoUrl = mp4Transform?.secure_url || mp4Transform?.url || "";
       if (!videoUrl) {
-        throw new Error("Browser ने WebM बनाया। Cloudinary upload preset में synchronous MP4/H.264 eager conversion enable करना होगा। README में setup steps देखें।");
+        throw new Error("Browser ने WebM बनाया। Cloudinary upload preset में synchronous MP4/H.264 eager conversion enable करना होगा।");
       }
     }
     if (!videoUrl.startsWith("https://")) {
@@ -1904,89 +1900,8 @@
     return videoUrl;
   }
 
-  async function sendVideoToBufferAll() {
-    if (!activeJobId) return;
-    const channelIds = getSelectedBufferChannelIds();
-    const resultHost = document.getElementById("bufferResult");
-    const button = document.getElementById("sendToBufferBtn");
-
-    if (!activeJob || !["approved", "exported"].includes(activeJob.status)) {
-      resultHost.textContent = "पहले final video और captions review करें, फिर dashboard में status Approved करें।";
-      resultHost.classList.add("error");
-      refreshBufferPublishControls();
-      return;
-    }
-    if (!channelIds.length) {
-      resultHost.textContent = "कम-से-कम एक Buffer channel चुनें।";
-      resultHost.classList.add("error");
-      return;
-    }
-    const channelSchedules = {}; // Server assigns dates automatically, one per channel per day.
-    if (!isCurrentPlatformCopySaved()) {
-      resultHost.textContent = "Captions या YouTube SEO keywords में unsaved बदलाव हैं। पहले Save Social Copy करें और फिर job को दोबारा Approved करें।";
-      resultHost.classList.add("error");
-      return;
-    }
-
-    button.disabled = true;
-    resultHost.classList.remove("error");
-    try {
-      const alreadyHosted = Boolean(activeJob?.bufferVideoUrl && !currentVideoNeedsUpload);
-      resultHost.textContent = alreadyHosted
-        ? "Cloudinary पर video पहले से मौजूद है। Buffer channels जाँचे जा रहे हैं…"
-        : "Cloudinary पर video upload शुरू हो रहा है…";
-      button.textContent = alreadyHosted ? "Checking Buffer…" : "Uploading video…";
-      const videoUrl = await getHostedBufferVideoUrl();
-
-      resultHost.textContent = channelIds.length + " selected channel(s) के लिए अगली खाली तारीखें तय की जा रही हैं…";
-      button.textContent = "Auto-scheduling " + channelIds.length + " channel(s)…";
-      const response = await fetch("/api/jobs/" + encodeURIComponent(activeJobId) + "/buffer/queue-all", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          channelIds,
-          channelSchedules,
-          videoUrl,
-          isAiGenerated: document.getElementById("bufferAiDisclosure").checked
-        }),
-        signal: AbortSignal.timeout(110000)
-      });
-      const result = await response.json();
-      if (!response.ok && !(Number(result.queuedCount) > 0)) {
-        const failures = (result.failures || []).map(item =>
-          (item.channelName || item.platform || item.channelId) + ": " + item.error
-        ).join(" · ");
-        throw new Error(failures || result.error || "Buffer Queue में posts नहीं जा पाईं।");
-      }
-
-      if (result.job) {
-        activeJob = result.job;
-        renderBufferQueueHistory(activeJob);
-      }
-      const queuedNames = (result.results || []).map(item =>
-        String(item.platform || "").toUpperCase() + " · " + (item.channelName || "Channel")
-      );
-      const failedNames = (result.failures || []).map(item =>
-        (item.channelName || item.platform || "Channel") + ": " + item.error
-      );
-      resultHost.textContent = Number(result.queuedCount || 0) +
-        " post(s) Buffer ने accept कीं और हर account की अगली खाली तारीख पर schedule हुईं" +
-        (queuedNames.length ? " — " + queuedNames.join(", ") : "") +
-        (Number(result.failedCount || 0) ? ". Failed: " + failedNames.join(" | ") : ".");
-      resultHost.classList.toggle("error", Number(result.failedCount || 0) > 0);
-    } catch (error) {
-      resultHost.textContent = error?.name === "TimeoutError" || error?.name === "AbortError"
-        ? "Publishing में 110 seconds लग गए और request रोक दी गई। PowerShell server log में [buffer-queue] error देखें; queue history जाँचकर ही retry करें।"
-        : error.message || "Buffer publishing पूरा नहीं हो पाया।";
-      resultHost.classList.add("error");
-    } finally {
-      button.textContent = "Queue / Schedule Selected Channels";
-      refreshBufferPublishControls();
-    }
-  }
-
   function localDateTimeToIso(value) {
-    const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(String(value || ""));
+    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(value || ""));
     if (!match) throw new Error("कृपया publish date और time चुनें।");
     const [, year, month, day, hour, minute] = match;
     const local = new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), 0, 0);
@@ -1994,60 +1909,189 @@
     return local.toISOString();
   }
 
+  function humanPlatformStatus(entry) {
+    const raw = String(entry?.status || "").toLowerCase().replace(/[ _-]+/g, " ").trim();
+    if (!raw || raw === "not scheduled" || raw === "no direct post record" || raw === "no youtube record") return "अभी schedule नहीं है";
+    if (["published", "sent", "public", "unlisted"].includes(raw)) return "Published ✅";
+    if (raw === "scheduled") return "Scheduled 🕒";
+    if (["queued", "processing", "submitting", "uploading", "pending"].includes(raw)) return "Queue में है ⏳";
+    if (["needs verification", "needsverification", "not verified", "not_verified"].includes(raw)) return "जाँच बाकी ⚠️";
+    if (["failed", "error", "submission failed"].includes(raw)) return "Fail हुआ ❌";
+    return String(entry.status);
+  }
+
+  function formatPlatformErrorText(platformErrors) {
+    const entries = Object.entries(platformErrors || {}).filter(([, v]) => v);
+    if (!entries.length) return "";
+    const labels = { facebook: "Facebook", instagram: "Instagram", youtube: "YouTube" };
+    return entries.map(([key, msg]) => {
+      const text = String(msg || "");
+      const name = labels[key] || key;
+      if (/exceeded the maximum number of requests|rate limit|cooldown|429/i.test(text)) {
+        return name + ": limit पूरी हो गई है (थोड़ी देर बाद कोशिश करें)";
+      }
+      if (/permission|token|connect/i.test(text)) {
+        return name + ": दोबारा Connect करें (Analytics tab से)";
+      }
+      return name + ": " + text.slice(0, 140);
+    }).join(" · ");
+  }
+
+  function computeNextFreeSlot() {
+    const occupied = new Set();
+    const markDate = value => {
+      const ms = Date.parse(String(value || ""));
+      if (!Number.isFinite(ms)) return;
+      occupied.add(new Date(ms + 330 * 60000).toISOString().slice(0, 10));
+    };
+    for (const j of jobs || []) {
+      const fb = j.metaPublishing?.facebook;
+      if (fb && ["Scheduled", "Published", "Submitting"].includes(fb.status)) markDate(fb.scheduledAt || fb.publishedAt || fb.postedAt);
+      const ig = j.metaPublishing?.instagram;
+      if (ig && ["Queued", "Scheduled", "Processing", "Published"].includes(ig.status)) markDate(ig.scheduledAt || ig.publishedAt || ig.postedAt);
+      const yt = j.youtubePublishing;
+      if (yt && ["Scheduled", "Uploading", "Published"].includes(yt.status)) markDate(yt.publishAt || yt.scheduledAt || yt.publishedAt);
+    }
+    const istToday = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    let candidate = new Date(istToday + "T04:30:00.000Z"); // 10:00 AM IST
+    if (candidate.getTime() <= Date.now() + 15 * 60 * 1000) candidate = new Date(candidate.getTime() + 86400000);
+    let guard = 0;
+    while (guard < 365) {
+      const dayKey = new Date(candidate.getTime() + 330 * 60000).toISOString().slice(0, 10);
+      if (!occupied.has(dayKey)) return candidate;
+      candidate = new Date(candidate.getTime() + 86400000);
+      guard++;
+    }
+    return candidate;
+  }
+
+  function applyNextFreeSlot({ force = false } = {}) {
+    const input = document.getElementById("metaScheduleAt");
+    const hint = document.getElementById("metaSlotHint");
+    if (!input) return;
+    if (!force && input.value) return;
+    const slot = computeNextFreeSlot();
+    const localValue = new Date(slot.getTime() - slot.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    input.value = localValue;
+    if (hint) {
+      hint.textContent = "Auto slot चुना गया: " + slot.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " IST (तीनों platforms खाली)";
+    }
+  }
+
   function refreshMetaPublishingControls() {
     const button = document.getElementById("scheduleMetaPostsBtn");
     const readiness = document.getElementById("metaPublishingReadiness");
     if (!button || !activeJob) return;
-    const approved = ["approved", "exported"].includes(activeJob.status);
-    const hosted = Boolean(activeJob.renderedVideoFile && activeJob.bufferVideoUrl);
+    const approved = ["approved", "exported", "partially_published", "published"].includes(activeJob.status);
+    const hasVideo = Boolean(activeJob.renderedVideoFile);
+    const hosted = Boolean(hasVideo && activeJob.bufferVideoUrl);
+    const fbChecked = Boolean(document.getElementById("metaFacebookSelected")?.checked);
+    const igChecked = Boolean(document.getElementById("metaInstagramSelected")?.checked);
+    const ytChecked = Boolean(document.getElementById("metaYoutubeSelected")?.checked);
+    const needsMetaHost = fbChecked || igChecked;
+    const canHost = !needsMetaHost || hosted || Boolean(hasVideo && cloudinaryConfig?.configured);
     const fbCaption = Boolean(activeJob.platformCopy?.facebookCaption?.trim());
     const igCaption = Boolean(activeJob.platformCopy?.instagramCaption?.trim());
     const fbDone = ["Scheduled", "Published"].includes(activeJob.metaPublishing?.facebook?.status);
-    const igStatus = activeJob.metaPublishing?.instagram?.status;
-    const igDone = ["Queued", "Processing", "Published"].includes(igStatus);
-    const selected = (document.getElementById("metaFacebookSelected").checked && fbCaption && !fbDone) ||
-      (document.getElementById("metaInstagramSelected").checked && igCaption && !igDone);
-    button.disabled = !approved || !hosted || !selected;
-    readiness.textContent = !approved ? "Approval required" : !hosted ? "Hosted video required" : "Ready";
-    const input = document.getElementById("metaScheduleAt");
-    if (input && !input.value) {
-      const d = new Date(Date.now() + 15 * 60 * 1000);
-      d.setSeconds(0, 0);
-      input.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    }
+    const igDone = ["Queued", "Processing", "Published"].includes(activeJob.metaPublishing?.instagram?.status);
+    const ytDone = ["Scheduled", "Published", "Uploading"].includes(activeJob.youtubePublishing?.status);
+    const readyFb = fbChecked && fbCaption && !fbDone;
+    const readyIg = igChecked && igCaption && !igDone;
+    const readyYt = ytChecked && hasVideo && !ytDone;
+    const readyCount = [readyFb, readyIg, readyYt].filter(Boolean).length;
+    button.disabled = !approved || !hasVideo || !canHost || readyCount === 0;
+    button.textContent = readyCount === 3
+      ? "तीनों platforms पर Schedule करें"
+      : readyCount > 0
+        ? "चुने हुए " + readyCount + " platform पर Schedule करें"
+        : (fbDone && igDone && ytDone ? "तीनों पर पहले से Scheduled / Published ✅" : "कोई नया platform बाकी नहीं है");
+    readiness.textContent = !approved
+      ? "पहले Approve करें"
+      : !hasVideo
+        ? "पहले Video render करें"
+        : !canHost
+          ? "Cloudinary setup जरूरी"
+          : (fbDone && igDone && ytDone)
+            ? "तीनों ready ✅"
+            : hosted || !needsMetaHost
+              ? "तैयार है"
+              : "तैयार है (auto-upload)";
+    applyNextFreeSlot({ force: false });
   }
 
   async function scheduleDirectMetaPosts() {
     if (!activeJob) return;
     const button = document.getElementById("scheduleMetaPostsBtn");
     const status = document.getElementById("metaPublishingStatus");
-    const facebook = document.getElementById("metaFacebookSelected").checked;
-    const instagram = document.getElementById("metaInstagramSelected").checked;
-    if (!facebook && !instagram) { status.textContent = "कम से कम एक Meta channel चुनें।"; return; }
+    const facebook = Boolean(document.getElementById("metaFacebookSelected")?.checked);
+    const instagram = Boolean(document.getElementById("metaInstagramSelected")?.checked);
+    const youtube = Boolean(document.getElementById("metaYoutubeSelected")?.checked);
+    if (!facebook && !instagram && !youtube) {
+      status.textContent = "कम से कम एक platform चुनें (Facebook, Instagram या YouTube)।";
+      return;
+    }
     let scheduledAt;
     try { scheduledAt = localDateTimeToIso(document.getElementById("metaScheduleAt").value); }
     catch (error) { status.textContent = error.message; return; }
-    if (!window.confirm("क्या आप चुने हुए Meta channel(s) पर इस approved video को " +
-      new Date(scheduledAt).toLocaleString("en-IN") + " पर schedule करना चाहते हैं?")) return;
+    const names = [facebook && "Facebook", instagram && "Instagram", youtube && "YouTube Shorts"].filter(Boolean).join(", ");
+    if (!window.confirm("क्या इस video को " + names + " पर " +
+      new Date(scheduledAt).toLocaleString("en-IN") + " के लिए schedule करें?")) return;
     button.disabled = true;
-    status.textContent = "Meta scheduling request भेजी जा रही है…";
     const outcomes = [];
     try {
-      for (const [platform, selected] of [["facebook", facebook], ["instagram", instagram]]) {
+      const fbDone = ["Scheduled", "Published"].includes(activeJob.metaPublishing?.facebook?.status);
+      const igDone = ["Queued", "Processing", "Published"].includes(activeJob.metaPublishing?.instagram?.status);
+      const ytDone = ["Scheduled", "Published", "Uploading"].includes(activeJob.youtubePublishing?.status);
+      const needMetaUpload = (facebook && !fbDone) || (instagram && !igDone);
+      if (needMetaUpload && (!activeJob.bufferVideoUrl || currentVideoNeedsUpload)) {
+        status.textContent = "Cloudinary पर video upload हो रहा है…";
+        await ensureHostedVideoUrl(percent => {
+          status.textContent = percent >= 100
+            ? "Cloudinary upload पूरा हुआ। तीनों platforms को schedule भेजा जा रहा है…"
+            : "Cloudinary पर video upload हो रहा है: " + percent + "%";
+        });
+      }
+      for (const [platform, selected, done, label] of [
+        ["facebook", facebook, fbDone, "Facebook"],
+        ["instagram", instagram, igDone, "Instagram"]
+      ]) {
         if (!selected) continue;
+        if (done) {
+          outcomes.push(label + ": पहले से " + humanPlatformStatus(activeJob.metaPublishing?.[platform]));
+          continue;
+        }
+        status.textContent = label + " पर schedule किया जा रहा है…";
         const response = await fetch("/api/jobs/" + encodeURIComponent(activeJob.id) + "/meta/" + platform + "/schedule", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ scheduledAt })
         });
         const result = await response.json().catch(() => ({}));
-        if (!response.ok) outcomes.push(platform + ": FAILED — " + (result.error || "Unknown error"));
+        if (!response.ok) outcomes.push(label + ": ❌ " + (result.error || "पूरा नहीं हुआ"));
         else {
           if (platform === "facebook") activeJob.metaPublishing = { ...(activeJob.metaPublishing || {}), facebook: result.publishing };
           if (platform === "instagram") activeJob.metaPublishing = { ...(activeJob.metaPublishing || {}), instagram: {
             queueId: result.queueItem?.id, status: result.queueItem?.status, scheduledAt: result.queueItem?.scheduledAt
           }};
-          outcomes.push(platform + ": " + (platform === "facebook" ? result.publishing?.status : result.queueItem?.status));
+          outcomes.push(label + ": ✅ " + (platform === "facebook" ? (result.publishing?.status || "Scheduled") : (result.queueItem?.status || "Queued")));
+        }
+      }
+      if (youtube) {
+        if (ytDone) {
+          outcomes.push("YouTube: पहले से " + humanPlatformStatus(activeJob.youtubePublishing));
+        } else {
+          status.textContent = "YouTube Shorts पर upload और schedule किया जा रहा है…";
+          const response = await fetch("/api/jobs/" + encodeURIComponent(activeJob.id) + "/youtube/schedule", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ scheduledAt })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) outcomes.push("YouTube: ❌ " + (result.error || "पूरा नहीं हुआ"));
+          else {
+            activeJob.youtubePublishing = result.publishing || activeJob.youtubePublishing;
+            outcomes.push("YouTube: ✅ " + (result.publishing?.status || "Scheduled"));
+          }
         }
       }
       status.textContent = outcomes.join(" · ");
@@ -2055,12 +2099,17 @@
       activeJob = jobs.find(item => item.id === activeJob.id) || activeJob;
       refreshMetaPublishingControls();
     } catch (error) {
-      status.textContent = error.message || "Meta scheduling request पूरी नहीं हुई।";
+      status.textContent = error.message || "Scheduling पूरी नहीं हुई।";
     } finally {
       refreshMetaPublishingControls();
     }
   }
 
+  document.getElementById("autoNextSlotBtn")?.addEventListener("click", () => applyNextFreeSlot({ force: true }));
+  document.getElementById("metaScheduleAt")?.addEventListener("input", () => {
+    const hint = document.getElementById("metaSlotHint");
+    if (hint) hint.textContent = "Manual समय चुना गया है। Auto slot के लिए \"Auto: अगला खाली slot\" दबाएँ।";
+  });
   document.getElementById("scheduleMetaPostsBtn")?.addEventListener("click", scheduleDirectMetaPosts);
   document.getElementById("refreshMetaPublishingBtn")?.addEventListener("click", async () => {
     if (!activeJob) return;
@@ -2069,9 +2118,9 @@
     button.disabled = true;
     statusEl.textContent = "Facebook, Instagram और YouTube से वास्तविक status जाँचा जा रहा है…";
     try {
-      const response = await fetch("/api/publishing/status", { signal: AbortSignal.timeout(60000) });
+      const response = await fetch("/api/publishing/status?force=1", { signal: AbortSignal.timeout(60000) });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Direct platform status unavailable.");
+      if (!response.ok) throw new Error(payload.error || "Status उपलब्ध नहीं हो सका।");
       const refreshed = new Map((payload.items || []).map(item => [String(item.jobId), item]));
       jobs = jobs.map(job => {
         const item = refreshed.get(String(job.id));
@@ -2083,18 +2132,24 @@
       });
       renderQueue();
       activeJob = jobs.find(item => String(item.id) === String(activeJob.id)) || activeJob;
-      const fb = activeJob.metaPublishing?.facebook?.status || "No direct post record";
-      const ig = activeJob.metaPublishing?.instagram?.status || "No direct post record";
-      const yt = activeJob.youtubePublishing?.status || "No YouTube record";
-      statusEl.textContent = "Facebook: " + fb + " · Instagram: " + ig + " · YouTube: " + yt + (payload.youtubeLookupError ? " · YouTube lookup: " + payload.youtubeLookupError : "");
+      const cacheNote = payload.rateLimited
+        ? " · Meta limit cooldown चालू है (पुराना सुरक्षित डेटा)"
+        : payload.cached
+          ? " · Cache से तुरंत दिखाया गया"
+          : "";
+      statusEl.textContent = "Facebook: " + humanPlatformStatus(activeJob.metaPublishing?.facebook) +
+        " · Instagram: " + humanPlatformStatus(activeJob.metaPublishing?.instagram) +
+        " · YouTube: " + humanPlatformStatus(activeJob.youtubePublishing) +
+        cacheNote +
+        (payload.youtubeLookupError ? " · YouTube जाँच समस्या: " + payload.youtubeLookupError : "");
       refreshMetaPublishingControls();
     } catch (error) {
-      statusEl.textContent = error.message || "Direct platform status refresh failed.";
+      statusEl.textContent = error.message || "Status जाँचने में समस्या आई।";
     } finally {
       button.disabled = false;
     }
   });
-  ["metaFacebookSelected", "metaInstagramSelected"].forEach(id =>
+  ["metaFacebookSelected", "metaInstagramSelected", "metaYoutubeSelected"].forEach(id =>
     document.getElementById(id)?.addEventListener("change", refreshMetaPublishingControls)
   );
 
@@ -2150,9 +2205,14 @@
     writePlatformCopyToFields(job.platformCopy);
     renderBufferQueueHistory(job);
     refreshBufferPublishControls();
-    const fbStatus = job.metaPublishing?.facebook?.status || "Not scheduled";
-    const igStatus = job.metaPublishing?.instagram?.status || "Not scheduled";
-    document.getElementById("metaPublishingStatus").textContent = "Facebook: " + fbStatus + " · Instagram: " + igStatus;
+    const fbStatus = job.metaPublishing?.facebook;
+    const igStatus = job.metaPublishing?.instagram;
+    const ytStatus = job.youtubePublishing;
+    document.getElementById("metaPublishingStatus").textContent =
+      "Facebook: " + humanPlatformStatus(fbStatus) +
+      " · Instagram: " + humanPlatformStatus(igStatus) +
+      " · YouTube: " + humanPlatformStatus(ytStatus);
+    applyNextFreeSlot({ force: true });
     refreshMetaPublishingControls();
     renderSceneImageGallery(job.sceneImages || []);
     updateImageGenerationControls();
@@ -2299,7 +2359,6 @@
       currentVideoNeedsUpload = false;
       currentVideoJobId = jobId;
     }
-    refreshBufferChannels();
     if (!activeJob) return;
     setStudioStatus("Video brief खुल रहा है…");
     displayScript(activeJob);
@@ -3114,20 +3173,9 @@
   document.getElementById("copyYoutubeTitleBtn").addEventListener("click", () => copySocialField("youtubeTitle", "YouTube title"));
   document.getElementById("copyYoutubeDescriptionBtn").addEventListener("click", () => copySocialField("youtubeDescription", "YouTube description"));
   document.getElementById("copyYoutubeTagsBtn").addEventListener("click", () => copySocialField("youtubeTags", "YouTube SEO keywords"));
-  document.getElementById("refreshBufferChannelsBtn").addEventListener("click", refreshBufferChannels);
-  document.getElementById("bufferChannelList").addEventListener("change", () => {
-    renderBufferScheduleInputs();
-    refreshBufferPublishControls();
-  });
-  document.getElementById("bufferScheduleList")?.addEventListener("input", event => {
-    const input = event.target.closest("[data-channel-schedule]");
-    if (!input) return;
-    bufferScheduleValues[input.dataset.channelSchedule] = input.value;
-  });
   ["facebookCaption", "instagramCaption", "youtubeTitle", "youtubeDescription", "youtubeTags"].forEach(id => {
-    document.getElementById(id).addEventListener("input", refreshBufferPublishControls);
+    document.getElementById(id).addEventListener("input", refreshMetaPublishingControls);
   });
-  document.getElementById("sendToBufferBtn").addEventListener("click", sendVideoToBufferAll);
   document.getElementById("reelsSafeAreaToggle").addEventListener("change", event => {
     document.getElementById("reelsSafeAreaOverlay").hidden = !event.target.checked;
   });
@@ -3247,21 +3295,32 @@
       failures.length > 0);
     await loadJobs();
   }
-  document.getElementById("scheduleYoutubeBtn").addEventListener("click", async event => {
-    const button=event.currentTarget;
-    const confirmed=window.confirm("YouTube पर eligible exported videos सीधे upload और schedule करें?\n\nपहली तारीख 22 Dec 2026, सुबह 10:00 IST होगी। हर दिन एक video। Buffer queue पर कोई असर नहीं होगा।");
-    if(!confirmed)return;
-    button.disabled=true;const previous=button.textContent;button.textContent="YouTube scheduling…";
-    try{
-      const response=await fetch("/api/youtube/publishing/schedule",{method:"POST"});
-      const result=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(result.error||"YouTube scheduling असफल रही।");
-      const scheduled=result.scheduled||0,failed=result.failed||0;
-      setMessage(scheduled+" वीडियो YouTube पर schedule हुए।"+(failed?" "+failed+" असफल।":""));
+  async function runYoutubeAutoSchedule(button) {
+    const confirmed = window.confirm("YouTube पर eligible exported videos सीधे upload और schedule करें?\n\nपहली खाली तारीख आज या कल से सुबह 10:00 IST होगी। हर दिन एक video।");
+    if (!confirmed) return;
+    button.disabled = true;
+    const previous = button.textContent;
+    button.textContent = "YouTube scheduling…";
+    try {
+      const response = await fetch("/api/youtube/publishing/schedule", { method: "POST" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "YouTube scheduling असफल रही।");
+      const scheduled = result.scheduled || 0, failed = result.failed || 0;
+      const summaryText = scheduled + " वीडियो YouTube पर schedule हुए।" + (failed ? " " + failed + " असफल।" : "");
+      setMessage(summaryText, failed > 0);
+      showGlobalNotice(summaryText, failed > 0 ? "error" : "ok");
       await loadJobs();
-    }catch(error){setMessage(error.message||"YouTube scheduling असफल रही।",true)}
-    finally{button.disabled=false;button.textContent=previous}
-  });
+      if (typeof pubRefresh === "function") pubRender();
+    } catch (error) {
+      setMessage(error.message || "YouTube scheduling असफल रही।", true);
+      showGlobalNotice(error.message || "YouTube scheduling असफल रही।", "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = previous;
+    }
+  }
+  document.getElementById("scheduleYoutubeBtn")?.addEventListener("click", event => runYoutubeAutoSchedule(event.currentTarget));
+  document.getElementById("pubScheduleYoutubeBtn")?.addEventListener("click", event => runYoutubeAutoSchedule(event.currentTarget));
   document.getElementById("startQueuedProductionBtn").addEventListener("click", async event => {
     const button = event.currentTarget;
     const pendingJobs = jobs.filter(job => ["brief_created", "script_ready"].includes(job.status));
@@ -3362,7 +3421,7 @@
       const approveId = approveRow?.dataset.jobId;
       const approveJob = jobs.find(job => job.id === approveId);
       if (!approveId || !approveJob || !approveJob.renderedVideoFile || approveJob.status !== "review") return;
-      const confirmed = window.confirm("क्या आपने final video, Hindi voice, subtitles, scene visuals और Facebook/Instagram/YouTube captions व SEO review कर लिए हैं?\n\nएक बार Approve करने पर video और सभी captions साथ में approved होंगे और Buffer publishing enable हो जाएगी।");
+      const confirmed = window.confirm("क्या आपने final video, Hindi voice, subtitles, scene visuals और Facebook/Instagram/YouTube captions व SEO review कर लिए हैं?\n\nएक बार Approve करने पर video और सभी captions साथ में approved होंगे और Direct Meta & YouTube publishing enable हो जाएगी।");
       if (!confirmed) return;
       approveButton.disabled = true;
       approveButton.textContent = "Approving…";
@@ -3374,7 +3433,7 @@
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Approval save नहीं हुआ।");
-        setMessage("Video और सभी platform captions Approved हो गए। अब Buffer में channels चुनकर schedule करें।");
+        setMessage("Video और सभी platform captions Approved हो गए। अब Studio से Direct Meta / YouTube पर schedule करें।");
         await loadJobs();
       } catch (error) {
         approveButton.disabled = false;
@@ -3441,17 +3500,8 @@
     setMessage(error.message || "Connection error", true);
   });
 
-  async function refreshYoutubePublishingStatus(){
-    try{
-      const response=await fetch("/api/youtube/publishing/status",{cache:"no-store"});
-      if(response.ok)await loadJobs();
-    }catch(error){console.warn("[youtube-publishing-status] Status refresh failed:",error)}
-  }
-  refreshYoutubePublishingStatus();
-  window.setInterval(()=>{if(document.visibilityState==="visible")refreshYoutubePublishingStatus()},300000);
-  // Buffer status is synced by the server in the background. Refresh the
-  // local jobs list while the dashboard is open so Published appears without
-  // requiring a manual page reload.
+  // Zero-spam mode: auto-refresh only local /api/jobs (no automatic Meta/YouTube API polling).
+  // External platform status refreshes only when user clicks "Refresh platform status".
   let dashboardRefreshInProgress = false;
   async function refreshDashboardJobs() {
     if (dashboardRefreshInProgress || document.visibilityState !== "visible") return;
@@ -3469,7 +3519,442 @@
     if (document.visibilityState === "visible") refreshDashboardJobs();
   });
 
+  // ===== Unified Workspace Navigation, Publishing Calendar, Organic Analytics & Meta Ads =====
+  function showGlobalNotice(text, kind = "ok") {
+    const banner = document.getElementById("globalNoticeBanner");
+    if (!banner) return;
+    if (!text) { banner.hidden = true; return; }
+    banner.hidden = false;
+    banner.className = "notice-banner " + (kind === "error" ? "error" : "ok");
+    banner.textContent = text;
+  }
 
+  let activeWorkspace = "overview";
+  let publishingLoadedOnce = false;
+  let organicLoadedOnce = false;
+  let adsLoadedOnce = false;
+
+  function setAnalyticsSubtab(subtab) {
+    const isAds = subtab === "ads";
+    document.getElementById("subtabOrganicBtn")?.classList.toggle("active", !isAds);
+    document.getElementById("subtabAdsBtn")?.classList.toggle("active", isAds);
+    const orgPane = document.getElementById("analyticsOrganicPane");
+    const adsPane = document.getElementById("analyticsAdsPane");
+    if (orgPane) orgPane.hidden = isAds;
+    if (adsPane) adsPane.hidden = !isAds;
+    if (!isAds && !organicLoadedOnce) {
+      organicLoadedOnce = true;
+      orgLoadConnections().catch(() => {});
+      orgLoadSaved().catch(e => { const m = document.getElementById("orgMessage"); if (m) { m.classList.add("error"); m.textContent = e.message; } });
+    }
+    if (isAds && !adsLoadedOnce) {
+      adsLoadedOnce = true;
+      adsLoadStatus().catch(e => adsShowMessage(e.message, true));
+    }
+  }
+
+  function switchWorkspace(name, { subTab = null, focusTopic = false } = {}) {
+    const valid = new Set(["overview", "studio", "publishing", "analytics"]);
+    const target = valid.has(name) ? name : "overview";
+    activeWorkspace = target;
+    document.querySelectorAll("[data-workspace]").forEach(el => {
+      el.hidden = el.dataset.workspace !== target;
+    });
+    document.querySelectorAll("[data-workspace-link]").forEach(link => {
+      link.classList.toggle("active", link.dataset.workspaceLink === target);
+    });
+    const labels = {
+      overview: "Workspace / Overview",
+      studio: "Workspace / Create & Queue",
+      publishing: "Workspace / Publishing Calendar",
+      analytics: "Workspace / Analytics & Meta Ads"
+    };
+    const crumb = document.getElementById("workspaceCrumb");
+    if (crumb) crumb.textContent = labels[target] || "Workspace";
+    if (target === "publishing") {
+      pubRender();
+    } else if (target === "analytics") {
+      setAnalyticsSubtab(subTab || (document.getElementById("subtabAdsBtn")?.classList.contains("active") ? "ads" : "organic"));
+    }
+    if (focusTopic) document.getElementById("topic")?.focus();
+    else window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  document.querySelectorAll("[data-workspace-link]").forEach(link => {
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      switchWorkspace(link.dataset.workspaceLink);
+      window.history.replaceState({}, "", "?tab=" + encodeURIComponent(link.dataset.workspaceLink));
+    });
+  });
+  document.getElementById("quickNewBriefBtn")?.addEventListener("click", () => {
+    switchWorkspace("studio", { focusTopic: true });
+    window.history.replaceState({}, "", "?tab=studio");
+  });
+  document.querySelectorAll("[data-analytics-tab]").forEach(btn => {
+    btn.addEventListener("click", () => setAnalyticsSubtab(btn.dataset.analyticsTab));
+  });
+
+  // --- Publishing Calendar & 3-Platform Status ---
+  let pubCalendarView = new Date();
+  pubCalendarView.setDate(1);
+  function pubIstDate(v) {
+    if (!v) return "";
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
+  }
+  function pubDateKey(v) {
+    const d = new Date(v);
+    if (Number.isNaN(d.getTime())) return "";
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d);
+    const out = {};
+    parts.forEach(x => { if (x.type !== "literal") out[x.type] = x.value; });
+    return out.year + "-" + out.month + "-" + out.day;
+  }
+  function pubResolveStatus(entry, job, platform) {
+    entry = entry || {};
+    const raw = String(entry.status || "").toLowerCase().replace(/[ _-]+/g, " ");
+    if (["published", "sent", "public", "unlisted"].includes(raw)) {
+      const safePubDate = entry.publishedAt || entry.postedAt || entry.timestamp ||
+        (entry.publishAt && Date.parse(entry.publishAt) <= Date.now() ? entry.publishAt : null);
+      return { key: "Published", date: safePubDate, url: entry.permalink || entry.externalLink || entry.url || null };
+    }
+    if (["scheduled"].includes(raw)) {
+      const schedDate = (platform === "youtube" ? (entry.publishAt || entry.scheduledAt) : (entry.scheduledAt || entry.publishAt)) || entry.dueAt || null;
+      if (schedDate && Date.parse(schedDate) < Date.now() - 600000) {
+        return { key: "Needs verification", date: schedDate, error: "Scheduled time passed (" + pubIstDate(schedDate) + ")" };
+      }
+      return { key: "Scheduled", date: schedDate, url: entry.permalink || null };
+    }
+    if (["failed", "error", "submission failed"].includes(raw)) return { key: "Failed", date: null, error: entry.error || null };
+    if (["needs verification", "needsverification", "not verified", "not_verified"].includes(raw)) return { key: "Needs verification", date: null, error: entry.error || null };
+    if (["pending", "queued", "processing", "submitting"].includes(raw)) return { key: "Pending", date: (platform === "youtube" ? (entry.publishAt || entry.scheduledAt) : (entry.scheduledAt || entry.publishAt)) || null };
+    const yt = job.youtubePublishing || {};
+    const ytHasRecord = Boolean(yt.status && !["not scheduled", "not verified", "needsverification"].includes(String(yt.status).toLowerCase()));
+    if (platform !== "youtube" && ytHasRecord) return { key: "Pending", date: null };
+    return { key: "Not scheduled", date: null };
+  }
+  function formatRowError(rawError) {
+    const text = String(rawError || "").trim();
+    if (!text) return "";
+    if (/exceeded the maximum number of requests|rate limit|cooldown|429/i.test(text)) return "Meta limit पूरी (बाद में Refresh करें)";
+    if (/scheduled time passed/i.test(text)) return "तय समय निकल चुका — Studio में जाँचें";
+    if (/permission|token|connect/i.test(text)) return "Account दोबारा Connect करें";
+    if (/no title match/i.test(text)) return "अभी platform पर match नहीं मिला";
+    return text.length > 72 ? text.slice(0, 72) + "…" : text;
+  }
+  function pubBadgeHtml(item) {
+    const cls = "status-pill status-" + item.key.toLowerCase().replace(/\s+/g, "-");
+    const labelMap = {
+      "Published": "Published",
+      "Scheduled": "Scheduled",
+      "Pending": "Queue में",
+      "Needs verification": "जाँच बाकी",
+      "Failed": "Fail हुआ",
+      "Not scheduled": "Schedule नहीं"
+    };
+    const label = labelMap[item.key] || item.key;
+    const hint = item.date ? pubIstDate(item.date) : item.error ? formatRowError(item.error) : "";
+    return '<span class="' + cls + '">' + escapeHtml(label) + "</span>" +
+      (hint ? '<span class="pub-date">' + escapeHtml(hint) + "</span>" : "");
+  }
+  function pubRender() {
+    const q = (document.getElementById("pubSearch")?.value || "").toLowerCase();
+    const f = document.getElementById("pubStatusFilter")?.value || "";
+    const p = document.getElementById("pubPlatformFilter")?.value || "";
+    const list = jobs
+      .filter(j => String(j.topic || j.title || "").toLowerCase().includes(q))
+      .filter(j => {
+        if (!f && !p) return true;
+        return ["youtube", "facebook", "instagram"].some(k => {
+          const s = pubResolveStatus(k === "youtube" ? j.youtubePublishing : j.metaPublishing?.[k], j, k).key;
+          return (!f || s === f) && (!p || p === k);
+        });
+      });
+    const rowsEl = document.getElementById("pubRows");
+    if (rowsEl) {
+      rowsEl.innerHTML = list.length
+        ? list.map(j => "<tr><td><b>" + escapeHtml(j.topic || j.title || j.id) + "</b></td><td>" +
+          pubBadgeHtml(pubResolveStatus(j.youtubePublishing, j, "youtube")) + "</td><td>" +
+          pubBadgeHtml(pubResolveStatus(j.metaPublishing?.facebook, j, "facebook")) + "</td><td>" +
+          pubBadgeHtml(pubResolveStatus(j.metaPublishing?.instagram, j, "instagram")) + "</td></tr>").join("")
+        : '<tr><td colspan="4">कोई matching video नहीं मिला।</td></tr>';
+    }
+    const counts = { facebook: 0, instagram: 0, youtube: 0 };
+    jobs.forEach(j => ["facebook", "instagram", "youtube"].forEach(k => {
+      if (pubResolveStatus(k === "youtube" ? j.youtubePublishing : j.metaPublishing?.[k], j, k).key === "Published") counts[k]++;
+    }));
+    const fb = document.getElementById("pubFbCount"); if (fb) fb.textContent = counts.facebook;
+    const ig = document.getElementById("pubIgCount"); if (ig) ig.textContent = counts.instagram;
+    const yt = document.getElementById("pubYtCount"); if (yt) yt.textContent = counts.youtube;
+    pubRenderCalendar();
+  }
+  function pubRenderCalendar() {
+    const cal = document.getElementById("pubCalendar");
+    if (!cal) return;
+    const y = pubCalendarView.getFullYear(), m = pubCalendarView.getMonth();
+    const first = new Date(y, m, 1), start = new Date(y, m, 1 - first.getDay());
+    const monthEl = document.getElementById("pubCalMonth");
+    if (monthEl) monthEl.textContent = pubCalendarView.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+    let html = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(x => '<div class="panel-kicker" style="text-align:center">' + x + "</div>").join("");
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start); d.setDate(start.getDate() + i);
+      const key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      const chips = [];
+      jobs.forEach(j => ["youtube", "facebook", "instagram"].forEach(k => {
+        const e = k === "youtube" ? j.youtubePublishing : j.metaPublishing?.[k];
+        const s = pubResolveStatus(e, j, k);
+        if (s.date && pubDateKey(s.date) === key && ["Published", "Scheduled"].includes(s.key)) {
+          chips.push('<span class="pub-chip ' + s.key.toLowerCase() + '">' + escapeHtml(k.toUpperCase() + " " + (j.topic || j.title || "Video")) + "</span>");
+        }
+      }));
+      html += '<div class="pub-day ' + (d.getMonth() !== m ? "out" : "") + '"><b>' + d.getDate() + "</b>" + chips.slice(0, 3).join("") + "</div>";
+    }
+    cal.innerHTML = html;
+  }
+  async function pubRefresh() {
+    const btn = document.getElementById("pubRefreshBtn");
+    const notice = document.getElementById("pubNotice");
+    const syncInfo = document.getElementById("pubSyncInfo");
+    if (btn) btn.disabled = true;
+    if (notice) notice.hidden = true;
+    if (syncInfo) syncInfo.textContent = "Facebook, Instagram और YouTube से status पढ़ रहे हैं…";
+    try {
+      const r = await fetch("/api/publishing/status?force=1", { signal: AbortSignal.timeout(120000) });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || "Platform status refresh failed.");
+      lastDirectRefreshAt = Date.now();
+      await loadJobs();
+      const byId = new Map((data.items || []).map(x => [String(x.jobId), x]));
+      jobs = jobs.map(j => {
+        const x = byId.get(String(j.id));
+        return x ? { ...j, status: x.status || j.status, metaPublishing: { ...(j.metaPublishing || {}), facebook: x.facebook || j.metaPublishing?.facebook, instagram: x.instagram || j.metaPublishing?.instagram }, youtubePublishing: x.youtube || j.youtubePublishing } : j;
+      });
+      renderStats();
+      renderQueue();
+      pubRender();
+      const modeLabel = data.rateLimited
+        ? " · Cooldown चालू (सुरक्षित cache डेटा)"
+        : data.cached
+          ? " · Cache से तुरंत दिखाया गया (0 नई API calls)"
+          : "";
+      if (syncInfo) syncInfo.textContent = "अंतिम जाँच: " + pubIstDate(data.checkedAt) + modeLabel;
+      if (data.rateLimited && notice) {
+        const retryNote = data.retryAfterAt ? " (दोबारा कोशिश: " + pubIstDate(data.retryAfterAt) + ")" : "";
+        notice.hidden = false; notice.className = "notice-banner error"; notice.textContent = "Meta की request limit अभी पूरी है — पुराना सुरक्षित डेटा दिखाया जा रहा है" + retryNote + "।";
+      } else if (data.cached && notice) {
+        notice.hidden = false; notice.className = "notice-banner ok"; notice.textContent = "Cache से तुरंत डेटा दिखाया गया (कोई नई API call नहीं की गई)।";
+      } else if (data.platformErrors && Object.keys(data.platformErrors).length && notice) {
+        notice.hidden = false; notice.className = "notice-banner error"; notice.textContent = formatPlatformErrorText(data.platformErrors);
+      }
+    } catch (error) {
+      if (notice) { notice.hidden = false; notice.className = "notice-banner error"; notice.textContent = error.message || "Refresh failed"; }
+      if (syncInfo) syncInfo.textContent = "Status refresh failed.";
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+  document.getElementById("pubRefreshBtn")?.addEventListener("click", pubRefresh);
+  document.getElementById("pubCalPrev")?.addEventListener("click", () => { pubCalendarView.setMonth(pubCalendarView.getMonth() - 1); pubRenderCalendar(); });
+  document.getElementById("pubCalNext")?.addEventListener("click", () => { pubCalendarView.setMonth(pubCalendarView.getMonth() + 1); pubRenderCalendar(); });
+  document.getElementById("pubCalToday")?.addEventListener("click", () => { pubCalendarView = new Date(); pubCalendarView.setDate(1); pubRenderCalendar(); });
+  ["pubSearch", "pubStatusFilter", "pubPlatformFilter"].forEach(id => document.getElementById(id)?.addEventListener("input", pubRender));
+
+  // --- Organic Analytics Controller ---
+  const orgState = { entries: [], filter: "all", syncedAt: null };
+  const fmtNum = n => n == null ? "—" : Number(n).toLocaleString("en-IN");
+  function orgRender() {
+    const items = orgState.filter === "all" ? orgState.entries : orgState.entries.filter(x => String(x.platform || "").toLowerCase() === orgState.filter);
+    const sum = k => items.reduce((n, x) => n + (Number(x[k]) || 0), 0);
+    document.getElementById("orgCount").textContent = fmtNum(items.length);
+    document.getElementById("orgViews").textContent = fmtNum(sum("views"));
+    document.getElementById("orgReach").textContent = fmtNum(sum("reach"));
+    document.getElementById("orgReactions").textContent = fmtNum(sum("reactions"));
+    document.getElementById("orgLastSync").textContent = orgState.syncedAt ? "Synced " + new Date(orgState.syncedAt).toLocaleString("en-IN") : "Not synced yet";
+    document.getElementById("orgRows").innerHTML = items.map(x =>
+      "<tr><td>" + (x.externalLink ? '<a href="' + escapeHtml(x.externalLink) + '" target="_blank" rel="noopener" style="color:var(--gold)">' + escapeHtml(x.title || "Published post") + "</a>" : escapeHtml(x.title || "Published post")) +
+      "</td><td>" + escapeHtml(x.platform || "—") +
+      "</td><td>" + escapeHtml(x.postedAt ? new Date(x.postedAt).toLocaleDateString("en-IN") : "—") +
+      "</td><td>" + fmtNum(x.views) +
+      "</td><td>" + fmtNum(x.platform === "youtube" ? x.impressions : null) +
+      "</td><td>" + fmtNum(x.platform === "youtube" ? x.impressionClickThroughRate : null) +
+      "</td><td>" + fmtNum(x.platform === "youtube" ? null : x.reach) +
+      "</td><td>" + fmtNum(x.reactions ?? x.likes) +
+      "</td><td>" + fmtNum(x.comments) +
+      "</td><td>" + fmtNum(x.shares) + "</td></tr>"
+    ).join("") || '<tr><td colspan="10">No saved analytics for this platform.</td></tr>';
+  }
+  async function orgLoadSaved() {
+    const r = await fetch("/api/reel-performance");
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Saved analytics load नहीं हो पाईं।");
+    orgState.entries = Array.isArray(d.entries) ? d.entries : [];
+    orgState.syncedAt = d.syncedAt || null;
+    orgRender();
+    const m = document.getElementById("orgMessage");
+    if (m) { m.className = "notice-banner"; m.textContent = orgState.entries.length + " saved post(s). Manual sync दबाकर ताज़ा डेटा लाएँ।"; }
+  }
+  async function orgLoadConnections() {
+    const [y, m] = await Promise.all([fetch("/api/youtube/status").then(r => r.json()), fetch("/api/meta-organic/status").then(r => r.json())]);
+    document.getElementById("orgYoutubeStatus").textContent = y.connected ? "YouTube connected" : (y.message || "Not connected");
+    document.getElementById("orgMetaStatus").textContent = m.connected
+      ? (m.publishingReady ? "Meta connected · publishing granted" : "Meta connected · missing: " + (m.missingPublishingPermissions || []).join(", "))
+      : (m.message || "Not connected");
+    document.getElementById("orgConnectYoutubeBtn").textContent = y.connected ? "Reconnect YouTube" : "Connect YouTube";
+    document.getElementById("orgConnectMetaBtn").textContent = m.connected ? (m.publishingReady ? "Reconnect Meta" : "Grant Meta Publishing") : "Connect Instagram / Facebook";
+  }
+  async function orgSync(platform, button) {
+    const prev = button.textContent; button.disabled = true; button.textContent = "Syncing…";
+    const msg = document.getElementById("orgMessage");
+    msg.className = "notice-banner"; msg.textContent = "Syncing " + platform + " from the platform API…";
+    try {
+      const r = await fetch("/api/reel-performance/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ platform }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Sync failed.");
+      orgState.entries = Array.isArray(d.entries) ? d.entries : orgState.entries;
+      orgState.syncedAt = d.syncedAt || orgState.syncedAt;
+      orgRender();
+      const diagEntries = (d.entries || []).filter(x => platform === "all" || x.platform === platform);
+      const diagErrors = diagEntries.flatMap(x => (Array.isArray(x.insightsErrors) ? x.insightsErrors : []).concat(x.insightsError ? [x.insightsError] : []).map(err => (x.platform || platform) + ": " + err));
+      msg.className = diagErrors.length ? "notice-banner error" : "notice-banner ok";
+      msg.textContent = diagErrors.length
+        ? "Synced " + diagEntries.length + " post(s) with notes: " + [...new Set(diagErrors)].slice(0, 4).join(" | ")
+        : "Sync complete: " + diagEntries.length + " post(s) updated.";
+    } catch (error) {
+      msg.className = "notice-banner error";
+      msg.textContent = error.message || "Sync failed. Saved data unchanged.";
+    } finally {
+      button.disabled = false; button.textContent = prev;
+    }
+  }
+  document.getElementById("orgConnectYoutubeBtn")?.addEventListener("click", () => { window.location.href = "/api/youtube/connect"; });
+  document.getElementById("orgConnectMetaBtn")?.addEventListener("click", () => { window.location.href = "/api/meta-organic/connect"; });
+  document.querySelectorAll("[data-org-filter]").forEach(btn => btn.addEventListener("click", () => {
+    orgState.filter = btn.dataset.orgFilter;
+    document.querySelectorAll("[data-org-filter]").forEach(x => x.classList.toggle("active", x === btn));
+    orgRender();
+  }));
+  document.querySelectorAll("[data-org-sync]").forEach(btn => btn.addEventListener("click", () => orgSync(btn.dataset.orgSync, btn)));
+
+  // --- Meta Ads Controller ---
+  let adsAccounts = [], adsCampaigns = [], adsSelectedAccount = null;
+  function adsShowMessage(text, bad = false) {
+    const el = document.getElementById("adsMessage");
+    if (!el) return;
+    if (!text) { el.hidden = true; return; }
+    el.hidden = false;
+    el.className = "notice-banner " + (bad ? "error" : "ok");
+    el.textContent = text;
+  }
+  async function adsApi(url, options = {}) {
+    const r = await fetch(url, options);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const e = new Error(d.error || "Meta Ads request failed.");
+      e.requiresReconnect = d.requiresReconnect === true;
+      throw e;
+    }
+    return d;
+  }
+  function adsMarkReconnect(text) {
+    document.getElementById("adsConnStatus").textContent = "Reconnect required";
+    document.getElementById("adsConnText").textContent = "Meta authorization expire/revoke हो गई है। Reconnect Meta Ads दबाएँ।";
+    document.getElementById("adsConnectBtn").hidden = false;
+    document.getElementById("adsConnectBtn").textContent = "Reconnect Meta Ads";
+    document.getElementById("adsDisconnectBtn").hidden = false;
+    adsShowMessage(text, true);
+  }
+  function adsRenderInsights(row) {
+    const c = adsSelectedAccount?.currency || "";
+    const money = v => v == null ? "—" : c + " " + fmtNum(v);
+    const list = [["Spend", money(row.spend)], ["Impressions", fmtNum(row.impressions)], ["Reach", fmtNum(row.reach)], ["Clicks", fmtNum(row.clicks)], ["CTR", row.ctr == null ? "—" : fmtNum(row.ctr) + "%"], ["CPC", money(row.cpc)], ["CPM", money(row.cpm)], ["Frequency", fmtNum(row.frequency)]];
+    document.getElementById("adsMetricsGrid").innerHTML = list.map(([l, v]) => '<article class="stat-card"><div class="stat-top"><span>' + l + '</span></div><div class="stat-value">' + escapeHtml(v) + "</div></article>").join("");
+  }
+  function adsRenderCampaigns() {
+    document.getElementById("adsCampaignCount").textContent = adsCampaigns.length + " campaign(s)";
+    document.getElementById("adsCampaignRows").innerHTML = adsCampaigns.map(c => {
+      const st = String(c.status || "").toUpperCase(), next = st === "ACTIVE" ? "PAUSED" : "ACTIVE";
+      return "<tr><td>" + escapeHtml(c.name || c.id) + "</td><td>" + escapeHtml(c.objective || "—") + '</td><td><span class="status-pill status-exported">' + escapeHtml(c.effective_status || "—") + "</span></td><td>" + escapeHtml(st || "—") + '</td><td><button class="secondary-btn ads-campaign-action" data-id="' + escapeHtml(c.id) + '" data-next="' + next + '">' + (next === "PAUSED" ? "Pause" : "Activate") + "</button></td></tr>";
+    }).join("") || '<tr><td colspan="5">No campaigns found.</td></tr>';
+  }
+  async function adsSyncData() {
+    if (!adsSelectedAccount) return;
+    const btn = document.getElementById("adsSyncBtn"); btn.disabled = true; btn.textContent = "Syncing…";
+    try {
+      const id = document.getElementById("adsAccountSelect").value;
+      adsSelectedAccount = adsAccounts.find(a => a.id === id) || adsAccounts[0];
+      const preset = document.getElementById("adsDateSelect").value;
+      const [ins, camp] = await Promise.all([adsApi("/api/meta/insights?accountId=" + encodeURIComponent(id) + "&datePreset=" + encodeURIComponent(preset)), adsApi("/api/meta/campaigns?accountId=" + encodeURIComponent(id))]);
+      adsRenderInsights((ins.insights || [])[0] || {});
+      adsCampaigns = camp.campaigns || [];
+      adsRenderCampaigns();
+      document.getElementById("adsSyncTime").textContent = "Synced " + new Date().toLocaleString("en-IN");
+      adsShowMessage("Meta Ads data updated.", false);
+    } catch (error) {
+      if (error.requiresReconnect) adsMarkReconnect(error.message);
+      else adsShowMessage(error.message, true);
+    } finally { btn.disabled = false; btn.textContent = "Sync Now"; }
+  }
+  async function adsLoadStatus() {
+    const s = await adsApi("/api/meta/status");
+    document.getElementById("adsConnStatus").textContent = s.connected ? "Connected" : "Not connected";
+    document.getElementById("adsConnText").textContent = s.message || "";
+    document.getElementById("adsConnectBtn").hidden = s.connected;
+    document.getElementById("adsConnectBtn").textContent = "Connect Meta Ads";
+    document.getElementById("adsDisconnectBtn").hidden = !s.connected;
+    document.getElementById("adsReportPanel").hidden = !s.connected;
+    document.getElementById("adsCampaignPanel").hidden = !s.connected;
+    if (s.connected) {
+      const data = await adsApi("/api/meta/accounts");
+      adsAccounts = data.accounts || [];
+      document.getElementById("adsAccountSelect").innerHTML = adsAccounts.map(a => '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(a.name) + " · " + escapeHtml(a.currency || "") + "</option>").join("");
+      if (!adsAccounts.length) { adsShowMessage("Connected, but no ad accounts returned.", true); return; }
+      adsSelectedAccount = adsAccounts[0];
+      await adsSyncData();
+    }
+  }
+  document.getElementById("adsConnectBtn")?.addEventListener("click", () => { window.location.href = "/api/meta/connect"; });
+  document.getElementById("adsDisconnectBtn")?.addEventListener("click", async () => {
+    await adsApi("/api/meta/disconnect", { method: "POST" });
+    adsShowMessage("Meta Ads disconnected.", false);
+    await adsLoadStatus();
+  });
+  document.getElementById("adsSyncBtn")?.addEventListener("click", adsSyncData);
+  document.getElementById("adsAccountSelect")?.addEventListener("change", adsSyncData);
+  document.getElementById("adsDateSelect")?.addEventListener("change", adsSyncData);
+  document.getElementById("adsCampaignRows")?.addEventListener("click", async event => {
+    const btn = event.target.closest(".ads-campaign-action");
+    if (!btn) return;
+    const next = btn.dataset.next;
+    if (!window.confirm((next === "PAUSED" ? "Pause" : "Activate") + " this Meta campaign?")) return;
+    btn.disabled = true;
+    try {
+      await adsApi("/api/meta/campaigns/" + encodeURIComponent(btn.dataset.id) + "/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: next }) });
+      adsShowMessage("Campaign updated to " + next + ".", false);
+      await adsSyncData();
+    } catch (error) {
+      if (error.requiresReconnect) adsMarkReconnect(error.message);
+      else adsShowMessage(error.message, true);
+    } finally { btn.disabled = false; }
+  });
+
+  // Boot query/hash deep-link routing & OAuth return banners
+  (() => {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab") || window.location.hash.replace("#", "");
+    if (tab === "ads") switchWorkspace("analytics", { subTab: "ads" });
+    else if (tab === "analytics") switchWorkspace("analytics", { subTab: "organic" });
+    else if (tab === "publishing") switchWorkspace("publishing");
+    else if (tab === "create" || tab === "queue" || tab === "studio") switchWorkspace("studio");
+    else switchWorkspace("overview");
+
+    if (params.get("youtube") === "connected") showGlobalNotice("YouTube सफलतापूर्वक connect हो गया!", "ok");
+    else if (params.get("meta") === "connected") showGlobalNotice("Instagram / Facebook सफलतापूर्वक connect हो गया!", "ok");
+    else if (params.get("connected") === "1") showGlobalNotice("Meta Ads सफलतापूर्वक connect हो गया!", "ok");
+    else if (params.get("youtube_error")) showGlobalNotice("YouTube OAuth error: " + params.get("youtube_error"), "error");
+    else if (params.get("meta_error")) showGlobalNotice("Meta OAuth error: " + params.get("meta_error"), "error");
+    else if (params.get("error")) showGlobalNotice("Meta Ads OAuth error: " + params.get("error"), "error");
+  })();
 
 </script>
 </body>

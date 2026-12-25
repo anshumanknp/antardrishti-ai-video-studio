@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 
-const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+const root = new URL("../", import.meta.url);
+const [html, serverSource] = await Promise.all([
+  readFile(new URL("public/index.html", root), "utf8"),
+  readFile(new URL("src/server.js", root), "utf8")
+]);
 const style = html.match(/<style>([\s\S]*?)<\/style>/i)?.[1] || "";
 const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
   .map(match => match[1])
@@ -12,6 +16,15 @@ const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
 test("dashboard inline scripts parse without syntax errors", () => {
   assert.ok(scripts.length > 0, "expected inline dashboard scripts");
   for (const source of scripts) new vm.Script(source);
+});
+
+test("unified Studio contains four clear workspaces without duplicate navigation", () => {
+  for (const ws of ["overview", "studio", "publishing", "analytics"]) {
+    assert.match(html, new RegExp('data-workspace="' + ws + '"'));
+    assert.match(html, new RegExp('data-workspace-link="' + ws + '"'));
+  }
+  assert.match(html, /id="subtabOrganicBtn"/);
+  assert.match(html, /id="subtabAdsBtn"/);
 });
 
 test("monthly plan supports previous, next and current month navigation", () => {
@@ -30,15 +43,20 @@ test("publishing statuses have distinct visual classes", () => {
   assert.match(html, /class="status-pill status-\$\{jobStatusKey\}"/);
 });
 
-test("direct Meta publishing states and errors are shown in the dashboard", () => {
+test("direct Meta publishing states, auto-upload, and schedule regex are valid", () => {
   assert.match(html, /job\.metaPublishing\?\.\[platform\]/);
   assert.match(html, /Needs verification/);
   assert.match(html, /entry\.error/);
+  assert.match(html, /async function ensureHostedVideoUrl/);
+  assert.match(html, /\/\^\(\\d\{4\}\)-\(\\d\{2\}\)-\(\\d\{2\}\)T\(\\d\{2\}\):\(\\d\{2\}\)\$\//);
+  assert.doesNotMatch(html, /\\\\d\{4\}/);
+  assert.doesNotMatch(html, /refreshBufferChannels\(/);
 });
 
-test("YouTube Awaiting Schedule is not shown for every rendered job", () => {
-  assert.match(html, /\["approved", "exported"\]\.includes\(job\.status\) && job\.renderedVideoFile/);
-  assert.match(html, /: "";/);
+test("server YouTube scheduling uses dynamic future IST date and allows partial publish status for Meta", () => {
+  assert.doesNotMatch(serverSource, /2026-12-22T04:30:00\.000Z/);
+  assert.match(serverSource, /istToday\+"T04:30:00\.000Z"/);
+  assert.match(serverSource, /\["approved","exported","partially_published","published"\]\.includes\(job\.status\)/);
 });
 
 test("mobile dashboard includes responsive navigation and action layout", () => {

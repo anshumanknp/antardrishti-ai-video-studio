@@ -4,28 +4,29 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 
 const root = new URL("../", import.meta.url);
-const [dashboard, publishing, server] = await Promise.all([
+const [dashboard, publishing, analytics, metaAds, server] = await Promise.all([
   readFile(new URL("public/index.html", root), "utf8"),
   readFile(new URL("public/publishing.html", root), "utf8"),
+  readFile(new URL("public/analytics.html", root), "utf8"),
+  readFile(new URL("public/meta-ads.html", root), "utf8"),
   readFile(new URL("src/server.js", root), "utf8")
 ]);
 
-test("dashboard keeps legacy Buffer history but disables new Buffer queue controls", () => {
-  assert.match(dashboard, /Legacy Buffer Queue History · Read-only/);
-  assert.match(dashboard, /id="bufferQueueHistory"/);
-  assert.match(dashboard, /id="refreshBufferChannelsBtn"[^>]*disabled/);
-  assert.match(dashboard, /id="sendToBufferBtn"[^>]*disabled/);
-  assert.match(dashboard, /function refreshBufferPublishControls\(\) \{\s*const retiredButton[\s\S]*?return;/);
+test("dashboard removes legacy Buffer queue controls and uses Direct Publishing", () => {
+  assert.doesNotMatch(dashboard, /id="bufferQueueHistory"/);
+  assert.doesNotMatch(dashboard, /id="refreshBufferChannelsBtn"/);
+  assert.doesNotMatch(dashboard, /id="sendToBufferBtn"/);
+  assert.doesNotMatch(dashboard, /Legacy Buffer Queue History/);
   assert.match(dashboard, /Direct Meta Publishing/);
+  assert.match(dashboard, /id="scheduleMetaPostsBtn"/);
+  assert.match(dashboard, /data-workspace="publishing"/);
+  assert.match(dashboard, /data-workspace="analytics"/);
 });
 
-test("Publishing Centre retains read-only calendar and removes Buffer mutations", () => {
-  assert.match(publishing, /Refresh legacy history \(read-only\)/);
-  assert.match(publishing, /Publishing Calendar/);
-  assert.match(publishing, /Read-only history/);
-  assert.match(publishing, /Buffer Auto-Refill · Retired/);
-  assert.match(publishing, /id="autoRefillToggle"[^>]*disabled/);
-  assert.match(publishing, /id="refillNowBtn"[^>]*disabled/);
+test("legacy publishing page routes into unified Studio and removes Buffer mutations", () => {
+  assert.match(publishing, /\?tab=publishing/);
+  assert.match(publishing, /src="\/pwa\.js"/);
+  assert.match(publishing, /src="\/auth\.js"/);
   assert.doesNotMatch(publishing, /data-post-action="reschedule"/);
   assert.doesNotMatch(publishing, /data-post-action="cancel"/);
 });
@@ -39,8 +40,13 @@ test("server rejects new Buffer queue, refill, reschedule and cancel mutations",
   assert.match(server, /Buffer post changes are retired/);
 });
 
-test("inline dashboard and Publishing Centre scripts remain syntactically valid", () => {
-  for (const [name, html] of [["dashboard", dashboard], ["publishing", publishing]]) {
+test("inline dashboard and companion route scripts remain syntactically valid", () => {
+  for (const [name, html] of [
+    ["dashboard", dashboard],
+    ["publishing", publishing],
+    ["analytics", analytics],
+    ["metaAds", metaAds]
+  ]) {
     const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
       .map(match => match[1]).filter(source => source.trim());
     assert.ok(scripts.length > 0, name + " should contain inline scripts");
