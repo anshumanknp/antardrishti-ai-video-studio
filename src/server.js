@@ -47,8 +47,8 @@ loadLocalEnv();
 
 const app = express();
 const PORT = Number(process.env.PORT || 3460);
-const DATA_DIR = path.join(__dirname, "..", "data");
-const OUTPUT_DIR = path.join(__dirname, "..", "outputs");
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, "..", "data");
+const OUTPUT_DIR = process.env.OUTPUT_DIR ? path.resolve(process.env.OUTPUT_DIR) : path.join(__dirname, "..", "outputs");
 const JOBS_FILE = path.join(DATA_DIR, "jobs.json");
 const BUFFER_AUTO_REFILL_FILE = path.join(DATA_DIR, "buffer-auto-refill.json");
 const RENDER_QUEUE_FILE = path.join(DATA_DIR, "render-queue.json");

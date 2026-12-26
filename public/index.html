@@ -1993,7 +1993,7 @@
     const fbCaption = Boolean(activeJob.platformCopy?.facebookCaption?.trim());
     const igCaption = Boolean(activeJob.platformCopy?.instagramCaption?.trim());
     const fbDone = ["Scheduled", "Published"].includes(activeJob.metaPublishing?.facebook?.status);
-    const igDone = ["Queued", "Processing", "Published"].includes(activeJob.metaPublishing?.instagram?.status);
+    const igDone = ["Queued", "Processing", "Scheduled", "Published"].includes(activeJob.metaPublishing?.instagram?.status);
     const ytDone = ["Scheduled", "Published", "Uploading"].includes(activeJob.youtubePublishing?.status);
     const readyFb = fbChecked && fbCaption && !fbDone;
     const readyIg = igChecked && igCaption && !igDone;
@@ -2040,7 +2040,7 @@
     const outcomes = [];
     try {
       const fbDone = ["Scheduled", "Published"].includes(activeJob.metaPublishing?.facebook?.status);
-      const igDone = ["Queued", "Processing", "Published"].includes(activeJob.metaPublishing?.instagram?.status);
+      const igDone = ["Queued", "Processing", "Scheduled", "Published"].includes(activeJob.metaPublishing?.instagram?.status);
       const ytDone = ["Scheduled", "Published", "Uploading"].includes(activeJob.youtubePublishing?.status);
       const needMetaUpload = (facebook && !fbDone) || (instagram && !igDone);
       if (needMetaUpload && (!activeJob.bufferVideoUrl || currentVideoNeedsUpload)) {
