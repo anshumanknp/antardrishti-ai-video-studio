@@ -16,7 +16,7 @@
 ### Steps
 1. Render dashboard पर **New → Blueprint** चुनकर यह repository connect करें (`render.yaml` पहले से तैयार है)।
 2. **Environment Variables** (`sync: false`) भरें:
-   - `ADMIN_USERNAME` और `ADMIN_PASSWORD` *(production में अनिवार्य हैं)*
+   - `ADMIN_PASSWORD` *(production में अनिवार्य है; `ADMIN_SESSION_SECRET` Render खुद generate करेगा)*
    - `META_APP_ID`, `META_APP_SECRET`, `META_PAGE_ID`
    - `META_ORGANIC_REDIRECT_URI`: `https://<your-app>.onrender.com/api/meta-organic/callback`
    - `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`

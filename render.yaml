@@ -16,8 +16,6 @@ services:
         value: /var/data/data
       - key: OUTPUT_DIR
         value: /var/data/outputs
-      - key: ADMIN_USERNAME
-        sync: false
       - key: ADMIN_PASSWORD
         sync: false
       - key: ADMIN_SESSION_SECRET

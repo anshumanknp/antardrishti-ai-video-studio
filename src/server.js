@@ -2145,7 +2145,7 @@ function readPerformanceSyncMeta() {
 app.get("/api/reel-performance", (_req, res) => {
   const entries = readPerformanceEntries(PERFORMANCE_FILE);
   const meta = readPerformanceSyncMeta();
-  res.json({ entries, summary: buildBufferPerformanceSummary(entries), syncedAt: meta.syncedAt || null, platformSync: meta.platformSync || {}, source: "buffer" });
+  res.json({ entries, summary: buildBufferPerformanceSummary(entries), syncedAt: meta.syncedAt || null, platformSync: meta.platformSync || {}, source: meta.sources ? "direct-platform-apis" : "saved-snapshot" });
 });
 
 app.post("/api/reel-performance/sync", async (req, res) => {
