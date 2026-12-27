@@ -31,8 +31,8 @@ Branch: `feature/meta-ads-integration`
 | META-007 | Show Pending, Scheduled, Published, Failed states and actionable errors | In Progress | Dashboard now presents Facebook, Instagram and YouTube status per job. If a YouTube publishing record exists but Facebook/Instagram have no matched post or schedule, those channels show inferred Pending. Direct Meta title matching provides Published dates/permalinks. Duplicate YouTube IDs are no longer accepted as a match when shared by multiple jobs; exact title match takes priority. Local tests and live verification pending. |
 | META-008 | Retire Buffer controls from the active dashboard and publishing centre | In Progress | Replaced `public/publishing.html` with a direct Facebook/Instagram/YouTube publishing dashboard. Buffer controls, Buffer sync and Buffer history UI removed from this page. Existing Buffer data and scheduled posts are untouched. Awaiting local tests and browser verification. |
 | META-009 | Verify syntax, routes, scheduling, duplicate guards, and regression behaviour | In Progress | Added regression assertions for cross-platform pending indicators and unique YouTube matching. Awaiting local npm test and live dashboard verification. |
-| META-010 | Document setup/reconnect steps and user-side rollout | Pending | Include required Meta permission grant and server restart steps |
-| META-011 | Update the outdated link shown on the mobile interface | Pending | Locate the mobile UI link, verify its intended destination, and replace the stale URL |
+| META-010 | Document setup/reconnect steps and user-side rollout | Done | Added [docs/META_PUBLISHING_SETUP.md](docs/META_PUBLISHING_SETUP.md) with env names only, required OAuth permissions, reconnect/restart steps, and safe rollout checklist. |
+| META-011 | Update the outdated link shown on the mobile interface | Done | Audited all `public/*.html` links (all relative routes valid) and updated the stale Buffer shortcut description in `public/manifest.webmanifest` to direct Meta/YouTube publishing (commit `5396950`). |
 
 ## Status definitions
 
