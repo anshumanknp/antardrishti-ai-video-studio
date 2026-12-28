@@ -63,7 +63,8 @@ const PRESERVED_SCENE_FIELDS = [
   "shot_type",
   "camera_movement",
   "transition",
-  "audio_cue"
+  "audio_cue",
+  "image_type"
 ];
 
 export function preserveSceneProductionFields(convertedScenes, originalScenes) {

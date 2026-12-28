@@ -2,7 +2,7 @@ name: Video Studio checks
 
 on:
   push:
-    branches: [main, "work/**"]
+    branches: [main, "work/**", "feature/**"]
   pull_request:
     branches: [main]
 
@@ -16,11 +16,31 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
+      - name: Install FFmpeg and Hindi font
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y ffmpeg fonts-noto-core
+          command -v ffmpeg
+          command -v ffprobe
+          test -f /usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf
       - name: Install dependencies
         run: npm install --ignore-scripts
       - name: Check server JavaScript syntax
         run: node --check src/server.js
+      - name: Check Meta Ads JavaScript syntax
+        run: |
+          node --check src/meta-ads.js
+          node --input-type=module -e '
+            import { readFileSync, writeFileSync } from "node:fs";
+            const html = readFileSync("public/meta-ads.html", "utf8");
+            const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+            if (!scripts.length) throw new Error("Meta Ads inline script not found");
+            writeFileSync("/tmp/antardrishti-meta-ads.js", scripts.at(-1)[1]);
+          '
+          node --check /tmp/antardrishti-meta-ads.js
+      - name: Check VoiceStudio deployment scripts
+        run: bash -n scripts/check-voice-studio-host.sh scripts/setup-voice-studio.sh
       - name: Check dashboard inline JavaScript syntax
         run: |
           node --input-type=module -e '
@@ -41,7 +61,7 @@ jobs:
             writeFileSync("/tmp/antardrishti-publishing.js", scripts.at(-1)[1]);
           '
           node --check /tmp/antardrishti-publishing.js
-      - name: Run job-store regression tests
+      - name: Run unit and FFmpeg integration tests
         run: npm test
       - name: Verify package metadata
         run: node -e "const p=require('./package.json'); if (!p.scripts || !p.scripts.start) process.exit(1); console.log(p.name, p.version)"

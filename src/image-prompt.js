@@ -1,10 +1,11 @@
+import { getImageTypeSpec } from "./image-types.js";
+
 export const CLOUDFLARE_IMAGE_PROMPT_LIMIT = 1900;
 
 const FIXED_IMAGE_INSTRUCTIONS = [
-  "Create a premium cinematic square still for a vertical 9:16 Hindi self-awareness video.",
+  "Create a premium, coherent square still for a vertical 9:16 Hindi self-awareness video.",
   "INDIAN CONTEXT: Use natural-looking Indian people and authentic contemporary Indian settings when relevant. Avoid Western stock-photo styling and stereotypes.",
   "ABSTRACT RULE: For an abstract, symbol, graphic or object-only direction, show only that; no person or unrelated portrait.",
-  "STYLE: Cinematic, natural light, restrained navy and warm neutrals; follow any explicitly requested art treatment.",
   "COMPOSITION: Square for centered 9:16 crop; keep key subject in central 55% width, match framing, and leave lower-center caption area calm.",
   "NO TEXT: No writing, letters, numbers, signs, labels, captions, logos, watermarks, UI or borders.",
   "AVOID: Scene labels/numbers, medical or hospital imagery, distressed patients, diagnostic symbols, supernatural claims and frightening imagery.",
@@ -25,8 +26,11 @@ export function buildCloudflareScenePrompt({
   dialogueContext = "",
   visualDirection = "",
   shotType = "medium shot",
-  cameraMovement = "gentle push-in"
+  cameraMovement = "gentle push-in",
+  imageType = "photorealistic"
 } = {}) {
+  const selectedImageType = getImageTypeSpec(imageType);
+  const styleInstruction = "IMAGE STYLE: " + selectedImageType.label + ". " + selectedImageType.instruction;
   const fields = [
     { label: "Exact visual direction", value: cleanPromptText(visualDirection, "Create a calm, reflective scene matching the video topic."), maxLength: 500 },
     { label: "Video topic", value: cleanPromptText(topic), maxLength: 90 },
@@ -41,7 +45,7 @@ export function buildCloudflareScenePrompt({
   );
   let remaining = Math.max(
     0,
-    CLOUDFLARE_IMAGE_PROMPT_LIMIT - FIXED_IMAGE_INSTRUCTIONS.length - labelAndLineOverhead
+    CLOUDFLARE_IMAGE_PROMPT_LIMIT - FIXED_IMAGE_INSTRUCTIONS.length - styleInstruction.length - labelAndLineOverhead - 1
   );
 
   const promptFields = fields.map(field => {
@@ -50,7 +54,7 @@ export function buildCloudflareScenePrompt({
     return field.label + ": " + value;
   });
 
-  const prompt = [FIXED_IMAGE_INSTRUCTIONS, ...promptFields].join("\n");
+  const prompt = [FIXED_IMAGE_INSTRUCTIONS, styleInstruction, ...promptFields].join("\n");
   if (prompt.length > CLOUDFLARE_IMAGE_PROMPT_LIMIT) {
     throw new Error("Cloudflare image prompt exceeded its safe character limit.");
   }

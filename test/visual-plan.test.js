@@ -9,6 +9,8 @@ import {
 test("uses the approved visual shot and AI image budgets for each duration", () => {
   const expected = [
     [15, 3, 5, 4],
+    [20, 3, 6, 5],
+    [25, 3, 7, 6],
     [30, 3, 8, 6],
     [45, 5, 10, 8],
     [60, 6, 13, 10]

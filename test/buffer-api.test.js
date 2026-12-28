@@ -22,7 +22,21 @@ test("builds a Facebook Reel queue post with a hosted video", () => {
   assert.equal(input.schedulingType, "automatic");
   assert.equal(input.assets[0].video.url, videoUrl);
   assert.deepEqual(input.metadata, { facebook: { type: "reel" } });
+  assert.equal(input.assets[0].video.metadata.title, copy.youtubeTitle);
   assert.equal(input.text, copy.facebookCaption);
+});
+
+test("adds the Antardrishti video title to the Facebook Reel and hosted video asset", () => {
+  const title = "मन को समझने का आसान तरीका";
+  const input = buildBufferVideoPostInput({
+    channel: { id: "fb-1", service: "facebook" },
+    videoUrl,
+    platformCopy: copy,
+    videoTitle: title
+  });
+  assert.deepEqual(input.metadata.facebook, { type: "reel" });
+  assert.equal("title" in input.metadata.facebook, false);
+  assert.equal(input.assets[0].video.metadata.title, title);
 });
 
 test("builds an Instagram Reel with feed sharing and AI disclosure", () => {

@@ -22,6 +22,8 @@ A separate, local-first workspace for planning and tracking Antardrishti short-v
 - Hindi-first content settings
 - Mixed Presenter + Cinematic format option
 - Explicit human approval workflow status
+- Optional Buffer Auto-Refill for connected Facebook, Instagram and YouTube channels. It is OFF by default, uses only approved/exported jobs with a hosted public video URL and saved platform copy, and attempts at most one refill cycle per 24 hours.
+- Auto-Refill reads the existing Buffer schedule before assigning dates. Incomplete Buffer pagination stops the cycle; existing scheduled posts are never edited or deleted.
 
 ## Gemini-powered script, voice and slide workflow
 
@@ -43,6 +45,74 @@ The Studio provides four modes:
 - **Blend:** the same narration is generated separately with the selected female and male voices, then mixed into one WAV track. This uses two TTS requests and can sound deliberately layered.
 
 Female voice choices: Kore, Aoede, Leda, Zephyr and Gacrux. Male voice choices: Orus, Puck, Charon, Algieba and Sadaltager. The available voice names and gender labels come from Google's Gemini TTS voice list.
+
+### Your cloned Hindi voice with VoiceStudio
+
+The Studio can use a self-hosted [VoiceStudio](https://github.com/debpalash/VoiceStudio) server alongside Gemini TTS. Gemini remains available as the default provider.
+
+#### Prepare the Oracle/Linux host
+
+The project includes a separate Docker sidecar for VoiceStudio. It keeps the TTS API bound to `127.0.0.1:3900`; the port is not opened to the public internet.
+
+1. Install Docker Engine with the Docker Compose v2 plugin on the same host that runs Antardrishti.
+2. Make sure Antardrishti already has a private `.env` file. Keep its existing Gemini, Cloudflare and Buffer settings.
+3. Check the server before downloading the image:
+
+```bash
+bash scripts/check-voice-studio-host.sh
+```
+
+4. Run the setup script:
+
+```bash
+bash scripts/setup-voice-studio.sh
+```
+
+The script creates a random `VOICE_STUDIO_API_KEY` in `.env` if one is not already present, sets the local VoiceStudio URL, builds a derived VoiceStudio image with `voxcpm>=2.0.3`, starts the container, and checks that the `voxcpm2` engine appears in its API model list. It never prints the key. The key is passed to VoiceStudio as `OMNIVOICE_API_KEY` and used by Antardrishti for server-to-server API calls. Restart the Antardrishti Node process after setup so it reloads the new `.env` values.
+
+The first VoxCPM2 generation downloads its multi-GB model checkpoint. CPU inference can be slow and memory-heavy; the host check warns below 16 GiB RAM and 15 GiB free disk. Those warning values are deployment precautions, not official minimum system requirements. Keep other memory-heavy services stopped during the first model load.
+
+**Oracle architecture warning:** the upstream VoiceStudio CPU Docker image currently publishes `linux/amd64`, not a native ARM64 CPU image. On an ARM64 Oracle instance, the setup script stops instead of silently starting an emulated container. Only proceed with emulation after accepting the performance cost:
+
+```bash
+VOICE_STUDIO_ALLOW_AMD64_EMULATION=1 bash scripts/setup-voice-studio.sh
+```
+
+An x86_64 host is the preferred CPU deployment. The upstream project documents native ARM64 only for supported NVIDIA GPU systems; Oracle Ampere ARM CPUs are not that configuration.
+
+#### Create your cloned voice
+
+After the container reports healthy, open VoiceStudio privately. From the server itself use `http://127.0.0.1:3900`. For access from another device, keep the port bound to loopback and use an SSH tunnel or a private Tailscale Serve connection; do not add a public firewall rule for port 3900.
+
+For Android access without opening a public port, install Tailscale on the Linux host and your phone, sign both into the same private tailnet, then run this on the host:
+
+```bash
+tailscale serve --bg --https=8443 http://127.0.0.1:3900
+tailscale serve status
+```
+
+Open the HTTPS address shown by `tailscale serve status` on the phone. VoiceStudio will ask for its server API key; read it locally on the host with `grep '^VOICE_STUDIO_API_KEY=' .env` and enter it only in the private VoiceStudio page. Do not send that value in chat or expose port 3900 in the cloud firewall.
+
+In VoiceStudio, create a clone profile using your own clean Hindi voice recording and its matching transcript. Use another person's voice only with their clear permission. The profile is stored in the persistent Docker volume `voicestudio-data`. VoiceStudio's API should then list it from `/v1/audio/voices`.
+
+In Antardrishti Script Studio, choose **VoiceStudio · My cloned voice**, refresh the profile list, select your clone and choose a delivery direction: Natural, Calm, Spiritual, Serious, Emotional, Energetic or Storytelling. An optional custom instruction can further guide the delivery. These are instructions to the model, not guaranteed emotion controls; listen to the Hindi sample and adjust the instructions or reference recording when needed.
+
+The integration sends Hindi language code `hi`, accepts WAV output and uses the real audio duration in the current video renderer. VoiceStudio's speech API accepts up to 4,096 characters per request, so shorten longer narration before selecting this provider. The Studio does not silently switch to Gemini if VoiceStudio is unavailable.
+
+To inspect the sidecar:
+
+```bash
+docker compose --env-file .env -f deploy/voicestudio-compose.yml ps
+docker compose --env-file .env -f deploy/voicestudio-compose.yml logs --tail=150
+```
+
+To stop it without deleting the saved clone or model cache:
+
+```bash
+docker compose --env-file .env -f deploy/voicestudio-compose.yml down
+```
+
+The source code of VoiceStudio is licensed AGPL-3.0. Review its network-use source obligations before offering a modified VoiceStudio instance as a public service. VoxCPM2 model weights and any additional models have their own terms; check the exact model card before commercial use. Voice cloning should be limited to your own voice or recordings you are authorized to use.
 
 ### Brand logo
 
@@ -79,7 +149,7 @@ After Cloudflare is configured, open a video job and press **Auto Create Video (
 
 1. Generate a Hindi script in Devanagari if one does not exist.
 2. Save the reviewed script and the selected female, male or duet voice settings.
-3. Generate the Hindi narration audio through Gemini TTS.
+3. Generate Hindi narration through the selected provider: Gemini TTS or your self-hosted VoiceStudio clone.
 4. Generate missing scene images through Cloudflare Workers AI. Existing images are reused.
 5. Render the vertical video with the voice, scene images and Hindi subtitles, then prepare the separate SRT download.
 
@@ -116,6 +186,29 @@ Each new **Queue to Selected Channels** batch is saved locally before the Buffer
 The tracker sync reads up to 20 pages of 50 posts per organization, covering a two-year history window. Buffer keeps sent and failed posts for two years; older sent or failed posts may no longer be available from its API. If the page cap is reached, the tracker warns that the returned list is incomplete. Scheduled dates are displayed using the Buffer channel's configured timezone.
 
 The tracker sync does not create, edit or delete posts. The Publishing Calendar shows posts by scheduled date in each channel's timezone; selecting a day filters the records below. From a post row, only a post whose Buffer status is **Scheduled** can be rescheduled or cancelled. Rescheduling uses Buffer's custom schedule mode; cancellation deletes the scheduled post from Buffer after confirmation. Published, failed and unverified posts do not expose those actions. A local post ID that is not returned in the sync is labelled **Not found in sync**, not automatically treated as deleted; verify its Buffer ID and history window before retrying to avoid duplicates.
+
+### Buffer Auto-Refill and email alerts
+
+Open **Publishing Centre** and enable **Auto-Refill**. Antardrishti keeps approved, exported video jobs in the local backlog. The automatic worker checks once per India calendar day; **Refill Now** forces an immediate check. For each connected Facebook, Instagram and YouTube channel, it fills as many available future daily slots as Buffer accepts, with no more than one post per channel-local date. When Buffer reports its scheduled-post limit, the remaining approved jobs stay in Antardrishti and are retried on the next daily check or when you press **Refill Now**. Existing Buffer posts are never edited or deleted by Auto-Refill.
+
+Only jobs with an approved/exported status, a hosted public video URL and saved platform copy are eligible. The worker reads the Buffer schedule before creating posts and stops if pagination is incomplete. Keep the server running for the daily check. The dashboard shows the last run, waiting-for-slot state and email configuration.
+
+#### Configure email alerts
+
+Auto-Refill sends an immediate email when it encounters a new error, and a daily status email after its automatic daily check. Alerts go to `anshumanknp@gmail.com`. Email delivery uses Resend:
+
+1. Create a Resend account and verify a sender domain you control.
+2. Create an API key.
+3. Add these values to the local `.env` file:
+
+```env
+RESEND_API_KEY=re_your_private_key
+EMAIL_FROM=Antardrishti <alerts@your-verified-domain.example>
+```
+
+4. Restart Antardrishti. Publishing Centre should show that email alerts are configured.
+
+The sender must be verified in Resend. Do not paste the API key into chat or commit it to GitHub. If these settings are missing, scheduling still works, but the dashboard shows that email alerts are not configured.
 
 ### One-time Cloudinary setup for automatic video hosting
 
@@ -172,7 +265,8 @@ Keep the token private. Do not paste it into chat or commit it to GitHub. The im
 ## API models and usage
 
 - Script, Duet dialogue and social copy: `gemini-3.8-flash` (the server automatically tries `gemini-3.1-flash-lite` and `gemini-3.5-flash-lite` when a temporary capacity error occurs).
-- Hindi narration: `gemini-3.1-flash-tts-preview` (Standard free tier).
+- Default Hindi narration: `gemini-3.1-flash-tts-preview` (Standard free tier).
+- Optional cloned Hindi narration: self-hosted VoiceStudio API with the VoxCPM2 engine and a saved voice profile.
 - Optional scene images: Cloudflare Workers AI `@cf/black-forest-labs/flux-1-schnell` (free allocation; requires a Cloudflare Account ID and Workers AI API token).
 - Duet uses Gemini's two-speaker TTS configuration.
 - Blend makes two TTS requests and mixes their PCM audio into one WAV.
@@ -210,6 +304,75 @@ The image gallery generates only missing planned assets and offers a separate **
 
 Avoid claims that hypnotherapy or past-life regression can diagnose, cure, or replace medical/mental-health care. Present guided exercises accurately and encourage qualified professional support where appropriate.
 
+## Mobile app installation
+
+The Dashboard and Publishing Centre can be installed as a Progressive Web App (PWA) when served over HTTPS (or localhost during development). Open the Studio in Chrome on Android and use the **Install App** prompt when it appears, or choose **Add to Home screen** from the browser menu.
+
+The service worker keeps only the public app shell available for offline opening. It deliberately does not cache API responses, generated videos, audio, images in `/outputs`, job records or other private data. Script generation, rendering, publishing and live Buffer sync still require a working server and internet connection.
+
+## Admin login and API security
+
+Set an administrator password and a private session secret in the local `.env` file before deploying publicly:
+
+```env
+ADMIN_PASSWORD=use-a-unique-password-at-least-12-characters
+ADMIN_SESSION_SECRET=use-a-random-secret-at-least-32-characters
+ADMIN_AUTH_REQUIRED=true
+```
+
+Generate a strong session secret with:
+
+```sh
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+The dashboard and Publishing Centre show an admin login screen when authentication is enabled. The server protects every `/api` endpoint except the read-only health check and the login/session endpoints. Files under `/outputs` also require an authenticated session. State-changing API requests require a CSRF token and same-origin request checks. Login attempts are rate-limited. The session cookie is HttpOnly and SameSite=Strict; it is Secure in production.
+
+Production mode fails closed when the admin password or session secret is missing or too short. Local development remains available without login unless `ADMIN_AUTH_REQUIRED=true` or valid admin credentials are configured. Sessions are held in server memory and expire after 12 hours; a server restart signs the user out. Use HTTPS in production and keep both values out of GitHub.
+
 ## Security
 
 Keep API keys in a local `.env` file or deployment secrets. Never commit credentials.
+
+
+## Windows laptop and private Android access
+
+See [Windows laptop + Android access setup](docs/windows-laptop-mobile-access.md) for local FFmpeg rendering and private Tailscale access. The laptop runs the Node.js app and renderer; no Oracle VM is required.
+
+
+## Meta Ads integration (local testing)
+
+The Meta Ads page is available at `http://localhost:3460/meta-ads.html`. The integration uses server-side OAuth; access tokens are encrypted in `data/meta-ads.json` and are never sent to browser JavaScript.
+
+1. In Meta for Developers, open the `Antardrishti Ads Manager` app and add the exact redirect URI `http://localhost:3460/api/meta/callback` under Facebook Login / OAuth client settings. Enable Client OAuth Login and Web OAuth Login if those switches are shown. If Meta rejects plain HTTP for this app, use a trusted HTTPS tunnel/domain and set the matching `META_REDIRECT_URI` in `.env`.
+2. Copy the App ID and App Secret into the local `.env` file as `META_APP_ID` and `META_APP_SECRET`. Never commit or share the App Secret.
+3. Generate a separate encryption key with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` and set it as `META_TOKEN_ENCRYPTION_KEY`. Keep it stable and private; changing it prevents Antardrishti from decrypting the saved Meta token.
+4. Add `META_REDIRECT_URI=http://localhost:3460/api/meta/callback` and `META_API_VERSION=v27.0`, then restart the server.
+5. Open `http://localhost:3460/meta-ads.html`, choose Connect Meta, and approve `ads_read` and `ads_management`.
+
+The initial integration reads ad accounts, account-level insights and campaigns. It supports manually syncing reports and pausing/activating a campaign after an in-app confirmation. It does not create campaigns, change budgets, or run background Meta sync jobs. The Meta app must remain in Development Mode with the authorizing Facebook user assigned an app role for private testing; public use requires the relevant Meta access review. Keep the app secret and encryption key only in the local `.env` file.
+
+
+## Direct organic social analytics
+
+Open `http://localhost:3460/analytics.html`. Connect YouTube and Meta once, then use the separate manual Sync buttons. The Analytics page does not run scheduled or background analytics sync.
+
+For YouTube, enable **YouTube Analytics API** and **YouTube Data API v3** in the Google Cloud project. Create/use an OAuth 2.0 Web Client and add this exact Authorized redirect URI:
+
+```
+http://localhost:3460/api/youtube/callback
+```
+
+Add the client values to the local `.env` file as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Set `GOOGLE_REDIRECT_URI` to the same URL. The app requests `youtube.readonly` and `yt-analytics.readonly`; Google consent is required. If the existing OAuth consent grant does not include these scopes, reconnect and approve them.
+
+For Instagram and Facebook organic insights, add this exact Valid OAuth Redirect URI to the Meta app:
+
+```
+http://localhost:3460/api/meta-organic/callback
+```
+
+Set `META_ORGANIC_REDIRECT_URI` to the same URL. The app requests `pages_show_list`, `pages_read_engagement`, `read_insights`, `instagram_basic` and `instagram_manage_insights`. The Facebook Page must be accessible to the connecting user and the Instagram account must be a Professional account linked to that Page. Reconnect through the Analytics page to grant these additional permissions; the existing Meta Ads connection is kept separate.
+
+OAuth tokens are encrypted and stored locally in `data/youtube-analytics.json` and `data/meta-organic.json`. Do not commit `.env`, tokens or encryption keys. Analytics snapshots are saved in `data/reel-performance.json`; syncing one platform replaces only that platform's snapshot. If a provider returns no posts or a sync fails, the previous saved snapshot is retained.
+
+YouTube reports include available views, likes, comments, shares, watch time and average view duration. Meta media metrics vary by account, media type and API availability; unsupported metrics are shown as unavailable rather than estimated. API access may require Meta app review for users outside app roles.
