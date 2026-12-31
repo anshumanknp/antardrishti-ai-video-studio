@@ -22,7 +22,7 @@ function isRateLimitGraphError(status,payload){
 export function createMetaOrganicService({dataDir,fetchImpl=fetch,now=()=>Date.now()}={}){
  const appId=process.env.META_APP_ID||"",appSecret=process.env.META_APP_SECRET||"",redirectUri=process.env.META_ORGANIC_REDIRECT_URI||"http://localhost:3460/api/meta-organic/callback";
  const targetPageId=String(process.env.META_PAGE_ID||"683867671769154").trim();
- function findApprovedPage(pageList,{requireIg=false}={}){const rows=Array.isArray(pageList)?pageList:[];return rows.find(x=>String(x.id)===targetPageId)||(requireIg?rows.find(x=>x.instagram_business_account?.id):rows.find(x=>Array.isArray(x.tasks)?x.tasks.includes("CREATE_CONTENT"):x.access_token))||null}
+ function findApprovedPage(pageList){const rows=Array.isArray(pageList)?pageList:[];/* Only the approved Page (META_PAGE_ID). Never fall back to another Page the account manages, or posts land on the wrong Page. */return rows.find(x=>String(x.id)===targetPageId)||null}
  const secret=process.env.META_TOKEN_ENCRYPTION_KEY||process.env.ADMIN_SESSION_SECRET||"",key=secret?createHash("sha256").update("antardrishti-meta-organic-v1:").update(secret).digest():null;
  const store=path.join(dataDir,"meta-organic.json"),cacheFile=path.join(dataDir,"meta-organic-sync-cache.json"),pending=new Map(),configured=Boolean(appId&&appSecret&&key);
  const inFlightSyncs=new Map();
@@ -261,9 +261,10 @@ export function createMetaOrganicService({dataDir,fetchImpl=fetch,now=()=>Date.n
   const missing=["pages_show_list","pages_read_engagement","instagram_content_publish"].filter(x=>!granted.has(x));
   if(missing.length)throw fail("Instagram publishing permissions missing: "+missing.join(", ")+". Meta account reconnect करें।",403);
   const pages=await graph("me/accounts",{fields:"id,name,access_token,instagram_business_account{id,username}",limit:100},token);
-  const page=findApprovedPage(pages.data,{requireIg:true});
+  const page=findApprovedPage(pages.data);
   const instagram=page?.instagram_business_account;
-  if(!page||!instagram?.id)throw fail("Approved Facebook Page से linked Instagram professional account नहीं मिला।",403);
+  if(!page)throw fail("Approved Facebook Page "+targetPageId+" इस Meta connection में नहीं मिला। Meta reconnect करते समय सिर्फ़ Antar Drishti Page चुनें।",403);
+  if(!instagram?.id)throw fail("Approved Facebook Page से linked Instagram professional account नहीं मिला।",403);
   const pageToken=page.access_token||token;
   const created=await graph(instagram.id+"/media",{media_type:"REELS",video_url:safeUrl,caption:safeCaption,share_to_feed:"true"},pageToken,"POST");
   if(!created.id)throw fail("Instagram ने media container ID नहीं लौटाई।",502);
