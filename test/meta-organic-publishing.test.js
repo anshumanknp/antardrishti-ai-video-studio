@@ -119,3 +119,35 @@ test("rejects Instagram publishing without a linked professional account",async 
     caption:"caption"
   }),/linked Instagram professional account/);
 });
+
+test("never falls back to another Facebook Page when approved Page is missing",async t=>{
+  const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),"antardrishti-meta-wrong-"));
+  t.after(()=>fs.rmSync(dataDir,{recursive:true,force:true}));
+  process.env.META_APP_ID="test-app";
+  process.env.META_APP_SECRET="test-secret";
+  process.env.META_TOKEN_ENCRYPTION_KEY="test-encryption-key";
+  let wrongPagePosted=false;
+  const fetchImpl=async(input)=>{
+    const url=new URL(String(input));
+    if(url.pathname.endsWith("/oauth/access_token")&&url.searchParams.has("code"))return response({access_token:"short-user-token"});
+    if(url.pathname.endsWith("/oauth/access_token")&&url.searchParams.get("grant_type")==="fb_exchange_token")return response({access_token:"long-user-token"});
+    if(url.pathname.endsWith("/me/permissions"))return response({data:["pages_show_list","pages_read_engagement","pages_manage_posts","instagram_content_publish"].map(permission=>({permission,status:"granted"}))});
+    if(url.pathname.endsWith("/me/accounts"))return response({data:[{id:"999999999",name:"Other Page",access_token:"other-token",tasks:["CREATE_CONTENT"],instagram_business_account:{id:"888888888",username:"other"}} ]});
+    if(url.pathname.endsWith("/683867671769154"))return response({error:{message:"Not found"}},404);
+    if(url.pathname.includes("999999999")||url.pathname.includes("888888888")){wrongPagePosted=true;return response({id:"wrong-post"})}
+    throw new Error("Unexpected Meta request: "+url.pathname);
+  };
+  const service=createMetaOrganicService({dataDir,fetchImpl,now:()=>Date.parse("2026-12-22T08:00:00.000Z")});
+  const auth=service.authorizationUrl();
+  await service.complete({code:"oauth-code",state:auth.state,expectedState:auth.state});
+  await assert.rejects(()=>service.publishFacebookVideo({
+    videoUrl:"https://cdn.example.com/final.mp4",
+    caption:"Hindi caption",
+    scheduledAt:"2026-12-22T09:00:00.000Z"
+  }),/683867671769154/);
+  await assert.rejects(()=>service.publishInstagramReel({
+    videoUrl:"https://cdn.example.com/final.mp4",
+    caption:"Hindi caption"
+  }),/683867671769154/);
+  assert.equal(wrongPagePosted,false);
+});
