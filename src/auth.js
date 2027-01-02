@@ -97,10 +97,10 @@ export function createAuthSecurity({
       COOKIE_NAME + "=" + sessionId + "." + sign(sessionId),
       "Path=/",
       "HttpOnly",
-      "SameSite=Strict",
+      secureCookies ? "SameSite=None" : "SameSite=Strict",
       "Max-Age=" + Math.floor(SESSION_TTL_MS / 1000)
     ];
-    if (secureCookies) attributes.push("Secure");
+    if (secureCookies) attributes.push("Secure", "Partitioned");
     res.setHeader("Set-Cookie", attributes.join("; "));
   }
 
@@ -109,10 +109,10 @@ export function createAuthSecurity({
       COOKIE_NAME + "=",
       "Path=/",
       "HttpOnly",
-      "SameSite=Strict",
+      secureCookies ? "SameSite=None" : "SameSite=Strict",
       "Max-Age=0"
     ];
-    if (secureCookies) attributes.push("Secure");
+    if (secureCookies) attributes.push("Secure", "Partitioned");
     res.setHeader("Set-Cookie", attributes.join("; "));
   }
 

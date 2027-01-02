@@ -118,6 +118,8 @@ test("secure cookie attribute is included for HTTPS deployments", () => {
   const auth = createAuthSecurity({ adminPassword: PASSWORD, sessionSecret: SECRET, secureCookies: true });
   const loggedIn = login(auth);
   assert.match(loggedIn.res.headers["set-cookie"], /Secure/);
+  assert.match(loggedIn.res.headers["set-cookie"], /SameSite=None/);
+  assert.match(loggedIn.res.headers["set-cookie"], /Partitioned/);
 });
 
 test("health endpoint can pass through API protection", () => {
